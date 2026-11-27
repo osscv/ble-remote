@@ -40,7 +40,7 @@ class InteractionTest {
         val seq = ProgramSpec.Custom("A", listOf(SeqStep(8, 30), SeqStep(0, 10), SeqStep(2, 1)), repeat = 2)
         assertEquals(seq, SceneTuning.tune(seq, Strength.ORIGINAL, Pace.ORIGINAL))
         val stronger = SceneTuning.tune(seq, Strength.STRONGER, Pace.SHORTER) as ProgramSpec.Custom
-        assertEquals("A (stronger, shorter)", stronger.name)
+        assertEquals("A (stronger, faster)", stronger.name)
         assertEquals(listOf(SeqStep(9, 15), SeqStep(0, 5), SeqStep(4, 1)), stronger.steps)
         assertEquals(2, stronger.repeat)
 

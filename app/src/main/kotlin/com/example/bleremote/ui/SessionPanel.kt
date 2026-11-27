@@ -51,6 +51,7 @@ class SessionPanel(
     private val clockText: TextView = activity.findViewById(R.id.np_clock)
     private val clockLabel: TextView = activity.findViewById(R.id.np_clock_label)
     private val progress: ProgressLine = activity.findViewById(R.id.np_progress)
+    private val waveView: LiveWaveView = activity.findViewById(R.id.np_wave)
     private val limitText: TextView = activity.findViewById(R.id.np_limit)
     private val banner: View = activity.findViewById(R.id.np_banner)
     private val bannerIcon: ImageView = activity.findViewById(R.id.np_banner_icon)
@@ -113,12 +114,24 @@ class SessionPanel(
         clockText.setTextOrHide(np.clock)
         clockLabel.setTextOrHide(np.clockLabel)
         limitText.setTextOrHide(np.limit)
+        // While something plays, the animated wave replaces the progress line.
+        val wave = state.wave?.takeIf { np.kind != NowPlaying.Kind.IDLE }
         val p = np.progress
-        if (p == null) {
+        if (wave != null) {
+            waveView.playing = np.kind == NowPlaying.Kind.RUNNING
+            waveView.setWave(wave)
+            waveView.visibility = View.VISIBLE
+            waveView.invalidate() // keeps it moving when system animations are off
             progress.visibility = View.GONE
         } else {
-            progress.visibility = View.VISIBLE
-            progress.fraction = p
+            waveView.visibility = View.GONE
+            waveView.setWave(null)
+            if (p == null) {
+                progress.visibility = View.GONE
+            } else {
+                progress.visibility = View.VISIBLE
+                progress.fraction = p
+            }
         }
         renderBanner(state)
         onState(state)
@@ -173,6 +186,7 @@ class SessionPanel(
         listOf(stateText, titleText, detailText, clockText, clockLabel, limitText).forEach { it.setTextColor(fg) }
         TextViewCompat.setCompoundDrawableTintList(limitText, ColorStateList.valueOf(fg))
         progress.color = fg
+        waveView.color = fg
         bannerIcon.imageTintList = ColorStateList.valueOf(MaterialColors.getColor(card, com.google.android.material.R.attr.colorOnErrorContainer))
     }
 

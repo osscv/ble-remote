@@ -79,6 +79,13 @@
             </LinearLayout>
         </LinearLayout>
 
+        <com.example.bleremote.ui.LiveWaveView
+            android:id="@+id/np_wave"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="12dp"
+            android:visibility="gone" />
+
         <com.example.bleremote.ui.ProgressLine
             android:id="@+id/np_progress"
             android:layout_width="match_parent"

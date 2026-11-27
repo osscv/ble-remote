@@ -12,6 +12,7 @@ import com.example.bleremote.R
 import com.example.bleremote.control.RemoteCommands
 import com.example.bleremote.core.Command
 import com.example.bleremote.core.Durations
+import com.example.bleremote.core.ProgramLength
 import com.example.bleremote.core.ProgramSpec
 import com.example.bleremote.core.RampEnding
 import com.example.bleremote.core.RunPlan
@@ -68,14 +69,20 @@ class ProgramEditorActivity : BaseActivity() {
     private lateinit var intervalLabel: TextView
     private lateinit var totalChoice: ChipChoice
 
+    /** Total length in seconds, or 0 to play the program as designed. */
+    private var lengthSeconds = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_program_editor)
         store = ProgramStore(this)
 
         presetId = intent.getStringExtra(EXTRA_PRESET_ID)
-        val existing = presetId?.let { store.get(it) }?.spec
-        if (existing == null) presetId = null
+        val saved = presetId?.let { store.get(it) }?.spec
+        if (saved == null) presetId = null
+        // A program with a length is edited as the program itself plus the length.
+        lengthSeconds = (saved as? ProgramSpec.Limited)?.seconds ?: 0
+        val existing = saved?.let(ProgramLength::unwrap)
         type = when (existing) {
             is ProgramSpec.Custom -> TYPE_CUSTOM
             is ProgramSpec.Ramp -> TYPE_RAMP
@@ -107,6 +114,12 @@ class ProgramEditorActivity : BaseActivity() {
         findViewById<View>(R.id.custom_section).visibility = if (type == TYPE_CUSTOM) View.VISIBLE else View.GONE
         findViewById<View>(R.id.ramp_section).visibility = if (type == TYPE_RAMP) View.VISIBLE else View.GONE
         findViewById<View>(R.id.random_section).visibility = if (type == TYPE_RANDOM) View.VISIBLE else View.GONE
+        // Random programs have their own total length.
+        findViewById<View>(R.id.length_section).visibility = if (type == TYPE_RANDOM) View.GONE else View.VISIBLE
+        Sheets.lengthChoice(this, findViewById(R.id.editor_length_chips), (lengthSeconds + 59) / 60, allowAsDesigned = true) {
+            lengthSeconds = it * 60
+            refresh()
+        }
 
         nameInput.setText(existing?.name ?: getString(defaultNameRes(), store.all().size + 1))
 
@@ -331,7 +344,12 @@ class ProgramEditorActivity : BaseActivity() {
 
     // --- Building and saving ---
 
-    private fun buildSpec(name: String = nameInput.text?.toString()?.trim().orEmpty()): ProgramSpec = when (type) {
+    private fun buildSpec(name: String = nameInput.text?.toString()?.trim().orEmpty()): ProgramSpec {
+        val program = buildProgram(name)
+        return if (lengthSeconds > 0 && type != TYPE_RANDOM) ProgramSpec.Limited(program, lengthSeconds, name) else program
+    }
+
+    private fun buildProgram(name: String): ProgramSpec = when (type) {
         TYPE_RAMP -> {
             val low = rampRange.values[0].toInt()
             val high = rampRange.values[1].toInt()
@@ -390,6 +408,9 @@ class ProgramEditorActivity : BaseActivity() {
     }
 
     private fun describe(spec: ProgramSpec): String {
+        if (spec is ProgramSpec.Limited) {
+            return listOf(Durations.short(spec.seconds), getString(R.string.preview_then_stops)).joinToString(" · ")
+        }
         val t = spec.timeline()
         val length = when {
             t.example -> getString(R.string.preview_random)

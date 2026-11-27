@@ -38,4 +38,9 @@ data class SessionState(
     val notice: String? = null,
     /** When the session limit will force a stop, or null if there is no limit. */
     val limitAtMs: Long? = null,
+    /** When the current program started and will end, or null if it plays until stopped. */
+    val programStartedAtMs: Long? = null,
+    val programEndsAtMs: Long? = null,
+    /** Recent and upcoming levels for the animated wave, or null when idle. */
+    val wave: LiveWave? = null,
 )

@@ -182,11 +182,14 @@ sealed interface ProgramSpec {
             else -> null
         }
 
+        /** "Mode 1 2 min → Pause 20 s → Mode 3 1 min" */
+        fun chain(names: ModeNames): String = steps.joinToString(" → ") {
+            val what = if (it.isPause) "Pause" else names.mode(it.mode)
+            "$what ${Durations.short(it.seconds)}"
+        }
+
         override fun describe(names: ModeNames): String {
-            val chain = steps.joinToString(" → ") {
-                val what = if (it.isPause) "Pause" else names.mode(it.mode)
-                "$what ${Durations.short(it.seconds)}"
-            }
+            val chain = chain(names)
             val total = Durations.short(steps.sumOf { it.seconds })
             val times = when (repeat) {
                 0 -> "loops until STOP"
@@ -252,18 +255,23 @@ sealed interface ProgramSpec {
             else -> null
         }
 
-        override fun describe(names: ModeNames): String {
+        /** "Mode 1 → Mode 9 · 30 s per step" */
+        fun route(names: ModeNames): String {
             val route = if (andBack) {
                 "${names.mode(fromMode)} → ${names.mode(toMode)} → ${names.mode(fromMode)}"
             } else {
                 "${names.mode(fromMode)} → ${names.mode(toMode)}"
             }
+            return "$route · ${Durations.short(stepSeconds)} per step"
+        }
+
+        override fun describe(names: ModeNames): String {
             val end = when (ending) {
                 RampEnding.STOP -> "then stops (${Durations.short(modes().size * stepSeconds)})"
                 RampEnding.HOLD -> "then holds ${names.mode(modes().last())}"
                 RampEnding.REPEAT -> "repeats until STOP"
             }
-            return "$route · ${Durations.short(stepSeconds)} per step · $end"
+            return "${route(names)} · $end"
         }
 
         override fun timeline(): Timeline {
@@ -323,15 +331,20 @@ sealed interface ProgramSpec {
             else -> null
         }
 
-        override fun describe(names: ModeNames): String {
+        /** "Mode 2, Mode 5 · every 10 s–1 min" */
+        fun pattern(names: ModeNames): String {
             val which = modes.distinct().sorted().joinToString(", ") { names.mode(it) }
             val every = if (minSeconds == maxSeconds) {
                 "every ${Durations.short(minSeconds)}"
             } else {
                 "every ${Durations.short(minSeconds)}–${Durations.short(maxSeconds)}"
             }
+            return "$which · $every"
+        }
+
+        override fun describe(names: ModeNames): String {
             val total = if (totalMinutes == 0) "until STOP" else "for ${Durations.short(totalMinutes * 60)}"
-            return "$which · $every · $total"
+            return "${pattern(names)} · $total"
         }
 
         /** An example run (the real order is random), at most 4 minutes long. */
@@ -350,6 +363,95 @@ sealed interface ProgramSpec {
         }
     }
 
+    /**
+     * Plays [program] for exactly [seconds]: it starts again while time is left, a step
+     * without an end fills the rest, and the step playing when time is up is cut short.
+     * Then it stops.
+     */
+    @Serializable
+    @SerialName("limited")
+    data class Limited(
+        val program: ProgramSpec,
+        val seconds: Int,
+        override val name: String = program.name,
+    ) : ProgramSpec {
+
+        override val title: String? get() = name.trim().ifEmpty { null } ?: program.title
+
+        override fun expand(random: Random): Sequence<Step> = sequence {
+            val totalMs = seconds * SECOND_MS
+            var elapsed = 0L
+            var pass = 1
+            while (elapsed < totalMs) {
+                val before = elapsed
+                for (step in program.expand(random)) {
+                    val left = totalMs - elapsed
+                    if (left <= 0) break
+                    val ms = step.durationMs?.coerceAtMost(left) ?: left
+                    val inner = step.progress
+                    val progress = if (pass > 1 && inner?.startsWith("round") != true) {
+                        listOfNotNull("round $pass", inner).joinToString(" · ")
+                    } else {
+                        inner
+                    }
+                    yield(
+                        when (step) {
+                            is Step.Send -> step.copy(durationMs = ms, progress = progress)
+                            is Step.Pause -> step.copy(durationMs = ms, progress = progress)
+                        },
+                    )
+                    elapsed += ms
+                }
+                if (elapsed == before) break
+                pass++
+            }
+        }
+
+        override fun validate(): String? = when {
+            program is Limited || program is Live -> "This program cannot have a length"
+            seconds !in 1..MAX_STEP_SECONDS -> "Length must be 1 s to 24 h"
+            name.length > MAX_NAME -> "Name is too long"
+            else -> program.validate()
+        }
+
+        override fun describe(names: ModeNames): String {
+            val shape = when (val p = program) {
+                is Custom -> p.chain(names)
+                is Ramp -> p.route(names) + if (p.ending == RampEnding.HOLD) ", then holds" else ""
+                is RandomMix -> p.pattern(names)
+                is Timer -> names.label(Command(p.command))
+                else -> p.describe(names)
+            }
+            return "$shape · plays for ${Durations.short(seconds)}"
+        }
+
+        /**
+         * The real shape when it has few enough changes to draw; otherwise one pass of the
+         * program, shown repeating.
+         */
+        override fun timeline(): Timeline {
+            val segments = mutableListOf<TimelineSegment>()
+            for (step in expand(Random(EXAMPLE_SEED))) {
+                val secs = ((step.durationMs ?: 0L) / SECOND_MS).toInt().coerceAtLeast(1)
+                val level = when (step) {
+                    is Step.Send -> step.command.mode?.takeIf { it in 1..Command.MODE_COUNT } ?: 5
+                    is Step.Pause -> 0
+                }
+                val last = segments.lastOrNull()
+                if (last != null && last.mode == level) {
+                    segments[segments.size - 1] = last.copy(seconds = last.seconds + secs)
+                } else {
+                    segments += TimelineSegment(level, secs)
+                }
+                if (segments.size > MAX_PREVIEW_SEGMENTS) {
+                    val inner = program.timeline()
+                    return if (inner.example) inner else inner.copy(ending = Timeline.Ending.LOOPS)
+                }
+            }
+            return Timeline(segments, Timeline.Ending.STOPS, example = program is RandomMix)
+        }
+    }
+
     companion object {
         const val SECOND_MS = 1_000L
         const val MINUTE_MS = 60_000L
@@ -361,7 +463,18 @@ sealed interface ProgramSpec {
         const val MAX_RANDOM_SECONDS = 3_600
         private const val EXAMPLE_SECONDS = 240
         private const val EXAMPLE_SEED = 7
+        private const val MAX_PREVIEW_SEGMENTS = 64
     }
+}
+
+/** The same program under another name (Live control keeps its own). */
+fun ProgramSpec.withName(name: String): ProgramSpec = when (this) {
+    is ProgramSpec.Custom -> copy(name = name)
+    is ProgramSpec.Ramp -> copy(name = name)
+    is ProgramSpec.RandomMix -> copy(name = name)
+    is ProgramSpec.Timer -> copy(name = name)
+    is ProgramSpec.Limited -> copy(name = name)
+    is ProgramSpec.Live -> this
 }
 
 /** One bar of a program preview: [mode] 1..9, or 0 for a pause. */

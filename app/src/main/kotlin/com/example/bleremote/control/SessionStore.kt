@@ -1,5 +1,6 @@
 package com.example.bleremote.control
 
+import com.example.bleremote.core.LiveWave
 import com.example.bleremote.core.SessionPhase
 import com.example.bleremote.core.SessionState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +17,17 @@ object SessionStore {
 
     val isActive: Boolean get() = phase !is SessionPhase.Idle
 
-    fun setPhase(phase: SessionPhase) = mutableState.update { it.copy(phase = phase) }
+    /** Sets the phase and, when given, the wave; going idle clears both with the program times. */
+    fun setPhase(phase: SessionPhase, wave: LiveWave? = null) = mutableState.update {
+        if (phase is SessionPhase.Idle) {
+            it.copy(phase = phase, wave = null, programStartedAtMs = null, programEndsAtMs = null)
+        } else {
+            it.copy(phase = phase, wave = wave ?: it.wave)
+        }
+    }
+
+    fun setProgramTimes(startedAtMs: Long?, endsAtMs: Long?) =
+        mutableState.update { it.copy(programStartedAtMs = startedAtMs, programEndsAtMs = endsAtMs) }
 
     fun setError(message: String?) = mutableState.update { it.copy(error = message) }
 

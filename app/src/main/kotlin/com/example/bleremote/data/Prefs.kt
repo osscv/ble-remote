@@ -95,6 +95,24 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_LIVE_SOURCE, "touch").orEmpty()
         set(value) = sp.edit { putString(KEY_LIVE_SOURCE, value) }
 
+    // --- Creating scenes (last choices) ---
+
+    var generateStyle: String
+        get() = sp.getString(KEY_GEN_STYLE, "MIXED").orEmpty()
+        set(value) = sp.edit { putString(KEY_GEN_STYLE, value) }
+
+    var generateMinutes: Int
+        get() = sp.getInt(KEY_GEN_MINUTES, 15).coerceIn(1, RunPlan.MAX_MINUTES)
+        set(value) = sp.edit { putInt(KEY_GEN_MINUTES, value) }
+
+    var generateVariety: Float
+        get() = sp.getFloat(KEY_GEN_VARIETY, 0.5f).coerceIn(0f, 1f)
+        set(value) = sp.edit { putFloat(KEY_GEN_VARIETY, value) }
+
+    var generateUseAi: Boolean
+        get() = sp.getBoolean(KEY_GEN_USE_AI, true)
+        set(value) = sp.edit { putBoolean(KEY_GEN_USE_AI, value) }
+
     // --- On-device AI ---
 
     /** Display name of the imported model file, or null when none is set up. */
@@ -177,6 +195,10 @@ class Prefs(context: Context) {
         private const val KEY_HOLD_TO_RUN = "live_hold_to_run"
         private const val KEY_SOUND_SENSITIVITY = "live_sound_sensitivity"
         private const val KEY_LIVE_SOURCE = "live_source"
+        private const val KEY_GEN_STYLE = "generate_style"
+        private const val KEY_GEN_MINUTES = "generate_minutes"
+        private const val KEY_GEN_VARIETY = "generate_variety"
+        private const val KEY_GEN_USE_AI = "generate_use_ai"
         private const val KEY_AI_MODEL = "ai_model_name"
         private const val KEY_HF_TOKEN = "hf_token"
         private const val KEY_AI_PARTIAL = "ai_partial_id"

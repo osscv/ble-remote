@@ -283,17 +283,59 @@ object AssistantPrompt {
         val json = answer.substringAfter('{', "").substringBeforeLast('}', "")
         if (json.isNotEmpty()) {
             ProgramCodec.decode("{$json}")?.takeIf { it.validate() == null }?.let { spec ->
-                return withName(spec, name)
+                return spec.withName(name)
             }
         }
         return null
     }
 
-    private fun withName(spec: ProgramSpec, name: String): ProgramSpec = when (spec) {
-        is ProgramSpec.Custom -> spec.copy(name = name)
-        is ProgramSpec.Ramp -> spec.copy(name = name)
-        is ProgramSpec.RandomMix -> spec.copy(name = name)
-        is ProgramSpec.Timer -> spec.copy(name = name)
-        is ProgramSpec.Live -> spec
+    /**
+     * Asks the model for a new scene in [style] lasting about [minutes]. Higher [variety]
+     * asks for more and bigger changes; [inspiration] (a few random words) nudges each
+     * request somewhere different.
+     */
+    fun scene(style: GenStyle, minutes: Int, variety: Float, inspiration: String, names: ModeNames = ModeNames.DEFAULT): String {
+        val steps = when {
+            variety < 0.34f -> "6 to 12"
+            variety < 0.67f -> "10 to 20"
+            else -> "16 to 30"
+        }
+        val changes = when {
+            variety < 0.34f -> "Keep changes small and smooth."
+            variety < 0.67f -> "Mix small and big changes."
+            else -> "Make it bold: big jumps, uneven step times and a few short pauses."
+        }
+        return buildString {
+            appendLine("You design scenes for a remote with 9 modes. Mode 1 is the gentlest, mode 9 the strongest.")
+            appendLine("Create a NEW, original scene that feels ${style.prompt}. It lasts about $minutes minutes.")
+            appendLine("Use $steps steps. $changes Avoid simple counting patterns like 1 2 3 4 5.")
+            appendLine("Let it be inspired by: $inspiration.")
+            appendLine("Answer with exactly two lines and nothing else:")
+            appendLine("SEQUENCE: mode <1-9> <time>, pause <time>, ... ; repeat 1")
+            appendLine("NAME: <a short evocative name, 1 to 3 words>")
+            appendLine()
+            appendLine("Example:")
+            appendLine("SEQUENCE: mode 2 40 s, mode 4 25 s, mode 3 30 s, mode 6 20 s, pause 5 s, mode 7 15 s, mode 5 35 s ; repeat 1")
+            appendLine("NAME: Rolling Hills")
+        }
     }
+
+    /** Reads a scene answer and fits it to exactly [minutes]; null if it is unusable. */
+    fun parseScene(answer: String, minutes: Int, fallbackName: String, names: ModeNames = ModeNames.DEFAULT): ProgramSpec.Custom? {
+        val lines = answer.lineSequence().map { it.trim().trim('`', '*', '"').trim() }.toList()
+        val name = lines.firstOrNull { it.matches(Regex("(?i)^name\\s*:.*")) }
+            ?.substringAfter(':')?.trim()?.trim('"', '*', '.')
+            ?.replace(Regex("[^\\p{L}\\p{N} &'-]"), "")
+            ?.trim()
+            ?.takeIf { it.length in 2..24 }
+        val line = lines.firstOrNull { it.matches(Regex("(?i)^sequence\\s*:.*")) } ?: return null
+        val parsed = ProgramText.parse(line, names, "Scene") as? ProgramSpec.Custom ?: return null
+        val seconds = minutes.coerceIn(1, RunPlan.MAX_MINUTES) * 60
+        val once = parsed.copy(repeat = 1)
+        if (once.steps.count { !it.isPause } < 3) return null
+        val fitted = ProgramLength.fit(once, seconds) as? ProgramSpec.Custom ?: return null
+        val title = name?.let { ProgramLength.nameWith(it.replaceFirstChar { c -> c.titlecase(Locale.ROOT) }, seconds) } ?: fallbackName
+        return fitted.copy(name = title.take(ProgramSpec.MAX_NAME)).takeIf { it.validate() == null }
+    }
+
 }

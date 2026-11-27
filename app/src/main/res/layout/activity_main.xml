@@ -120,12 +120,28 @@
                 app:icon="@drawable/ic_touch" />
 
             <!-- Scenes -->
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/scenes_title"
-                android:textAppearance="?attr/textAppearanceTitleMedium" />
+                android:layout_marginTop="14dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/scenes_title"
+                    android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/scenes_create"
+                    style="@style/Widget.Material3.Button.TonalButton.Icon"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/scenes_create"
+                    app:icon="@drawable/ic_auto_awesome" />
+            </LinearLayout>
 
             <TextView
                 android:layout_width="match_parent"

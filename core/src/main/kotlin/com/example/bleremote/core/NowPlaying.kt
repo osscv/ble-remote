@@ -40,7 +40,10 @@ data class NowPlaying(
                 )
                 is SessionPhase.Active -> {
                     val label = names.label(phase.command)
-                    val endsAt = phase.endsAtMs
+                    // A program with a known end counts down to it; otherwise the step does.
+                    val programEnd = state.programEndsAtMs
+                    val endsAt = programEnd ?: phase.endsAtMs
+                    val startedAt = if (programEnd != null) state.programStartedAtMs ?: phase.startedAtMs else phase.startedAtMs
                     NowPlaying(
                         kind = Kind.RUNNING,
                         title = phase.title ?: label,
@@ -55,23 +58,43 @@ data class NowPlaying(
                         } else {
                             phase.progress ?: if (endsAt == null) "No time limit" else null
                         },
-                        progress = endsAt?.let { fraction(phase.startedAtMs, it, nowMs) },
+                        progress = endsAt?.let { fraction(startedAt, it, nowMs) },
                         limit = limit,
                         command = phase.command,
                     )
                 }
-                is SessionPhase.Paused -> NowPlaying(
-                    kind = Kind.PAUSED,
-                    title = phase.title ?: "Paused",
-                    clock = phase.resumesAtMs?.let { Durations.countdown(it - nowMs) },
-                    clockLabel = phase.resumesAtMs?.let { "until resume" },
-                    detail = listOfNotNull(if (phase.title != null) "Paused" else null, phase.progress)
-                        .joinToString(" · ")
-                        .ifEmpty { null },
-                    progress = phase.resumesAtMs?.let { end -> phase.startedAtMs?.let { fraction(it, end, nowMs) } },
-                    limit = limit,
-                    command = null,
-                )
+                is SessionPhase.Paused -> {
+                    val programEnd = state.programEndsAtMs
+                    val resume = phase.resumesAtMs
+                    if (programEnd != null) {
+                        NowPlaying(
+                            kind = Kind.PAUSED,
+                            title = phase.title ?: "Paused",
+                            clock = Durations.countdown(programEnd - nowMs),
+                            clockLabel = "left",
+                            detail = listOfNotNull(
+                                if (resume != null) "Paused, back in ${Durations.countdown(resume - nowMs)}" else "Paused",
+                                phase.progress,
+                            ).joinToString(" · "),
+                            progress = fraction(state.programStartedAtMs ?: phase.startedAtMs ?: nowMs, programEnd, nowMs),
+                            limit = limit,
+                            command = null,
+                        )
+                    } else {
+                        NowPlaying(
+                            kind = Kind.PAUSED,
+                            title = phase.title ?: "Paused",
+                            clock = resume?.let { Durations.countdown(it - nowMs) },
+                            clockLabel = resume?.let { "until resume" },
+                            detail = listOfNotNull(if (phase.title != null) "Paused" else null, phase.progress)
+                                .joinToString(" · ")
+                                .ifEmpty { null },
+                            progress = resume?.let { end -> phase.startedAtMs?.let { fraction(it, end, nowMs) } },
+                            limit = limit,
+                            command = null,
+                        )
+                    }
+                }
                 is SessionPhase.Stopping -> NowPlaying(
                     kind = Kind.STOPPING,
                     title = "Sending STOP",

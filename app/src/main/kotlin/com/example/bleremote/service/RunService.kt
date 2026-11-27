@@ -25,11 +25,16 @@ import com.example.bleremote.ble.LegacyAdvertiser
 import com.example.bleremote.control.SessionStore
 import com.example.bleremote.core.AdvertisingFormat
 import com.example.bleremote.core.DeviceId
+import com.example.bleremote.core.LiveWave
 import com.example.bleremote.core.ProgramCodec
+import com.example.bleremote.core.ProgramLength
 import com.example.bleremote.core.ProgramSpec
 import com.example.bleremote.core.SessionPhase
 import com.example.bleremote.core.ShakeDetector
 import com.example.bleremote.core.Step
+import com.example.bleremote.core.StepCursor
+import com.example.bleremote.core.WaveEvent
+import com.example.bleremote.core.WaveStep
 import com.example.bleremote.data.Prefs
 import com.example.bleremote.remoteController
 import kotlinx.coroutines.CoroutineScope
@@ -164,6 +169,8 @@ class RunService : Service() {
     private fun startSession(program: ProgramSpec, deviceId: DeviceId) {
         sessionJob?.cancel()
         sessionDeviceId = deviceId
+        // The wave keeps its history while switching programs within one session.
+        if (!sessionOpen) waveHistory.clear()
         sessionOpen = true
         SessionStore.setError(null)
         SessionStore.setNotice(null)
@@ -180,15 +187,20 @@ class RunService : Service() {
         SessionStore.setLimit(limitAt)
 
         val title = program.title
+        val programStart = now()
+        SessionStore.setProgramTimes(programStart, ProgramLength.seconds(program)?.let { programStart + it * 1_000L })
+        val steps = StepCursor(program.expand(Random.Default))
+        cursor = steps
         sessionJob = scope.launch {
             try {
-                for (step in program.expand(Random.Default)) {
+                while (true) {
+                    val step = steps.next() ?: break
                     when (step) {
                         is Step.Send -> {
                             controller.send(deviceId, step.command)
                             val start = now()
                             val end = step.durationMs?.let { start + it }
-                            publish(SessionPhase.Active(step.command, start, end, title, step.progress))
+                            publish(SessionPhase.Active(step.command, start, end, title, step.progress), waveAt(start, step, end))
                             if (end == null) waitIndefinitely() else waitUntil(end)
                         }
                         is Step.Pause -> {
@@ -197,11 +209,11 @@ class RunService : Service() {
                             val duration = step.durationMs
                             if (duration == null) {
                                 // Live control: silent until the next command.
-                                publish(SessionPhase.Paused(null, title, step.progress, startedAtMs = start))
+                                publish(SessionPhase.Paused(null, title, step.progress, startedAtMs = start), waveAt(start, step, null))
                                 waitIndefinitely()
                             } else {
                                 val end = start + max(duration, AdvertisingFormat.STOP_DURATION_MS)
-                                publish(SessionPhase.Paused(end, title, step.progress, startedAtMs = start))
+                                publish(SessionPhase.Paused(end, title, step.progress, startedAtMs = start), waveAt(start, step, end))
                                 waitUntil(end)
                             }
                         }
@@ -223,13 +235,19 @@ class RunService : Service() {
         keepAwake()
         val job = controller.sendStop(deviceId)
         val start = now()
-        publish(SessionPhase.Stopping(start + AdvertisingFormat.STOP_DURATION_MS, startedAtMs = start))
+        val end = start + AdvertisingFormat.STOP_DURATION_MS
+        cursor = null
+        SessionStore.setProgramTimes(null, null)
+        recordLevel(start, 0)
+        publish(SessionPhase.Stopping(end, startedAtMs = start), LiveWave(waveHistory.toList(), end, emptyList(), endsAfterUpcoming = true))
         job.join()
     }
 
     private fun finishSession() {
         sessionJob = null
         sessionOpen = false
+        cursor = null
+        waveHistory.clear()
         limitAt = null
         SessionStore.setLimit(null)
         SessionStore.setPhase(SessionPhase.Idle)
@@ -279,11 +297,39 @@ class RunService : Service() {
         if (wakeLock.isHeld) wakeLock.release()
     }
 
-    private fun publish(phase: SessionPhase) {
-        SessionStore.setPhase(phase)
+    // --- The animated wave: what was played, what plays now, and what comes next ---
+
+    private val waveHistory = ArrayDeque<WaveEvent>()
+    private var cursor: StepCursor? = null
+
+    private fun recordLevel(at: Long, level: Int) {
+        if (waveHistory.lastOrNull()?.level != level) waveHistory.addLast(WaveEvent(at, level))
+        // Keep the last event before the window so the wave starts at the right level.
+        while (waveHistory.size > 2 && waveHistory[1].atMs < at - WAVE_HISTORY_MS) waveHistory.removeFirst()
+        while (waveHistory.size > WAVE_MAX_EVENTS) waveHistory.removeFirst()
+    }
+
+    private fun waveAt(start: Long, step: Step, end: Long?): LiveWave {
+        recordLevel(start, LiveWave.levelOf(step))
+        val steps = cursor
+        val upcoming = if (end == null || steps == null) emptyList() else steps.peek(WAVE_PEEK_STEPS, WAVE_PEEK_MS)
+        return LiveWave(
+            history = waveHistory.toList(),
+            currentEndsAtMs = end,
+            upcoming = upcoming.map {
+                // Pauses last at least as long as the STOP packet, as in the loop above.
+                val ms = if (it is Step.Pause) it.durationMs?.let { d -> max(d, AdvertisingFormat.STOP_DURATION_MS) } else it.durationMs
+                WaveStep(LiveWave.levelOf(it), ms)
+            },
+            endsAfterUpcoming = end != null && steps?.peekedAll == true,
+        )
+    }
+
+    private fun publish(phase: SessionPhase, wave: LiveWave? = null) {
+        SessionStore.setPhase(phase, wave)
         try {
             getSystemService(NotificationManager::class.java)
-                .notify(RunNotifications.ID, RunNotifications.build(this, phase))
+                .notify(RunNotifications.ID, RunNotifications.build(this, phase, SessionStore.state.value.programEndsAtMs))
         } catch (_: SecurityException) {
             // Notifications not allowed; the in-app status still updates.
         }
@@ -390,6 +436,10 @@ class RunService : Service() {
         const val EXTRA_DEVICE_ID = "device_id"
 
         private const val TICK_MS = 1_000L
+        private const val WAVE_HISTORY_MS = 15 * 60_000L
+        private const val WAVE_MAX_EVENTS = 400
+        private const val WAVE_PEEK_STEPS = 80
+        private const val WAVE_PEEK_MS = 10 * 60_000L
         private const val WAKE_REFRESH_MS = 30_000L
         private const val WAKE_TIMEOUT_MS = 120_000L
     }

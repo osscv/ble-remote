@@ -35,11 +35,12 @@ object RunNotifications {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    fun build(context: Context, phase: SessionPhase): Notification {
+    /** [programEndsAtMs]: when the whole program ends, if known; the clock then counts down to it. */
+    fun build(context: Context, phase: SessionPhase, programEndsAtMs: Long? = null): Notification {
         val prefs = Prefs(context)
         val discreet = prefs.discreetNotifications
         val now = SystemClock.elapsedRealtime()
-        val np = NowPlaying.from(SessionState(phase), now, prefs.modeNames)
+        val np = NowPlaying.from(SessionState(phase, programEndsAtMs = programEndsAtMs), now, prefs.modeNames)
 
         val title = when {
             phase is SessionPhase.Idle -> context.getString(R.string.notif_starting)
@@ -66,7 +67,7 @@ object RunNotifications {
             .setSmallIcon(R.drawable.ic_stat_remote)
             .setContentTitle(title)
             .setContentText(listOfNotNull(np.clock?.let { "$it ${np.clockLabel}" }, detail).joinToString(" · "))
-            .setCustomContentView(content(context, phase, title, detail))
+            .setCustomContentView(content(context, phase, title, detail, programEndsAtMs))
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setShowWhen(false)
             .setOngoing(true)
@@ -97,7 +98,7 @@ object RunNotifications {
     }
 
     /** Title plus a live chronometer, so the time is readable in the notification itself. */
-    private fun content(context: Context, phase: SessionPhase, title: String, detail: String?): RemoteViews {
+    private fun content(context: Context, phase: SessionPhase, title: String, detail: String?, programEndsAtMs: Long?): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_status)
         views.setTextViewText(R.id.n_title, title)
         if (detail == null) {
@@ -107,9 +108,10 @@ object RunNotifications {
             views.setTextViewText(R.id.n_detail, detail)
         }
         val clock = when (phase) {
-            is SessionPhase.Active -> phase.endsAtMs?.let { Triple(it, true, R.string.clock_left) }
+            is SessionPhase.Active -> (programEndsAtMs ?: phase.endsAtMs)?.let { Triple(it, true, R.string.clock_left) }
                 ?: Triple(phase.startedAtMs, false, R.string.clock_running)
-            is SessionPhase.Paused -> phase.resumesAtMs?.let { Triple(it, true, R.string.clock_until_resume) }
+            is SessionPhase.Paused -> programEndsAtMs?.let { Triple(it, true, R.string.clock_left) }
+                ?: phase.resumesAtMs?.let { Triple(it, true, R.string.clock_until_resume) }
             is SessionPhase.Stopping -> Triple(phase.endsAtMs, true, R.string.clock_left)
             SessionPhase.Idle -> null
         }

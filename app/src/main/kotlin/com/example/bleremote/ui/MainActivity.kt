@@ -80,6 +80,9 @@ class MainActivity : BaseActivity() {
 
         findViewById<View>(R.id.live_button).setOnClickListener { startActivity(Intent(this, LiveActivity::class.java)) }
         buildSceneFilters(findViewById(R.id.scene_filters))
+        findViewById<MaterialButton>(R.id.scenes_create).setOnClickListener {
+            Sheets.generate(this, gate) { renderPrograms() }
+        }
         renderScenes()
 
         panel = SessionPanel(this, gate, ::onSessionState)
@@ -292,6 +295,7 @@ class MainActivity : BaseActivity() {
             is ProgramSpec.RandomMix -> R.drawable.ic_shuffle
             is ProgramSpec.Timer -> R.drawable.ic_timer
             is ProgramSpec.Live -> R.drawable.ic_touch
+            is ProgramSpec.Limited -> iconFor(spec.program)
         }
     }
 }

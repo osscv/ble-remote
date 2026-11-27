@@ -14,20 +14,46 @@ import java.io.Closeable
 import java.io.File
 
 /**
- * Runs a language model file that the user imported, entirely on the phone (MediaPipe
- * LLM Inference). The app has no internet permission; the model is never downloaded by
- * the app. All calls are blocking and must run off the main thread.
+ * Runs a language model file entirely on the phone (MediaPipe LLM Inference). The file is
+ * downloaded in Settings or imported by the user; prompts and answers never leave the
+ * phone. All calls are blocking and must run off the main thread.
  */
 class LocalAi(private val context: Context) : Closeable {
 
     private var engine: LlmInference? = null
 
+    /** How the model picks words: higher temperature and wider choices give less predictable answers. */
+    data class Sampling(
+        val temperature: Float = 0.2f,
+        val topK: Int = 20,
+        val topP: Float = 1f,
+        /** Null picks a new seed every time, so the same prompt gives different answers. */
+        val seed: Int? = null,
+    ) {
+        companion object {
+            /** Steady answers, for turning a description into a program. */
+            val PRECISE = Sampling()
+
+            /** For "another version": noticeably different from the last answer. */
+            val VARIED = Sampling(temperature = 0.9f, topK = 64, topP = 0.95f)
+
+            /** For new scenes: 0 (calm) → 1 (wild) maps to temperature 0.5 → 1.3. */
+            fun creative(variety: Float) = Sampling(
+                temperature = 0.5f + 0.8f * variety.coerceIn(0f, 1f),
+                topK = 40 + (60 * variety.coerceIn(0f, 1f)).toInt(),
+                topP = 0.95f,
+            )
+        }
+    }
+
     @WorkerThread
-    fun generate(prompt: String): String {
+    fun generate(prompt: String, sampling: Sampling = Sampling.PRECISE): String {
         val llm = engine ?: load().also { engine = it }
         val options = LlmInferenceSession.LlmInferenceSessionOptions.builder()
-            .setTemperature(TEMPERATURE)
-            .setTopK(TOP_K)
+            .setTemperature(sampling.temperature)
+            .setTopK(sampling.topK)
+            .setTopP(sampling.topP)
+            .setRandomSeed(sampling.seed ?: kotlin.random.Random.nextInt())
             .build()
         LlmInferenceSession.createFromOptions(llm, options).use { session ->
             session.addQueryChunk(prompt)
@@ -58,8 +84,6 @@ class LocalAi(private val context: Context) : Closeable {
 
     companion object {
         private const val MAX_TOKENS = 1024
-        private const val TEMPERATURE = 0.2f
-        private const val TOP_K = 20
 
         /** Where the imported model lives: private, excluded from backups. */
         fun modelFile(context: Context) = File(context.noBackupFilesDir, "assistant-model.task")

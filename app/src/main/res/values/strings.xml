@@ -122,6 +122,7 @@
     <string name="random_every_range">Changes every %1$s to %2$s</string>
     <string name="total_length">Length</string>
     <string name="until_stop">Until STOP</string>
+    <string name="editor_length_hint">Plays it again until the time is up, or cuts it short. Then it stops.</string>
     <string name="editor_limit_note">A pause sends STOP and waits. The auto-stop in Settings applies to every program.</string>
     <string name="save_and_start">Save &amp; start</string>
     <string name="delete_program_title">Delete program?</string>
@@ -222,22 +223,41 @@
 
     <!-- Scenes -->
     <string name="scenes_title">Scenes</string>
-    <string name="scenes_hint">▶ starts right away. Tap a card to adjust it first; long-press to copy it into your programs.</string>
+    <string name="scenes_hint">▶ starts at once. Tap a card to set its strength, speed and length; long-press to copy it. Create makes a brand-new one.</string>
     <string name="scenes_all">All</string>
     <string name="scene_meta">%1$s · %2$s</string>
     <string name="scene_stats">%1$s · %2$s</string>
     <string name="scene_strength">Strength</string>
-    <string name="scene_length">Length and speed</string>
+    <string name="scene_speed">Speed</string>
+    <string name="length_title">How long</string>
+    <string name="length_as_designed">As designed</string>
+    <string name="length_play_for">Play for</string>
     <string name="scene_softer">Softer</string>
     <string name="scene_original">Original</string>
     <string name="scene_stronger">Stronger</string>
-    <string name="scene_shorter">Shorter</string>
-    <string name="scene_longer">Longer</string>
+    <string name="scene_shorter">Faster</string>
+    <string name="scene_longer">Slower</string>
     <string name="scene_save_program">Save as program</string>
     <string name="scene_saved">Saved \"%1$s\" to your programs</string>
     <string name="retry">Try again</string>
     <string name="scene_description">%1$s. %2$s Tap to start.</string>
     <string name="scene_copied">Copied %1$s to your programs</string>
+    <string name="scenes_create">Create</string>
+    <string name="generate_title">Create a scene</string>
+    <string name="generate_hint">A new scene every time, as long as you want.</string>
+    <string name="generate_style">Style</string>
+    <string name="generate_variety">Variety</string>
+    <string name="variety_calm">Calm and even</string>
+    <string name="variety_wild">Wild and surprising</string>
+    <string name="generate_another">Another</string>
+    <string name="generate_use_ai">Use on-device AI</string>
+    <string name="generate_thinking">Creating a scene…</string>
+    <string name="generate_by_ai">Made by the on-device AI</string>
+    <string name="generate_by_phone">Made on the phone</string>
+    <string name="generate_ai_failed">The AI\'s answer could not be used, so the phone made this one.</string>
+    <string name="generate_ai_failed_reason">The AI\'s answer could not be used (%1$s), so the phone made this one.</string>
+    <string name="generate_note">%1$s\n%2$s</string>
+    <string name="generate_no_ai">Tip: add an AI model in Settings for even more variety.</string>
     <string name="start">Start</string>
     <string name="remove">Remove</string>
 
@@ -281,6 +301,7 @@
     <string name="describe_by_rules">Built with the built-in rules.</string>
     <string name="describe_ai_fallback">The AI answer could not be used, so the built-in rules were used.</string>
     <string name="describe_edit">Edit</string>
+    <string name="describe_another">Another version</string>
     <string name="describe_privacy">Your text never leaves the phone: the AI runs on the phone itself. Nothing starts until you tap Start, and auto-stop still applies.</string>
 
     <!-- Environment -->

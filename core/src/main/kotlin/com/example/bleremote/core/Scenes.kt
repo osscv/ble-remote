@@ -151,10 +151,33 @@ object SceneInfo {
         else -> "Strong"
     }
 
+    /** A short line about a sequence: "38 changes · 4 pauses · Mode 2–9". */
+    fun shape(spec: ProgramSpec.Custom, names: ModeNames = ModeNames.DEFAULT): String {
+        val modes = spec.steps.filter { !it.isPause }.map { it.mode }
+        val pauses = spec.steps.count { it.isPause }
+        val low = modes.min()
+        val high = modes.max()
+        val range = when {
+            low == high -> names.mode(low)
+            names.mode(low) == "Mode $low" && names.mode(high) == "Mode $high" -> "Mode $low–$high"
+            else -> "${names.mode(low)} to ${names.mode(high)}"
+        }
+        return listOfNotNull(
+            "${spec.steps.size} " + if (spec.steps.size == 1) "step" else "changes",
+            when (pauses) {
+                0 -> null
+                1 -> "1 pause"
+                else -> "$pauses pauses"
+            },
+            range,
+        ).joinToString(" · ")
+    }
+
     /** "4:30 min", "Loops", "Holds at the end" or "Until STOP". */
     fun lengthLabel(spec: ProgramSpec): String {
         val t = spec.timeline()
         return when {
+            spec is ProgramSpec.Limited -> Durations.short(spec.seconds)
             spec is ProgramSpec.RandomMix && spec.totalMinutes == 0 -> "Until STOP"
             spec is ProgramSpec.RandomMix -> Durations.short(spec.totalMinutes * 60)
             t.ending == Timeline.Ending.LOOPS && spec is ProgramSpec.Custom && spec.repeat > 1 ->
@@ -173,10 +196,11 @@ enum class Strength(val shift: Int, val label: String) {
     STRONGER(2, "stronger"),
 }
 
+/** How quickly a scene moves: every step is halved or doubled. */
 enum class Pace(val factor: Double, val label: String) {
-    SHORTER(0.5, "shorter"),
+    SHORTER(0.5, "faster"),
     ORIGINAL(1.0, ""),
-    LONGER(2.0, "longer"),
+    LONGER(2.0, "slower"),
 }
 
 object SceneTuning {
@@ -206,6 +230,7 @@ object SceneTuning {
                 maxSeconds = secs(spec.maxSeconds, ProgramSpec.MAX_RANDOM_SECONDS),
                 totalMinutes = if (spec.totalMinutes == 0) 0 else ceil(spec.totalMinutes * pace.factor).toInt().coerceIn(1, RunPlan.MAX_MINUTES),
             )
+            is ProgramSpec.Limited -> spec.copy(program = tune(spec.program, strength, pace), name = name)
             is ProgramSpec.Timer -> spec
             is ProgramSpec.Live -> spec
         }

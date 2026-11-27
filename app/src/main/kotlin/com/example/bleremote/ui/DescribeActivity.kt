@@ -11,8 +11,10 @@ import com.example.bleremote.R
 import com.example.bleremote.ai.Assistant
 import com.example.bleremote.control.RemoteCommands
 import com.example.bleremote.core.Durations
+import com.example.bleremote.core.ProgramLength
 import com.example.bleremote.core.ProgramSpec
 import com.example.bleremote.core.Timeline
+import com.example.bleremote.core.withName
 import com.example.bleremote.data.ProgramStore
 import com.example.bleremote.surfaces.Surfaces
 import com.example.bleremote.ui.Dialogs.setTextOrHide
@@ -46,6 +48,11 @@ class DescribeActivity : BaseActivity() {
     private lateinit var errorText: TextView
     private var result: ProgramSpec? = null
 
+    /** The program as built, before a length is applied. */
+    private var built: ProgramSpec? = null
+    private var lengthMinutes = 0
+    private var lastRequest: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_describe)
@@ -75,6 +82,11 @@ class DescribeActivity : BaseActivity() {
         }
 
         buildButton.setOnClickListener { build() }
+        findViewById<MaterialButton>(R.id.result_another).setOnClickListener { build(varied = true) }
+        Sheets.lengthChoice(this, findViewById(R.id.result_length_chips), 0, allowAsDesigned = true) {
+            lengthMinutes = it
+            applyLength()
+        }
         findViewById<View>(R.id.setup_ai).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         findViewById<MaterialButton>(R.id.result_save).setOnClickListener { save()?.let { finish() } }
         findViewById<MaterialButton>(R.id.result_edit).setOnClickListener {
@@ -104,8 +116,9 @@ class DescribeActivity : BaseActivity() {
         super.onDestroy()
     }
 
-    private fun build() {
-        val text = input.text?.toString()?.trim().orEmpty()
+    /** [varied]: ask the AI again for a different take on the last request. */
+    private fun build(varied: Boolean = false) {
+        val text = (if (varied) lastRequest else null) ?: input.text?.toString()?.trim().orEmpty()
         if (text.isEmpty()) {
             errorText.setTextOrHide(getString(R.string.describe_empty))
             return
@@ -114,8 +127,9 @@ class DescribeActivity : BaseActivity() {
         buildButton.isEnabled = false
         progress.visibility = View.VISIBLE
         val names = prefs.modeNames
+        lastRequest = text
         lifecycleScope.launch {
-            val outcome = withContext(Dispatchers.Default) { assistant.build(text, names) }
+            val outcome = withContext(Dispatchers.Default) { assistant.build(text, names, varied) }
             buildButton.isEnabled = true
             progress.visibility = View.GONE
             show(outcome)
@@ -124,6 +138,7 @@ class DescribeActivity : BaseActivity() {
 
     private fun show(outcome: Assistant.Result) {
         val spec = outcome.spec
+        built = spec
         result = spec
         if (spec == null) {
             resultCard.visibility = View.GONE
@@ -138,12 +153,9 @@ class DescribeActivity : BaseActivity() {
         }
         resultCard.visibility = View.VISIBLE
         resultName.setText(spec.name)
-        resultTimeline.setTimeline(spec.timeline())
-        resultSummary.text = buildString {
-            append(spec.describe(prefs.modeNames))
-            val t = spec.timeline()
-            if (!t.example && t.ending == Timeline.Ending.STOPS) append(" · ").append(Durations.short(t.totalSeconds))
-        }
+        applyLength()
+        // Only the AI gives a different answer when asked again.
+        findViewById<View>(R.id.result_another).visibility = if (assistant.hasModel) View.VISIBLE else View.GONE
         resultNote.setTextOrHide(
             when (outcome.engine) {
                 Assistant.Engine.AI -> getString(R.string.describe_by_ai)
@@ -154,16 +166,26 @@ class DescribeActivity : BaseActivity() {
         )
     }
 
+    /** Shows the result at the chosen length ("As designed" keeps it as built). */
+    private fun applyLength() {
+        val spec = built ?: return
+        val shown = if (lengthMinutes == 0) spec else ProgramLength.fit(spec, lengthMinutes * 60)
+        result = shown
+        resultTimeline.setTimeline(shown.timeline())
+        resultSummary.text = buildString {
+            append(shown.describe(prefs.modeNames))
+            val t = shown.timeline()
+            if (shown !is ProgramSpec.Limited && !t.example && t.ending == Timeline.Ending.STOPS) {
+                append(" · ").append(Durations.short(t.totalSeconds))
+            }
+        }
+    }
+
     /** The result with the (possibly edited) name. */
     private fun named(): ProgramSpec? {
         val spec = result ?: return null
         val name = resultName.text?.toString()?.trim().orEmpty().ifEmpty { spec.name }.take(ProgramSpec.MAX_NAME)
-        return when (spec) {
-            is ProgramSpec.Custom -> spec.copy(name = name)
-            is ProgramSpec.Ramp -> spec.copy(name = name)
-            is ProgramSpec.RandomMix -> spec.copy(name = name)
-            else -> spec
-        }.takeIf { it.validate() == null }
+        return spec.withName(name).takeIf { it.validate() == null }
     }
 
     /** Saves the result; returns the preset id. */
