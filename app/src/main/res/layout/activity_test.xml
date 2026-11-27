@@ -13,7 +13,7 @@
         app:navigationIcon="@drawable/ic_arrow_back"
         app:title="@string/test_title" />
 
-    <include layout="@layout/include_status" />
+    <include layout="@layout/include_now_playing" />
 
     <ScrollView
         android:layout_width="match_parent"

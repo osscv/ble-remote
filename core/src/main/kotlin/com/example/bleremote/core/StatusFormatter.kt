@@ -86,5 +86,12 @@ object StatusFormatter {
         else -> "Runs ${minutes(plan.runMinutes)}, pauses ${minutes(plan.pauseMinutes)}, repeats until STOP."
     }
 
+    /** Compact timer label for buttons: "No limit", "10 min, then stop", "10 min on, 5 min off". */
+    fun timerSummary(plan: RunPlan): String = when {
+        plan.isUnlimited -> "No limit"
+        !plan.repeats -> "${Durations.short(plan.runMinutes * 60)}, then stop"
+        else -> "${Durations.short(plan.runMinutes * 60)} on, ${Durations.short(plan.pauseMinutes * 60)} off"
+    }
+
     private fun minutes(n: Int) = if (n == 1) "1 minute" else "$n minutes"
 }

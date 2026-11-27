@@ -182,9 +182,10 @@ class RunService : Service() {
                             if (end == null) waitIndefinitely() else waitUntil(end)
                         }
                         is Step.Pause -> {
-                            val end = now() + max(step.durationMs, AdvertisingFormat.STOP_DURATION_MS)
+                            val start = now()
+                            val end = start + max(step.durationMs, AdvertisingFormat.STOP_DURATION_MS)
                             controller.sendStop(deviceId)
-                            publish(SessionPhase.Paused(end, title, step.progress))
+                            publish(SessionPhase.Paused(end, title, step.progress, startedAtMs = start))
                             waitUntil(end)
                         }
                     }
@@ -204,7 +205,8 @@ class RunService : Service() {
     private suspend fun runStopSequence(deviceId: DeviceId) {
         keepAwake()
         val job = controller.sendStop(deviceId)
-        publish(SessionPhase.Stopping(now() + AdvertisingFormat.STOP_DURATION_MS))
+        val start = now()
+        publish(SessionPhase.Stopping(start + AdvertisingFormat.STOP_DURATION_MS, startedAtMs = start))
         job.join()
     }
 

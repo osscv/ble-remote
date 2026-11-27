@@ -21,9 +21,138 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingBottom="24dp">
 
-            <!-- Device -->
+            <TextView
+                style="@style/SettingsHeader"
+                android:text="@string/section_general" />
+
+            <LinearLayout
+                android:id="@+id/row_mode_names"
+                style="@style/SettingsRow">
+
+                <ImageView
+                    style="@style/SettingsRowIcon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_edit" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/mode_names"
+                        android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+                    <TextView
+                        android:id="@+id/mode_names_summary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/row_favourite"
+                style="@style/SettingsRow">
+
+                <ImageView
+                    style="@style/SettingsRowIcon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_star" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/favourite"
+                        android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+                    <TextView
+                        android:id="@+id/favourite_summary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/SettingsHeader"
+                android:text="@string/section_safety" />
+
+            <TextView
+                style="@style/SettingsText"
+                android:text="@string/auto_stop"
+                android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+            <TextView
+                style="@style/SettingsText"
+                android:text="@string/auto_stop_help"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/auto_stop_chips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:paddingHorizontal="16dp" />
+
+            <TextView
+                style="@style/SettingsHeader"
+                android:text="@string/section_privacy" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/discreet_switch"
+                style="@style/SettingsSwitch"
+                android:text="@string/discreet" />
+
+            <TextView
+                style="@style/SettingsText"
+                android:text="@string/discreet_help"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/lock_switch"
+                style="@style/SettingsSwitch"
+                android:layout_marginTop="12dp"
+                android:text="@string/app_lock" />
+
+            <TextView
+                style="@style/SettingsText"
+                android:text="@string/app_lock_help"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
             <TextView
                 style="@style/SettingsHeader"
                 android:text="@string/section_device" />
@@ -33,7 +162,8 @@
                 style="?attr/textInputOutlinedStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="4dp"
                 android:hint="@string/device_id"
                 app:counterEnabled="true"
                 app:counterMaxLength="10"
@@ -52,8 +182,7 @@
 
             <TextView
                 android:id="@+id/preview_text"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                style="@style/SettingsText"
                 android:layout_marginTop="4dp"
                 android:fontFamily="monospace"
                 android:textAppearance="?attr/textAppearanceBodySmall"
@@ -61,101 +190,57 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/reset_button"
-                style="?attr/materialButtonOutlinedStyle"
+                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginStart="8dp"
                 android:text="@string/reset_default" />
 
-            <!-- Mode names -->
-            <TextView
-                style="@style/SettingsHeader"
-                android:text="@string/section_mode_names" />
+            <LinearLayout
+                android:id="@+id/row_test"
+                style="@style/SettingsRow">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/mode_names_help"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
+                <ImageView
+                    style="@style/SettingsRowIcon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_tune" />
 
-            <GridLayout
-                android:id="@+id/mode_names_grid"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:columnCount="3" />
-
-            <!-- One-tap -->
-            <TextView
-                style="@style/SettingsHeader"
-                android:text="@string/section_one_tap" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="?attr/textInputOutlinedExposedDropdownMenuStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:hint="@string/favourite"
-                app:helperText="@string/favourite_helper">
-
-                <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                    android:id="@+id/favourite_input"
-                    android:layout_width="match_parent"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:inputType="none" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-            <!-- Safety -->
-            <TextView
-                style="@style/SettingsHeader"
-                android:text="@string/section_safety" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/test_title"
+                        android:textAppearance="?attr/textAppearanceBodyLarge" />
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/max_session_layout"
-                style="?attr/textInputOutlinedStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:hint="@string/max_session"
-                app:helperText="@string/max_session_helper">
+                    <TextView
+                        android:id="@+id/test_summary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/max_session_input"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="number"
-                    android:maxLength="4" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <!-- Privacy -->
-            <TextView
-                style="@style/SettingsHeader"
-                android:text="@string/section_privacy" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/discreet_switch"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/discreet" />
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/discreet_help"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/lock_switch"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/app_lock" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/app_lock_help"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
+                android:id="@+id/version_text"
+                style="@style/SettingsText"
+                android:layout_marginTop="24dp"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

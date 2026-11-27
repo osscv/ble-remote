@@ -1,68 +1,53 @@
 package com.example.bleremote.ui
 
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.widget.doAfterTextChanged
 import com.example.bleremote.R
 import com.example.bleremote.control.RemoteCommands
+import com.example.bleremote.control.SessionStore
 import com.example.bleremote.core.Channel
 import com.example.bleremote.core.Command
 import com.example.bleremote.core.ProgramSpec
-import com.example.bleremote.core.RunPlan
 import com.example.bleremote.core.SessionPhase
 import com.example.bleremote.core.SessionState
 import com.example.bleremote.core.StatusFormatter
 import com.example.bleremote.data.ProgramStore
+import com.example.bleremote.surfaces.Surfaces
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.tabs.TabLayout
-import com.google.android.material.textfield.TextInputEditText
-import com.google.android.material.textfield.TextInputLayout
 
+/**
+ * Main screen: what is running at the top, then the mode buttons with their timer, then
+ * saved programs. STOP is always at the bottom.
+ */
 class MainActivity : BaseActivity() {
 
     private val gate = CommandGate(this)
-    private lateinit var sessionBar: SessionBar
+    private lateinit var panel: SessionPanel
     private lateinit var store: ProgramStore
-
-    private lateinit var modesPanel: View
-    private lateinit var programsPanel: View
+    private lateinit var modeGrid: ModeGrid
+    private lateinit var timerButton: MaterialButton
     private lateinit var programList: LinearLayout
-    private lateinit var emptyPrograms: TextView
-    private lateinit var planText: TextView
-    private lateinit var runLayout: TextInputLayout
-    private lateinit var pauseLayout: TextInputLayout
-    private lateinit var runInput: TextInputEditText
-    private lateinit var pauseInput: TextInputEditText
-    private val modeButtons = mutableListOf<MaterialButton>()
-    private var styledMode: Int? = -1
+    private lateinit var emptyPrograms: View
+    private lateinit var introCard: View
+    private var playingTitle: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         store = ProgramStore(this)
 
-        modesPanel = findViewById(R.id.modes_panel)
-        programsPanel = findViewById(R.id.programs_panel)
-        programList = findViewById(R.id.program_list)
-        emptyPrograms = findViewById(R.id.empty_programs)
-        planText = findViewById(R.id.plan_text)
-        runLayout = findViewById(R.id.run_layout)
-        pauseLayout = findViewById(R.id.pause_layout)
-        runInput = findViewById(R.id.run_input)
-        pauseInput = findViewById(R.id.pause_input)
-
         findViewById<MaterialToolbar>(R.id.toolbar).setOnMenuItemClickListener { item ->
             val target = when (item.itemId) {
                 R.id.action_schedule -> ScheduleActivity::class.java
-                R.id.action_test -> TestActivity::class.java
                 R.id.action_settings -> SettingsActivity::class.java
                 else -> return@setOnMenuItemClickListener false
             }
@@ -70,113 +55,83 @@ class MainActivity : BaseActivity() {
             true
         }
 
-        val tabs = findViewById<TabLayout>(R.id.tabs)
-        tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) = showTab(tab.position)
-            override fun onTabUnselected(tab: TabLayout.Tab) {}
-            override fun onTabReselected(tab: TabLayout.Tab) {}
-        })
-        val initialTab = savedInstanceState?.getInt(STATE_TAB) ?: 0
-        tabs.getTabAt(initialTab)?.select()
-        showTab(initialTab)
+        modeGrid = ModeGrid(findViewById(R.id.mode_grid), ::onModeTapped, ::renameMode)
+        timerButton = findViewById(R.id.timer_button)
+        timerButton.setOnClickListener { Sheets.timer(this, ::onTimerChanged) }
 
-        runInput.setText(prefs.runMinutes.toString())
-        pauseInput.setText(prefs.pauseMinutes.toString())
-        runInput.doAfterTextChanged { onTimerChanged() }
-        pauseInput.doAfterTextChanged { onTimerChanged() }
-        onTimerChanged()
+        programList = findViewById(R.id.program_list)
+        emptyPrograms = findViewById(R.id.empty_programs)
+        val newProgram = View.OnClickListener { Sheets.newProgram(this, ::openEditor) }
+        findViewById<View>(R.id.new_program).setOnClickListener(newProgram)
+        findViewById<View>(R.id.empty_create).setOnClickListener(newProgram)
 
-        buildModeButtons(findViewById(R.id.mode_grid))
+        introCard = findViewById(R.id.intro_card)
+        findViewById<View>(R.id.intro_dismiss).setOnClickListener {
+            prefs.introDismissed = true
+            introCard.visibility = View.GONE
+        }
 
-        findViewById<MaterialButton>(R.id.new_custom).setOnClickListener { openEditor(ProgramEditorActivity.TYPE_CUSTOM) }
-        findViewById<MaterialButton>(R.id.new_ramp).setOnClickListener { openEditor(ProgramEditorActivity.TYPE_RAMP) }
-        findViewById<MaterialButton>(R.id.new_random).setOnClickListener { openEditor(ProgramEditorActivity.TYPE_RANDOM) }
-
-        sessionBar = SessionBar(this, gate, ::onSessionState)
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putInt(STATE_TAB, if (programsPanel.visibility == View.VISIBLE) 1 else 0)
+        panel = SessionPanel(this, gate, ::onSessionState)
     }
 
     override fun onUnlocked() {
-        sessionBar.refresh()
-        val names = prefs.modeNames
-        modeButtons.forEachIndexed { i, b -> b.text = names.mode(i + 1) }
+        panel.refresh()
+        modeGrid.setNames(prefs.modeNames)
+        timerButton.text = StatusFormatter.timerSummary(prefs.runPlan)
+        introCard.visibility = if (prefs.introDismissed) View.GONE else View.VISIBLE
         renderPrograms()
     }
 
-    private fun showTab(position: Int) {
-        modesPanel.visibility = if (position == 0) View.VISIBLE else View.GONE
-        programsPanel.visibility = if (position == 1) View.VISIBLE else View.GONE
+    private fun onSessionState(state: SessionState) {
+        val phase = state.phase
+        // Only plain modes light up a button; programs show on their card instead.
+        val plainMode = (phase as? SessionPhase.Active)?.takeIf { it.title == null }?.command
+        modeGrid.setActive(plainMode?.takeIf { it.channel == Channel.ALL }?.mode)
+        val title = when (phase) {
+            is SessionPhase.Active -> phase.title
+            is SessionPhase.Paused -> phase.title
+            else -> null
+        }
+        if (title != playingTitle) {
+            playingTitle = title
+            renderPrograms()
+        }
     }
 
     // --- Modes ---
 
-    private fun buildModeButtons(grid: GridLayout) {
-        val height = resources.getDimensionPixelSize(R.dimen.mode_button_height)
-        val margin = resources.getDimensionPixelSize(R.dimen.mode_button_margin)
-        for (n in 1..Command.MODE_COUNT) {
-            val button = layoutInflater.inflate(R.layout.item_mode_button, grid, false) as MaterialButton
-            button.text = prefs.modeNames.mode(n)
-            button.setOnClickListener { onModeTapped(n) }
-            val params = GridLayout.LayoutParams(
-                GridLayout.spec((n - 1) / 3, 1f),
-                GridLayout.spec((n - 1) % 3, 1f),
-            ).apply {
-                width = 0
-                this.height = height
-                setMargins(margin, margin, margin, margin)
-            }
-            grid.addView(button, params)
-            modeButtons += button
-        }
+    private fun onModeTapped(mode: Int) {
+        val plan = prefs.runPlan
+        val program = ProgramSpec.Timer(Command.mode(mode).code, plan.runMinutes, plan.pauseMinutes)
+        gate.run(needsBluetooth = true) { RemoteCommands.start(this, program) }
     }
 
-    private fun onSessionState(state: SessionState) {
-        val activeMode = (state.phase as? SessionPhase.Active)?.command
-            ?.takeIf { it.channel == Channel.ALL }?.mode
-        if (activeMode != styledMode) {
-            styledMode = activeMode
-            modeButtons.forEachIndexed { i, b -> styleModeButton(b, activeMode == i + 1) }
+    private fun renameMode(mode: Int) {
+        Dialogs.renameMode(this, mode, prefs.modeName(mode)) { name ->
+            prefs.setModeName(mode, name)
+            modeGrid.setNames(prefs.modeNames)
+            renderPrograms()
+            panel.refresh()
+            Surfaces.update(this)
         }
-    }
-
-    private fun styleModeButton(button: MaterialButton, active: Boolean) {
-        val bg = if (active) {
-            androidx.appcompat.R.attr.colorPrimary
-        } else {
-            com.google.android.material.R.attr.colorSecondaryContainer
-        }
-        val fg = if (active) {
-            com.google.android.material.R.attr.colorOnPrimary
-        } else {
-            com.google.android.material.R.attr.colorOnSecondaryContainer
-        }
-        button.backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(button, bg))
-        button.setTextColor(MaterialColors.getColor(button, fg))
     }
 
     private fun onTimerChanged() {
-        val run = RunPlan.parseMinutes(runInput.text?.toString())
-        val pause = RunPlan.parseMinutes(pauseInput.text?.toString())
-        runLayout.error = if (run == null) getString(R.string.minutes_error, RunPlan.MAX_MINUTES) else null
-        pauseLayout.error = if (pause == null) getString(R.string.minutes_error, RunPlan.MAX_MINUTES) else null
-        if (run != null) prefs.runMinutes = run
-        if (pause != null) prefs.pauseMinutes = pause
-        planText.text = if (run != null && pause != null) StatusFormatter.planSummary(RunPlan(run, pause)) else ""
-    }
-
-    private fun onModeTapped(mode: Int) {
-        val run = RunPlan.parseMinutes(runInput.text?.toString())
-        val pause = RunPlan.parseMinutes(pauseInput.text?.toString())
-        if (run == null || pause == null) {
-            Snackbar.make(programList, R.string.fix_timer, Snackbar.LENGTH_SHORT).show()
-            return
+        val plan = prefs.runPlan
+        timerButton.text = StatusFormatter.timerSummary(plan)
+        // A plain mode that is running picks up the new timer straight away.
+        val phase = SessionStore.phase
+        val command = (phase as? SessionPhase.Active)?.command
+        if (phase is SessionPhase.Active && phase.title == null && command != null &&
+            command.channel == Channel.ALL && command.mode in 1..Command.MODE_COUNT
+        ) {
+            RemoteCommands.start(this, ProgramSpec.Timer(command.code, plan.runMinutes, plan.pauseMinutes))
+            Snackbar.make(
+                programList,
+                getString(R.string.timer_applied, prefs.modeNames.label(command)),
+                Snackbar.LENGTH_SHORT,
+            ).show()
         }
-        val program = ProgramSpec.Timer(Command.mode(mode).code, run, pause)
-        gate.run(needsBluetooth = true) { RemoteCommands.start(this, program) }
     }
 
     // --- Programs ---
@@ -186,36 +141,47 @@ class MainActivity : BaseActivity() {
         val presets = store.all()
         emptyPrograms.visibility = if (presets.isEmpty()) View.VISIBLE else View.GONE
         val names = prefs.modeNames
+        val inflater = LayoutInflater.from(this)
         for (preset in presets) {
-            val row = layoutInflater.inflate(R.layout.item_program, programList, false)
-            row.findViewById<TextView>(R.id.program_name).text = preset.spec.name
-            row.findViewById<TextView>(R.id.program_kind).setText(kindLabel(preset.spec))
-            row.findViewById<TextView>(R.id.program_description).text = preset.spec.describe(names)
-            row.setOnClickListener {
+            val spec = preset.spec
+            val card = inflater.inflate(R.layout.item_program, programList, false) as MaterialCardView
+            val playing = playingTitle != null && playingTitle == spec.title
+            card.findViewById<TextView>(R.id.program_name).text = spec.name
+            card.findViewById<TextView>(R.id.program_description).text =
+                if (playing) getString(R.string.playing_now) else spec.describe(names)
+            card.findViewById<ImageView>(R.id.program_icon).setImageResource(iconFor(spec))
+            card.findViewById<TimelineView>(R.id.program_timeline).setTimeline(spec.timeline())
+            if (playing) {
+                card.strokeWidth = resources.getDimensionPixelSize(R.dimen.playing_stroke)
+                card.strokeColor = MaterialColors.getColor(card, androidx.appcompat.R.attr.colorPrimary)
+            }
+            card.setOnClickListener {
                 startActivity(
                     Intent(this, ProgramEditorActivity::class.java)
                         .putExtra(ProgramEditorActivity.EXTRA_PRESET_ID, preset.id),
                 )
             }
-            row.findViewById<MaterialButton>(R.id.program_start).setOnClickListener {
-                gate.run(needsBluetooth = true) { RemoteCommands.start(this, preset.spec) }
+            card.findViewById<MaterialButton>(R.id.program_start).apply {
+                contentDescription = getString(R.string.start_program, spec.name)
+                setOnClickListener {
+                    it.confirmTap()
+                    gate.run(needsBluetooth = true) { RemoteCommands.start(this@MainActivity, spec) }
+                }
             }
-            programList.addView(row)
+            programList.addView(card)
         }
-    }
-
-    private fun kindLabel(spec: ProgramSpec): Int = when (spec) {
-        is ProgramSpec.Custom -> R.string.kind_custom
-        is ProgramSpec.Ramp -> R.string.kind_ramp
-        is ProgramSpec.RandomMix -> R.string.kind_random
-        is ProgramSpec.Timer -> R.string.kind_timer
     }
 
     private fun openEditor(type: String) {
         startActivity(Intent(this, ProgramEditorActivity::class.java).putExtra(ProgramEditorActivity.EXTRA_TYPE, type))
     }
 
-    private companion object {
-        const val STATE_TAB = "tab"
+    companion object {
+        fun iconFor(spec: ProgramSpec): Int = when (spec) {
+            is ProgramSpec.Custom -> R.drawable.ic_list
+            is ProgramSpec.Ramp -> R.drawable.ic_trending_up
+            is ProgramSpec.RandomMix -> R.drawable.ic_shuffle
+            is ProgramSpec.Timer -> R.drawable.ic_timer
+        }
     }
 }

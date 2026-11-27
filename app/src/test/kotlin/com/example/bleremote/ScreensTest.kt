@@ -20,7 +20,6 @@ import com.example.bleremote.ui.ScheduleActivity
 import com.example.bleremote.ui.SettingsActivity
 import com.example.bleremote.ui.TestActivity
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.tabs.TabLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,11 +55,14 @@ class ScreensTest {
         assertEquals(9, grid.childCount)
         assertEquals("Pulse", (grid.getChildAt(2) as MaterialButton).text.toString())
         assertEquals("Mode 1", (grid.getChildAt(0) as MaterialButton).text.toString())
+        assertEquals("No limit", activity.findViewById<MaterialButton>(R.id.timer_button).text.toString())
 
-        activity.findViewById<TabLayout>(R.id.tabs).getTabAt(1)!!.select()
-        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.programs_panel).visibility)
         assertEquals(1, activity.findViewById<LinearLayout>(R.id.program_list).childCount)
         assertEquals(View.GONE, activity.findViewById<View>(R.id.empty_programs).visibility)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.intro_card).visibility)
+
+        activity.findViewById<View>(R.id.intro_dismiss).performClick()
+        assertTrue(prefs.introDismissed)
     }
 
     @Test
@@ -72,6 +74,7 @@ class ScreensTest {
         assertEquals(3, activity.findViewById<LinearLayout>(R.id.steps_container).childCount)
         activity.findViewById<View>(R.id.add_step).performClick()
         assertEquals(4, activity.findViewById<LinearLayout>(R.id.steps_container).childCount)
+        assertTrue(activity.findViewById<View>(R.id.save_button).isEnabled)
 
         activity.findViewById<View>(R.id.save_button).performClick()
         val saved = ProgramStore(app).all().single().spec as ProgramSpec.Custom
@@ -118,13 +121,12 @@ class ScreensTest {
     }
 
     @Test
-    fun settingsScreen_savesNamesAndDeviceId() {
+    fun settingsScreen_savesDeviceIdAndAutoStop() {
         val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        val grid = activity.findViewById<GridLayout>(R.id.mode_names_grid)
-        assertEquals(9, grid.childCount)
-        val first = grid.getChildAt(0) as com.google.android.material.textfield.TextInputLayout
-        first.editText!!.setText("Low")
-        assertEquals("Low", prefs.modeNames.mode(1))
+        val chips = activity.findViewById<com.google.android.material.chip.ChipGroup>(R.id.auto_stop_chips)
+        assertEquals(6, chips.childCount) // Off, four presets, Custom…
+        chips.getChildAt(0).performClick()
+        assertEquals(0, prefs.maxSessionMinutes)
 
         activity.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.device_id_input)
             .setText("77624D5345")

@@ -3,73 +3,142 @@
     <string name="app_name">BLE Remote</string>
 
     <!-- Shared -->
-    <string name="status_label">Status</string>
-    <string name="status_idle">Idle</string>
-    <string name="device_id_line">Device ID: %1$s</string>
     <string name="stop">STOP</string>
     <string name="stop_description">Stop everything</string>
-    <string name="start">Start</string>
     <string name="save">Save</string>
     <string name="saved">Saved</string>
     <string name="delete">Delete</string>
+    <string name="duplicate">Duplicate</string>
     <string name="back">Back</string>
+    <string name="done">Done</string>
+    <string name="close">Close</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="not_now">Not now</string>
+    <string name="got_it">Got it</string>
+    <string name="custom">Custom…</string>
+    <string name="off">Off</string>
     <string name="mode_label">Mode %1$d</string>
-    <string name="minutes_error">0–%1$d</string>
-
-    <!-- Main screen -->
-    <string name="tab_modes">Modes</string>
-    <string name="tab_programs">Programs</string>
-    <string name="run_hint">Run for (minutes)</string>
-    <string name="run_helper">0 = no limit</string>
-    <string name="pause_hint">Then pause (minutes)</string>
-    <string name="pause_helper">0 = stop for good</string>
-    <string name="fix_timer">Fix the timer values first</string>
-    <string name="programs_empty">No saved programs yet. Create one below.</string>
-    <string name="new_program">New program</string>
-
-    <!-- Program kinds -->
-    <string name="kind_custom">Custom</string>
-    <string name="kind_ramp">Ramp</string>
-    <string name="kind_random">Random</string>
-    <string name="kind_timer">Timer</string>
-    <string name="default_custom_name">Custom %1$d</string>
-    <string name="default_ramp_name">Ramp %1$d</string>
-    <string name="default_random_name">Random %1$d</string>
-
-    <!-- Program editor -->
-    <string name="program_name">Name</string>
-    <string name="steps">Steps</string>
-    <string name="step_title">Step %1$d</string>
-    <string name="step_what">Mode</string>
-    <string name="pause">Pause</string>
+    <string name="n_min">%1$d min</string>
+    <string name="minutes_suffix">min</string>
+    <string name="times_suffix">times</string>
     <string name="minutes_short">min</string>
     <string name="seconds_short">sec</string>
+    <string name="range_helper">%1$d to %2$d</string>
+    <string name="status_idle">Idle</string>
+
+    <!-- Now playing -->
+    <string name="state_ready">Ready</string>
+    <string name="state_running">Running</string>
+    <string name="state_paused">Paused</string>
+    <string name="state_stopping">Stopping</string>
+    <string name="banner_permission">Allow Bluetooth access so the app can send commands.</string>
+    <string name="banner_allow">Allow</string>
+    <string name="banner_bluetooth_off">Bluetooth is off. Commands cannot be sent.</string>
+    <string name="banner_turn_on">Turn on</string>
+
+    <!-- Main screen -->
+    <string name="intro_title">How it works</string>
+    <string name="intro_body">• Tap a mode to start it. Tap another to switch.\n• STOP ends everything. It is also in the notification.\n• Set how long modes run with the timer button.\n• Save sequences, ramps or random mixes as programs.</string>
+    <string name="modes_title">Modes</string>
+    <string name="modes_hint">Long-press a mode to rename it.</string>
+    <string name="mode_button_description">Start %1$s</string>
+    <string name="timer_button_description">Timer for modes</string>
+    <string name="timer_applied">Timer applied to %1$s</string>
+    <string name="programs_title">Programs</string>
+    <string name="new_program">New</string>
+    <string name="create_program">Create a program</string>
+    <string name="programs_empty">Programs play several modes in a row. Save one to start it with a single tap.</string>
+    <string name="playing_now">Playing now</string>
+    <string name="start_program">Start %1$s</string>
+
+    <!-- Timer sheet -->
+    <string name="timer_title">Timer</string>
+    <string name="timer_help">How long a mode runs when you tap it. A running mode switches to the new timer.</string>
+    <string name="run_for">Run for</string>
+    <string name="then">Then</string>
+    <string name="no_limit">No limit</string>
+    <string name="then_stop">Stop</string>
+    <string name="pause_n_min">Pause %1$d min</string>
+    <string name="pause_custom">Pause %1$s</string>
+    <string name="pause_for">Pause for</string>
+
+    <!-- New program sheet -->
+    <string name="new_program_title">New program</string>
+    <string name="kind_sequence">Sequence</string>
+    <string name="kind_sequence_help">Modes and pauses in a row, each with its own time.</string>
+    <string name="kind_ramp">Ramp</string>
+    <string name="kind_ramp_help">Steps through modes up or down, one after another.</string>
+    <string name="kind_random">Random</string>
+    <string name="kind_random_help">Switches between chosen modes at random times.</string>
+
+    <!-- Program editor -->
+    <string name="new_sequence">New sequence</string>
+    <string name="edit_sequence">Edit sequence</string>
+    <string name="new_ramp">New ramp</string>
+    <string name="edit_ramp">Edit ramp</string>
+    <string name="new_random">New random mix</string>
+    <string name="edit_random">Edit random mix</string>
+    <string name="default_sequence_name">Sequence %1$d</string>
+    <string name="default_ramp_name">Ramp %1$d</string>
+    <string name="default_random_name">Random %1$d</string>
+    <string name="program_name">Name</string>
+    <string name="preview">Preview</string>
+    <string name="preview_random">Example (order is random)</string>
+    <string name="preview_then_stops">then stops</string>
+    <string name="preview_then_repeats">then repeats</string>
+    <string name="preview_then_holds">then keeps the last mode</string>
+    <string name="preview_times">plays %1$d×</string>
+    <string name="steps">Steps</string>
+    <string name="steps_help">Tap a step to change the mode or the time.</string>
     <string name="add_step">Add step</string>
+    <string name="pause_step">Pause</string>
+    <string name="pause_choice">Pause (sends STOP)</string>
+    <string name="choose_mode">Choose a mode</string>
+    <string name="step_length">Step length</string>
+    <string name="step_length_description">Length %1$s</string>
+    <string name="step_options">Step options</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
-    <string name="remove_step">Remove step</string>
-    <string name="repeat_hint">Play (times)</string>
-    <string name="repeat_helper">0 = loop until STOP</string>
-    <string name="ramp_from">From</string>
-    <string name="ramp_to">To</string>
-    <string name="ramp_step_seconds">Seconds per step</string>
-    <string name="ramp_and_back">Go back down afterwards</string>
-    <string name="ramp_when_done">When done</string>
-    <string name="ending_stop">Stop</string>
-    <string name="ending_hold">Hold the last mode</string>
-    <string name="ending_repeat">Repeat until STOP</string>
+    <string name="play_header">Play</string>
+    <string name="play_once">Once</string>
+    <string name="play_times">%1$d×</string>
+    <string name="play_loop">Until STOP</string>
+    <string name="play_how_often">Play how many times</string>
+    <string name="ramp_modes">Modes</string>
+    <string name="ramp_range_label">From %1$s to %2$s</string>
+    <string name="direction">Direction</string>
+    <string name="dir_up">Up</string>
+    <string name="dir_down">Down</string>
+    <string name="dir_up_down">Up &amp; down</string>
+    <string name="time_per_step">Time per step</string>
+    <string name="when_done">When done</string>
+    <string name="end_stop">Stop</string>
+    <string name="end_hold">Keep last</string>
+    <string name="end_repeat">Repeat</string>
     <string name="random_modes">Modes to use</string>
-    <string name="random_min">Shortest (s)</string>
-    <string name="random_max">Longest (s)</string>
-    <string name="random_total">Total (minutes)</string>
-    <string name="random_total_helper">0 = until STOP</string>
-    <string name="editor_limit_note">A pause sends STOP and waits. The session limit in Settings applies to every program.</string>
-    <string name="save_and_start">Save and start</string>
+    <string name="select_all">All / none</string>
+    <string name="random_interval">Time between changes</string>
+    <string name="random_every">Changes every %1$s</string>
+    <string name="random_every_range">Changes every %1$s to %2$s</string>
+    <string name="total_length">Length</string>
+    <string name="until_stop">Until STOP</string>
+    <string name="editor_limit_note">A pause sends STOP and waits. The auto-stop in Settings applies to every program.</string>
+    <string name="save_and_start">Save &amp; start</string>
     <string name="delete_program_title">Delete program?</string>
     <string name="delete_program_message">This cannot be undone.</string>
 
+    <!-- Mode names -->
+    <string name="mode_names">Mode names</string>
+    <string name="mode_names_default">Default names</string>
+    <string name="mode_named">Mode %1$d · %2$s</string>
+    <string name="rename_mode_title">Rename Mode %1$d</string>
+    <string name="mode_name_hint">Name</string>
+    <string name="mode_name_helper">Shown on buttons and in programs. Leave empty for the default.</string>
+    <string name="reset_name">Default</string>
+
     <!-- Test screen -->
     <string name="test_title">Test commands</string>
+    <string name="test_summary">Level and channel commands</string>
     <string name="test_level_title">Level commands</string>
     <string name="test_level_help">Sends 0x11–0x20 continuously to check whether the device responds to them. While a level is running, moving the slider switches to the new level.</string>
     <string name="test_level_value">Level %1$d · %2$s</string>
@@ -91,30 +160,28 @@
     <string name="schedule_next">Next start: %1$s · %2$s</string>
     <string name="schedule_off">No start scheduled.</string>
     <string name="schedule_exact_warning">Exact alarms are not allowed for this app, so the start may be late or blocked. Allow \"Alarms &amp; reminders\" in the app settings.</string>
-    <string name="schedule_note">Modes use the timer from the main screen (Run for / Then pause). The session limit still applies. Keep Bluetooth on.</string>
+    <string name="schedule_note">Modes use the timer from the main screen. Auto-stop still applies. Keep Bluetooth on.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="section_device">Device</string>
-    <string name="device_id">Device ID</string>
-    <string name="device_id_helper">5 bytes as hex (10 characters). All packets are generated from it.</string>
-    <string name="device_id_error">Enter exactly 10 hex characters</string>
-    <string name="reset_default">Reset to default</string>
-    <string name="preview_packets">Mode 1: %1$s\nSTOP:   %2$s</string>
-    <string name="preview_invalid">Enter a valid ID to see the packets.</string>
-    <string name="section_mode_names">Mode names</string>
-    <string name="mode_names_help">Leave blank to keep the default name.</string>
-    <string name="section_one_tap">Tile and widget</string>
-    <string name="favourite">Favourite</string>
-    <string name="favourite_helper">Started by the Quick Settings tile and the home-screen widget.</string>
+    <string name="section_general">General</string>
     <string name="section_safety">Safety</string>
-    <string name="max_session">Maximum session (minutes)</string>
-    <string name="max_session_helper">Stops automatically after this long, whatever the timer or program says. Switching modes does not reset it. 0 = off.</string>
     <string name="section_privacy">Privacy</string>
+    <string name="section_device">Device</string>
+    <string name="favourite">Favourite</string>
+    <string name="auto_stop">Auto-stop</string>
+    <string name="auto_stop_help">Ends any session after this long, whatever the timer or program says. Switching modes does not reset it.</string>
     <string name="discreet">Discreet notification</string>
     <string name="discreet_help">Shows only \"Running\" and the time, with no mode or program names, and hides the notification on the lock screen. Also applies to the tile and widget.</string>
     <string name="app_lock">App lock</string>
-    <string name="app_lock_help">Asks for your fingerprint, face or screen lock to open the app, and hides it in Recents. STOP works without unlocking.</string>
+    <string name="app_lock_help">Fingerprint, face or screen lock to open the app. Hides it in Recents. STOP works without unlocking.</string>
+    <string name="device_id">Device ID</string>
+    <string name="device_id_helper">5 bytes as hex (10 characters). All packets are generated from it.</string>
+    <string name="device_id_error">Enter exactly 10 hex characters</string>
+    <string name="reset_default">Reset to default ID</string>
+    <string name="preview_packets">Mode 1: %1$s\nSTOP:   %2$s</string>
+    <string name="preview_invalid">Enter a valid ID to see the packets.</string>
+    <string name="version_line">BLE Remote %1$s</string>
 
     <!-- App lock -->
     <string name="lock_title">BLE Remote is locked</string>
@@ -126,9 +193,12 @@
     <string name="lock_unavailable">The phone has no screen lock any more, so app lock was turned off.</string>
 
     <!-- Permissions and Bluetooth -->
-    <string name="permission_needed">Bluetooth permission is needed to send commands.</string>
-    <string name="permission_title">Permission needed</string>
-    <string name="permission_settings_message">BLE Remote needs the \"Nearby devices\" permission to broadcast. Allow it in the app settings.</string>
+    <string name="prime_title">Bluetooth access</string>
+    <string name="prime_message">BLE Remote sends commands by broadcasting over Bluetooth. Android calls this permission \"Nearby devices\".\n\nThe app never scans for, connects to or locates other devices.</string>
+    <string name="prime_continue">Continue</string>
+    <string name="permission_needed">Bluetooth access is needed to send commands.</string>
+    <string name="permission_title">Allow Nearby devices</string>
+    <string name="permission_settings_message">Bluetooth access was turned off for BLE Remote. Open the app settings, then Permissions, and allow \"Nearby devices\".</string>
     <string name="open_app_settings">Open settings</string>
     <string name="notifications_denied">Notifications are off. Timers still run; use STOP in the app.</string>
     <string name="bt_off_title">Bluetooth is off</string>
@@ -136,17 +206,14 @@
     <string name="open_bt_settings">Bluetooth settings</string>
     <string name="cannot_open_settings">Could not open settings</string>
 
-    <!-- Notification -->
+    <!-- Notification, tile and widget -->
     <string name="channel_name">Run status</string>
     <string name="channel_description">Shows the timer while something is running.</string>
     <string name="action_stop">Stop</string>
     <string name="notif_starting">Starting</string>
-    <string name="notif_time_left">Time left shown above</string>
-    <string name="notif_no_limit">No time limit</string>
-    <string name="notif_resumes">Resumes when the timer ends</string>
-    <string name="notif_stopping">Sending STOP, then turning off</string>
-
-    <!-- Tile and widget -->
+    <string name="clock_left">%s left</string>
+    <string name="clock_running">%s running</string>
+    <string name="clock_until_resume">%s until resume</string>
     <string name="tile_ready">Ready</string>
     <string name="tile_tap_stop">Tap to stop</string>
     <string name="tile_tap_start">Tap to start the favourite</string>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <array name="ramp_default">
+        <item>1.0</item>
+        <item>9.0</item>
+    </array>
+    <array name="interval_default">
+        <item>2.0</item>
+        <item>7.0</item>
+    </array>
+</resources>

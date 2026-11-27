@@ -110,8 +110,8 @@ class ModelTest {
         val unlimited = SessionPhase.Active(Command.mode(9), 1_000, null)
         assertEquals("Mode 9 active · no time limit · 01:00", StatusFormatter.status(unlimited, 61_000))
 
-        val program = SessionPhase.Active(Command.mode(2), 0, 30_000, title = "Wave", progress = "step 2/5")
-        assertEquals("Wave · Mode 2 · 00:30 left · step 2/5", StatusFormatter.status(program, 0))
+        val program = SessionPhase.Active(Command.mode(2), 0, 30_000, title = "Wave", progress = "step 2 of 5")
+        assertEquals("Wave · Mode 2 · 00:30 left · step 2 of 5", StatusFormatter.status(program, 0))
 
         val paused = SessionPhase.Paused(resumesAtMs = 600_000, progress = "next: cycle 2")
         assertEquals("Paused · resumes in 10:00 · next: cycle 2", StatusFormatter.status(paused, 0))

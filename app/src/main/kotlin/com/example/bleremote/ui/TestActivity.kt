@@ -21,7 +21,7 @@ import java.util.Locale
 class TestActivity : BaseActivity() {
 
     private val gate = CommandGate(this)
-    private lateinit var sessionBar: SessionBar
+    private lateinit var panel: SessionPanel
     private lateinit var levelSlider: Slider
     private lateinit var levelValue: TextView
     private lateinit var channelSlider: Slider
@@ -56,11 +56,11 @@ class TestActivity : BaseActivity() {
         findViewById<MaterialButton>(R.id.send_all).setOnClickListener { sendChannel(Channel.ALL) }
         renderChannel()
 
-        sessionBar = SessionBar(this, gate)
+        panel = SessionPanel(this, gate)
     }
 
     override fun onUnlocked() {
-        sessionBar.refresh()
+        panel.refresh()
         renderChannel()
     }
 
@@ -103,6 +103,7 @@ class TestActivity : BaseActivity() {
         gate.run(needsBluetooth = true) {
             RemoteCommands.start(this, ProgramSpec.Timer(command.code))
         }
+        levelSlider.confirmTap()
     }
 
     private companion object {

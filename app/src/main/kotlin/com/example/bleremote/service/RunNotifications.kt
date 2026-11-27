@@ -7,9 +7,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.example.bleremote.R
+import com.example.bleremote.core.NowPlaying
 import com.example.bleremote.core.SessionPhase
+import com.example.bleremote.core.SessionState
 import com.example.bleremote.core.StatusFormatter
 import com.example.bleremote.data.Prefs
 import com.example.bleremote.ui.MainActivity
@@ -34,7 +38,15 @@ object RunNotifications {
     fun build(context: Context, phase: SessionPhase): Notification {
         val prefs = Prefs(context)
         val discreet = prefs.discreetNotifications
-        val names = prefs.modeNames
+        val now = SystemClock.elapsedRealtime()
+        val np = NowPlaying.from(SessionState(phase), now, prefs.modeNames)
+
+        val title = when {
+            phase is SessionPhase.Idle -> context.getString(R.string.notif_starting)
+            discreet -> StatusFormatter.headline(phase, discreet = true)
+            else -> np.title
+        }
+        val detail = if (discreet || phase is SessionPhase.Idle) null else np.detail
 
         val openApp = PendingIntent.getActivity(
             context,
@@ -50,17 +62,13 @@ object RunNotifications {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        val title = if (phase is SessionPhase.Idle) {
-            context.getString(R.string.notif_starting)
-        } else {
-            StatusFormatter.headline(phase, names, discreet)
-        }
-        val text = if (discreet) discreetDetail(context, phase) else detail(context, phase)
-
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_remote)
             .setContentTitle(title)
-            .setContentText(text)
+            .setContentText(listOfNotNull(np.clock?.let { "$it ${np.clockLabel}" }, detail).joinToString(" · "))
+            .setCustomContentView(content(context, phase, title, detail))
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setShowWhen(false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -77,7 +85,7 @@ object RunNotifications {
                 .setPublicVersion(
                     NotificationCompat.Builder(context, CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_stat_remote)
-                        .setContentTitle(StatusFormatter.headline(phase, names, discreet = true))
+                        .setContentTitle(StatusFormatter.headline(phase, discreet = true))
                         .build(),
                 )
         }
@@ -85,45 +93,34 @@ object RunNotifications {
         if (phase !is SessionPhase.Stopping) {
             builder.addAction(R.drawable.ic_stop, context.getString(R.string.action_stop), stop)
         }
-
-        // The system chronometer keeps the countdown live without re-posting every second.
-        val now = SystemClock.elapsedRealtime()
-        val wall = System.currentTimeMillis()
-        when (phase) {
-            is SessionPhase.Active -> {
-                val endsAt = phase.endsAtMs
-                if (endsAt != null) {
-                    builder.countdownTo(wall + (endsAt - now))
-                } else {
-                    builder.setUsesChronometer(true).setShowWhen(true).setWhen(wall - (now - phase.startedAtMs))
-                }
-            }
-            is SessionPhase.Paused -> builder.countdownTo(wall + (phase.resumesAtMs - now))
-            is SessionPhase.Stopping -> builder.countdownTo(wall + (phase.endsAtMs - now))
-            SessionPhase.Idle -> builder.setShowWhen(false)
-        }
         return builder.build()
     }
 
-    private fun NotificationCompat.Builder.countdownTo(wallTime: Long) =
-        setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true).setWhen(wallTime)
-
-    private fun discreetDetail(context: Context, phase: SessionPhase): String = when (phase) {
-        is SessionPhase.Active ->
-            context.getString(if (phase.endsAtMs != null) R.string.notif_time_left else R.string.notif_no_limit)
-        is SessionPhase.Paused -> context.getString(R.string.notif_resumes)
-        is SessionPhase.Stopping -> context.getString(R.string.notif_stopping)
-        SessionPhase.Idle -> ""
-    }
-
-    private fun detail(context: Context, phase: SessionPhase): String = when (phase) {
-        is SessionPhase.Active -> listOfNotNull(
-            context.getString(if (phase.endsAtMs != null) R.string.notif_time_left else R.string.notif_no_limit),
-            phase.progress,
-        ).joinToString(" · ")
-        is SessionPhase.Paused ->
-            listOfNotNull(context.getString(R.string.notif_resumes), phase.progress).joinToString(" · ")
-        is SessionPhase.Stopping -> context.getString(R.string.notif_stopping)
-        SessionPhase.Idle -> ""
+    /** Title plus a live chronometer, so the time is readable in the notification itself. */
+    private fun content(context: Context, phase: SessionPhase, title: String, detail: String?): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.notification_status)
+        views.setTextViewText(R.id.n_title, title)
+        if (detail == null) {
+            views.setViewVisibility(R.id.n_detail, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.n_detail, View.VISIBLE)
+            views.setTextViewText(R.id.n_detail, detail)
+        }
+        val clock = when (phase) {
+            is SessionPhase.Active -> phase.endsAtMs?.let { Triple(it, true, R.string.clock_left) }
+                ?: Triple(phase.startedAtMs, false, R.string.clock_running)
+            is SessionPhase.Paused -> Triple(phase.resumesAtMs, true, R.string.clock_until_resume)
+            is SessionPhase.Stopping -> Triple(phase.endsAtMs, true, R.string.clock_left)
+            SessionPhase.Idle -> null
+        }
+        if (clock == null) {
+            views.setViewVisibility(R.id.n_clock, View.GONE)
+        } else {
+            val (base, countDown, format) = clock
+            views.setViewVisibility(R.id.n_clock, View.VISIBLE)
+            views.setChronometer(R.id.n_clock, base, context.getString(format), true)
+            views.setChronometerCountDown(R.id.n_clock, countDown)
+        }
+        return views
     }
 }

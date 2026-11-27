@@ -20,7 +20,8 @@ import com.google.android.material.snackbar.Snackbar
 
 /**
  * Runs an action once the needed runtime permissions are granted (and Bluetooth is on,
- * if asked). Must be created during activity construction.
+ * if asked). Explains why before Android's own permission prompt. Must be created
+ * during activity construction.
  */
 class CommandGate(private val activity: ComponentActivity) {
 
@@ -36,13 +37,47 @@ class CommandGate(private val activity: ComponentActivity) {
     fun run(needsBluetooth: Boolean, action: () -> Unit) {
         val missing = missingPermissions()
         if (missing.isNotEmpty()) {
-            pendingAction = action
-            pendingNeedsBluetooth = needsBluetooth
-            launcher.launch(missing.toTypedArray())
+            ask(missing, needsBluetooth, action)
             return
         }
         if (needsBluetooth && !checkBluetooth()) return
         action()
+    }
+
+    /** Asks for the permissions without running anything afterwards (banner button). */
+    fun requestAccess() {
+        val missing = missingPermissions()
+        if (missing.isNotEmpty()) ask(missing, needsBluetooth = false, action = {})
+    }
+
+    private fun ask(missing: List<String>, needsBluetooth: Boolean, action: () -> Unit) {
+        pendingAction = action
+        pendingNeedsBluetooth = needsBluetooth
+        val needsAdvertise = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            Manifest.permission.BLUETOOTH_ADVERTISE in missing
+        if (!needsAdvertise) {
+            launcher.launch(missing.toTypedArray())
+            return
+        }
+        val permanentlyDenied = prefs.askedForAdvertise &&
+            !activity.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_ADVERTISE)
+        if (permanentlyDenied) {
+            pendingAction = null
+            showPermissionSettingsDialog()
+            return
+        }
+        // Explain first, so Android's "Nearby devices" prompt makes sense.
+        MaterialAlertDialogBuilder(activity)
+            .setIcon(R.drawable.ic_stat_remote)
+            .setTitle(R.string.prime_title)
+            .setMessage(R.string.prime_message)
+            .setPositiveButton(R.string.prime_continue) { _, _ ->
+                prefs.askedForAdvertise = true
+                launcher.launch(missing.toTypedArray())
+            }
+            .setNegativeButton(R.string.not_now) { _, _ -> pendingAction = null }
+            .setOnCancelListener { pendingAction = null }
+            .show()
     }
 
     private fun missingPermissions(): List<String> = buildList {
@@ -75,12 +110,7 @@ class CommandGate(private val activity: ComponentActivity) {
         }
 
         if (!activity.remoteController.hasPermission()) {
-            // No rationale after a denial means "don't ask again": only Settings can fix it.
-            if (!activity.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_ADVERTISE)) {
-                showPermissionSettingsDialog()
-            } else {
-                Snackbar.make(root, R.string.permission_needed, Snackbar.LENGTH_LONG).show()
-            }
+            Snackbar.make(root, R.string.permission_needed, Snackbar.LENGTH_LONG).show()
             return
         }
         if (pendingNeedsBluetooth && !checkBluetooth()) return

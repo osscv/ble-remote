@@ -21,62 +21,68 @@ build installs over the old one and keeps your settings.
 
 ## Using the app
 
-### Modes tab
+### Main screen
 
-- **Mode 1–9**: starts advertising that mode's packet continuously.
-- **Run for X minutes**: 0 means no limit.
-- **Then pause Y minutes**: 0 means stop for good after the run. More than 0 repeats
-  run → STOP → pause until you tap STOP.
+- **Status card** (always visible at the top): what is running, a large countdown, a
+  progress line for the current step and the time until auto-stop. Its colour shows the
+  state: running, paused or stopping. If Bluetooth is off or the app lacks Bluetooth
+  access, a banner says so, with a button that fixes it.
+- **Modes**: tap a mode to start it, tap another to switch. The running mode is filled
+  in. Long-press a mode to rename it.
+- **Timer button** (next to "Modes"): opens a sheet with chips for how long a mode runs
+  (no limit, 5–60 min or custom) and what happens next (stop, or pause and repeat).
+  A mode that is already running switches to the new timer at once.
+- **Programs**: saved programs with a preview of their shape and a play button. Tap a
+  card to edit it, **New** to create one. The running program is outlined.
+- **STOP** (always at the bottom): advertises the STOP packet for about 3 seconds, then
+  stops advertising.
+- Toolbar: **alarm** icon for the scheduled start, **gear** for Settings.
+- A short "How it works" card is shown until you dismiss it.
 
-### Programs tab
+### Programs
 
-Saved programs, each with a play button. Tap a program to edit or delete it.
+**New** asks which kind to create:
 
-- **Custom**: a chain of modes and pauses with times, e.g. Mode 1 for 2 min → Mode 3
-  for 1 min → Mode 6 for 30 s. Play once, a set number of times, or loop.
-- **Ramp**: steps from one mode to another on a schedule, optionally back down, then
-  stops, holds the last mode, or repeats.
-- **Random**: switches between the modes you pick at random intervals between a
-  shortest and longest time, for a set total or until STOP.
+- **Sequence**: modes and pauses in a row, each with its own time, e.g. Mode 1 for
+  2 min → Mode 3 for 1 min → Mode 6 for 30 s. Tap a step to change its mode or time; the
+  ⋮ menu moves, duplicates or deletes it. Play once, 2×, 3×, 5×, any number, or until STOP.
+- **Ramp**: a range slider picks the modes, then direction (up, down, up & down), time
+  per step and what happens at the end (stop, keep the last mode, repeat).
+- **Random**: pick the modes, the shortest and longest time between changes, and the
+  length (or until STOP).
 
+The editor shows a live preview of the program and needs no typing apart from the name.
 A pause step sends STOP and waits.
 
 ### Always
 
-- **STOP**: advertises the STOP packet for about 3 seconds, then stops advertising.
-  It is on every screen, in the notification, on the tile and widget, and on the app
-  lock screen, and never needs unlocking.
-- STOP is also sent automatically when a timer or program ends, when the session limit
-  is reached, and when the service is destroyed.
-- The timer runs in a foreground service with a persistent notification, so it keeps
-  working with the screen off.
+- STOP is on every screen, in the notification, on the tile and widget, and on the app
+  lock screen. It never needs unlocking.
+- STOP is also sent automatically when a timer or program ends, at auto-stop, and when
+  the service is destroyed.
+- The timer runs in a foreground service. Its notification shows a live countdown and a
+  Stop button, so the timer keeps working with the screen off.
 
-### Other screens (menu)
+### Other screens
 
-- **Scheduled start**: starts a mode (with the Modes tab timer) or a saved program at a
-  set time, once or every day. Uses exact alarms and survives reboots. A one-time start
-  missed while the phone was off is reported, not run late.
-- **Test commands**:
-  - Level commands 0x11–0x20, with a slider. While a level runs, sliding switches level.
-  - Channel commands 0x31–0x39 / 0x41–0x49 with Ch 1, Ch 2 and Both buttons, to find
-    out whether the device has two separately controlled outputs.
-- **Settings**:
-  - Device ID (5 bytes hex, default `77628BA512`) with a packet preview.
-  - Mode names (shown everywhere instead of "Mode n").
-  - Favourite for the tile and widget.
-  - **Maximum session**: hard stop after N minutes (default 60, 0 = off), whatever
-    the timer or program says. Switching modes or programs does not reset it.
-  - **Discreet notification** (default on): only "Running"/"Paused" and the time, no
-    mode or program names, and hidden on the lock screen. Also used by the tile and
-    widget.
-  - **App lock**: fingerprint/face or the phone's screen lock to open the app. Also
-    hides the app content in Recents and blocks screenshots.
+- **Scheduled start** (alarm icon): starts a mode (with the current timer) or a saved
+  program at a set time, once or every day. Uses exact alarms and survives reboots. A
+  one-time start missed while the phone was off is reported, not run late.
+- **Settings** (gear):
+  - General: mode names, favourite for the tile and widget.
+  - Safety: **auto-stop** after 15–120 min or a custom time (default 60, can be off),
+    whatever the timer or program says. Switching modes does not reset it.
+  - Privacy: **discreet notification** (default on; shows only "Running" and the time,
+    hidden on the lock screen) and **app lock** (fingerprint, face or screen lock; also
+    hides the app in Recents).
+  - Device: Device ID (default `77628BA512`) with a packet preview, and **Test
+    commands** (level commands 0x11–0x20 and Ch 1 / Ch 2 / Both channel commands).
 
 ### Quick Settings tile and widget
 
 - **Tile**: tap to STOP while something runs, otherwise to start the favourite.
   Starting from the lock screen asks to unlock the phone first; STOP does not.
-- **Widget** (4×1): status, favourite button and STOP.
+- **Widget** (4×1): status with a live countdown, favourite button and STOP.
 
 ### Permissions
 

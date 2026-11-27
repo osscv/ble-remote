@@ -25,7 +25,7 @@ class ProgramTest {
     @Test
     fun timer_runOnce() {
         val steps = ProgramSpec.Timer(2, runMinutes = 5).expand().toList()
-        assertEquals(listOf(send(2, 300)), steps)
+        assertEquals(listOf(send(2, 300, "then stops")), steps)
     }
 
     @Test
@@ -33,9 +33,9 @@ class ProgramTest {
         val steps = ProgramSpec.Timer(1, runMinutes = 2, pauseMinutes = 3).expand().take(4).toList()
         assertEquals(
             listOf(
-                send(1, 120, "cycle 1"),
+                send(1, 120, "cycle 1 · then pauses 3 min"),
                 Step.Pause(180_000, "next: cycle 2"),
-                send(1, 120, "cycle 2"),
+                send(1, 120, "cycle 2 · then pauses 3 min"),
                 Step.Pause(180_000, "next: cycle 3"),
             ),
             steps,
@@ -59,10 +59,10 @@ class ProgramTest {
         val steps = ProgramSpec.Custom("A", chain).expand().toList()
         assertEquals(
             listOf(
-                send(1, 120, "step 1/4"),
-                send(3, 60, "step 2/4"),
-                Step.Pause(10_000, "step 3/4"),
-                send(6, 30, "step 4/4"),
+                send(1, 120, "step 1 of 4"),
+                send(3, 60, "step 2 of 4"),
+                Step.Pause(10_000, "step 3 of 4"),
+                send(6, 30, "step 4 of 4"),
             ),
             steps,
         )
@@ -72,14 +72,14 @@ class ProgramTest {
     fun custom_repeatsCount() {
         val steps = ProgramSpec.Custom("A", chain.take(2), repeat = 2).expand().toList()
         assertEquals(4, steps.size)
-        assertEquals("round 2/2 · step 1/2", steps[2].progress)
+        assertEquals("round 2 of 2 · step 1 of 2", steps[2].progress)
     }
 
     @Test
     fun custom_loopsForever() {
         val steps = ProgramSpec.Custom("A", chain.take(1), repeat = 0).expand().take(100).toList()
         assertEquals(100, steps.size)
-        assertEquals("round 100 · step 1/1", steps.last().progress)
+        assertEquals("round 100 · step 1 of 1", steps.last().progress)
     }
 
     @Test
@@ -107,7 +107,7 @@ class ProgramTest {
     @Test
     fun ramp_upThenStop() {
         val steps = ProgramSpec.Ramp("R", 1, 3, stepSeconds = 10).expand().toList()
-        assertEquals(listOf(send(1, 10, "step 1/3"), send(2, 10, "step 2/3"), send(3, 10, "step 3/3")), steps)
+        assertEquals(listOf(send(1, 10, "step 1 of 3"), send(2, 10, "step 2 of 3"), send(3, 10, "step 3 of 3")), steps)
     }
 
     @Test
@@ -221,5 +221,100 @@ class ProgramTest {
         val next = ScheduleCalc.next(now, 2, 30)
         assertEquals(3, next.hour)
         assertTrue(next.isAfter(now))
+    }
+
+    // --- Timelines ---
+
+    @Test
+    fun timelines() {
+        val custom = ProgramSpec.Custom("A", chain, repeat = 3).timeline()
+        assertEquals(listOf(1, 3, 0, 6), custom.segments.map { it.mode })
+        assertEquals(220, custom.totalSeconds)
+        assertEquals(Timeline.Ending.LOOPS, custom.ending)
+
+        val ramp = ProgramSpec.Ramp("R", 1, 3, 20, andBack = true, ending = RampEnding.HOLD).timeline()
+        assertEquals(listOf(1, 2, 3, 2, 1), ramp.segments.map { it.mode })
+        assertEquals(Timeline.Ending.HOLDS, ramp.ending)
+
+        val random = ProgramSpec.RandomMix("X", listOf(2, 7), 30, 90, totalMinutes = 5).timeline()
+        assertTrue(random.example)
+        assertEquals(300, random.totalSeconds)
+        assertTrue(random.segments.all { it.mode in listOf(2, 7) })
+        assertEquals(600, ProgramSpec.RandomMix("X").timeline().totalSeconds)
+
+        assertEquals(Timeline.Ending.HOLDS, ProgramSpec.Timer(4).timeline().ending)
+        val timer = ProgramSpec.Timer(4, 10, 5).timeline()
+        assertEquals(listOf(TimelineSegment(4, 600), TimelineSegment(0, 300)), timer.segments)
+        assertEquals(5, ProgramSpec.Timer(0x15).timeline().segments.single().mode)
+    }
+
+    // --- Now playing ---
+
+    @Test
+    fun nowPlaying_idleShowsNoticeOrHint() {
+        val idle = NowPlaying.from(SessionState(), 0)
+        assertEquals(NowPlaying.Kind.IDLE, idle.kind)
+        assertEquals("Tap a mode or program to start.", idle.detail)
+        assertNull(idle.clock)
+        val notice = NowPlaying.from(SessionState(notice = "Stopped automatically"), 0)
+        assertEquals("Stopped automatically", notice.detail)
+    }
+
+    @Test
+    fun nowPlaying_timedModeWithLimit() {
+        val names = ModeNames(mapOf(3 to "Pulse"))
+        val state = SessionState(
+            phase = SessionPhase.Active(Command.mode(3), 0, 600_000, progress = "then stops"),
+            limitAtMs = 3_600_000,
+        )
+        val np = NowPlaying.from(state, 150_000, names)
+        assertEquals("Pulse", np.title)
+        assertEquals("07:30", np.clock)
+        assertEquals("left", np.clockLabel)
+        assertEquals("then stops", np.detail)
+        assertEquals(0.25f, np.progress!!, 0.001f)
+        assertEquals("Auto-stop in 57:30", np.limit)
+        assertEquals(3, np.command!!.code)
+    }
+
+    @Test
+    fun nowPlaying_programAndUnlimited() {
+        val program = NowPlaying.from(
+            SessionState(SessionPhase.Active(Command.mode(2), 0, 30_000, title = "Wave", progress = "step 2 of 5")),
+            0,
+        )
+        assertEquals("Wave", program.title)
+        assertEquals("Mode 2 · step 2 of 5", program.detail)
+
+        val unlimited = NowPlaying.from(SessionState(SessionPhase.Active(Command.mode(9), 0, null)), 65_000)
+        assertEquals("01:05", unlimited.clock)
+        assertEquals("running", unlimited.clockLabel)
+        assertEquals("No time limit", unlimited.detail)
+        assertNull(unlimited.progress)
+    }
+
+    @Test
+    fun nowPlaying_pausedAndStopping() {
+        val paused = NowPlaying.from(
+            SessionState(SessionPhase.Paused(60_000, progress = "next: cycle 2", startedAtMs = 0)),
+            30_000,
+        )
+        assertEquals(NowPlaying.Kind.PAUSED, paused.kind)
+        assertEquals("Paused", paused.title)
+        assertEquals("00:30", paused.clock)
+        assertEquals("next: cycle 2", paused.detail)
+        assertEquals(0.5f, paused.progress!!, 0.001f)
+
+        val stopping = NowPlaying.from(SessionState(SessionPhase.Stopping(3_000, 0), limitAtMs = 99), 1_000)
+        assertEquals(NowPlaying.Kind.STOPPING, stopping.kind)
+        assertEquals("00:02", stopping.clock)
+        assertNull(stopping.limit)
+    }
+
+    @Test
+    fun timerSummary() {
+        assertEquals("No limit", StatusFormatter.timerSummary(RunPlan(0, 5)))
+        assertEquals("10 min, then stop", StatusFormatter.timerSummary(RunPlan(10, 0)))
+        assertEquals("10 min on, 5 min off", StatusFormatter.timerSummary(RunPlan(10, 5)))
     }
 }

@@ -26,6 +26,15 @@ class Prefs(context: Context) {
 
     val runPlan: RunPlan get() = RunPlan(runMinutes, pauseMinutes)
 
+    var askedForAdvertise: Boolean
+        get() = sp.getBoolean(KEY_ASKED_ADVERTISE, false)
+        set(value) = sp.edit { putBoolean(KEY_ASKED_ADVERTISE, value) }
+
+    /** The "how it works" card on the main screen was dismissed. */
+    var introDismissed: Boolean
+        get() = sp.getBoolean(KEY_INTRO_DISMISSED, false)
+        set(value) = sp.edit { putBoolean(KEY_INTRO_DISMISSED, value) }
+
     var askedForNotifications: Boolean
         get() = sp.getBoolean(KEY_ASKED_NOTIFICATIONS, false)
         set(value) = sp.edit { putBoolean(KEY_ASKED_NOTIFICATIONS, value) }
@@ -106,6 +115,8 @@ class Prefs(context: Context) {
         private const val KEY_RUN = "run_minutes"
         private const val KEY_PAUSE = "pause_minutes"
         private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
+        private const val KEY_ASKED_ADVERTISE = "asked_advertise"
+        private const val KEY_INTRO_DISMISSED = "intro_dismissed"
         private const val KEY_MODE_NAME = "mode_name_"
         private const val KEY_FAVOURITE = "favourite"
         private const val KEY_MAX_SESSION = "max_session_minutes"

@@ -23,10 +23,11 @@ sealed interface SessionPhase {
         val resumesAtMs: Long,
         val title: String? = null,
         val progress: String? = null,
+        val startedAtMs: Long? = null,
     ) : SessionPhase
 
     /** Advertising the STOP packet until [endsAtMs]. */
-    data class Stopping(val endsAtMs: Long) : SessionPhase
+    data class Stopping(val endsAtMs: Long, val startedAtMs: Long? = null) : SessionPhase
 }
 
 data class SessionState(

@@ -56,6 +56,9 @@ sealed interface ProgramSpec {
 
     fun describe(names: ModeNames = ModeNames.DEFAULT): String
 
+    /** Shape of the program for previews. */
+    fun timeline(): Timeline
+
     /** A single command with the Run/Pause timer from the main screen. */
     @Serializable
     @SerialName("timer")
@@ -70,11 +73,12 @@ sealed interface ProgramSpec {
             val cmd = Command(command)
             when {
                 runMinutes == 0 -> yield(Step.Send(cmd, null))
-                pauseMinutes == 0 -> yield(Step.Send(cmd, runMinutes * MINUTE_MS))
+                pauseMinutes == 0 -> yield(Step.Send(cmd, runMinutes * MINUTE_MS, "then stops"))
                 else -> {
+                    val pause = Durations.short(pauseMinutes * 60)
                     var cycle = 1
                     while (true) {
-                        yield(Step.Send(cmd, runMinutes * MINUTE_MS, "cycle $cycle"))
+                        yield(Step.Send(cmd, runMinutes * MINUTE_MS, "cycle $cycle · then pauses $pause"))
                         yield(Step.Pause(pauseMinutes * MINUTE_MS, "next: cycle ${cycle + 1}"))
                         cycle++
                     }
@@ -92,6 +96,18 @@ sealed interface ProgramSpec {
 
         override fun describe(names: ModeNames): String =
             "${names.label(Command(command))}: ${StatusFormatter.planSummary(RunPlan(runMinutes, pauseMinutes))}"
+
+        override fun timeline(): Timeline {
+            val height = Command(command).mode?.takeIf { it in 1..Command.MODE_COUNT } ?: 5
+            return when {
+                runMinutes == 0 -> Timeline(listOf(TimelineSegment(height, 60)), Timeline.Ending.HOLDS)
+                pauseMinutes == 0 -> Timeline(listOf(TimelineSegment(height, runMinutes * 60)), Timeline.Ending.STOPS)
+                else -> Timeline(
+                    listOf(TimelineSegment(height, runMinutes * 60), TimelineSegment(0, pauseMinutes * 60)),
+                    Timeline.Ending.LOOPS,
+                )
+            }
+        }
     }
 
     /** User-defined chain of modes and pauses, e.g. Mode 1 2 min → Mode 3 1 min. */
@@ -111,10 +127,10 @@ sealed interface ProgramSpec {
                     val progress = buildString {
                         if (repeat != 1) {
                             append("round ").append(round)
-                            if (repeat > 1) append('/').append(repeat)
+                            if (repeat > 1) append(" of ").append(repeat)
                             append(" · ")
                         }
-                        append("step ").append(i + 1).append('/').append(steps.size)
+                        append("step ").append(i + 1).append(" of ").append(steps.size)
                     }
                     val ms = s.seconds * SECOND_MS
                     yield(if (s.isPause) Step.Pause(ms, progress) else Step.Send(Command.mode(s.mode), ms, progress))
@@ -151,6 +167,11 @@ sealed interface ProgramSpec {
 
         /** Seconds for one pass through the chain. */
         val roundSeconds: Int get() = steps.sumOf { it.seconds }
+
+        override fun timeline(): Timeline = Timeline(
+            steps.map { TimelineSegment(it.mode, it.seconds) },
+            if (repeat == 1) Timeline.Ending.STOPS else Timeline.Ending.LOOPS,
+        )
     }
 
     /** Steps through modes on a schedule, like a gradient. */
@@ -181,9 +202,9 @@ sealed interface ProgramSpec {
             do {
                 for ((i, m) in cycle.withIndex()) {
                     val progress = if (ending == RampEnding.REPEAT) {
-                        "round $round · step ${i + 1}/${cycle.size}"
+                        "round $round · step ${i + 1} of ${cycle.size}"
                     } else {
-                        "step ${i + 1}/${cycle.size}"
+                        "step ${i + 1} of ${cycle.size}"
                     }
                     yield(Step.Send(Command.mode(m), ms, progress))
                 }
@@ -213,6 +234,15 @@ sealed interface ProgramSpec {
             }
             return "$route · ${Durations.short(stepSeconds)} per step · $end"
         }
+
+        override fun timeline(): Timeline = Timeline(
+            modes().map { TimelineSegment(it, stepSeconds) },
+            when (ending) {
+                RampEnding.STOP -> Timeline.Ending.STOPS
+                RampEnding.HOLD -> Timeline.Ending.HOLDS
+                RampEnding.REPEAT -> Timeline.Ending.LOOPS
+            },
+        )
     }
 
     /** Switches between [modes] at random intervals. */
@@ -267,6 +297,21 @@ sealed interface ProgramSpec {
             val total = if (totalMinutes == 0) "until STOP" else "for ${Durations.short(totalMinutes * 60)}"
             return "$which · $every · $total"
         }
+
+        /** An example run (the real order is random), at most 10 minutes long. */
+        override fun timeline(): Timeline {
+            val limit = if (totalMinutes == 0) EXAMPLE_SECONDS else min(totalMinutes * 60, EXAMPLE_SECONDS)
+            val segments = mutableListOf<TimelineSegment>()
+            var total = 0
+            for (step in expand(Random(EXAMPLE_SEED))) {
+                if (total >= limit) break
+                val seconds = min(((step.durationMs ?: 0L) / SECOND_MS).toInt(), limit - total)
+                segments += TimelineSegment((step as Step.Send).command.code, seconds)
+                total += seconds
+            }
+            val ending = if (totalMinutes == 0) Timeline.Ending.LOOPS else Timeline.Ending.STOPS
+            return Timeline(segments, ending, example = true)
+        }
     }
 
     companion object {
@@ -278,7 +323,23 @@ sealed interface ProgramSpec {
         const val MAX_REPEAT = 99
         const val MAX_RAMP_STEP_SECONDS = 3_600
         const val MAX_RANDOM_SECONDS = 3_600
+        private const val EXAMPLE_SECONDS = 600
+        private const val EXAMPLE_SEED = 7
     }
+}
+
+/** One bar of a program preview: [mode] 1..9, or 0 for a pause. */
+data class TimelineSegment(val mode: Int, val seconds: Int)
+
+data class Timeline(
+    val segments: List<TimelineSegment>,
+    val ending: Ending,
+    /** True when the timeline is only an example (random programs). */
+    val example: Boolean = false,
+) {
+    enum class Ending { STOPS, LOOPS, HOLDS }
+
+    val totalSeconds: Int get() = segments.sumOf { it.seconds }
 }
 
 /** A saved program. */

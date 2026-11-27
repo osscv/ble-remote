@@ -2,5 +2,6 @@
 <resources>
     <dimen name="mode_button_height">72dp</dimen>
     <dimen name="mode_button_margin">4dp</dimen>
-    <dimen name="stop_button_height">96dp</dimen>
+    <dimen name="stop_button_height">88dp</dimen>
+    <dimen name="playing_stroke">2dp</dimen>
 </resources>
