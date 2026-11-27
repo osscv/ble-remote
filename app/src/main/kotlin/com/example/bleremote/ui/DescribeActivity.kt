@@ -6,10 +6,14 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.example.bleremote.R
 import com.example.bleremote.ai.Assistant
 import com.example.bleremote.control.RemoteCommands
+import com.example.bleremote.core.Ask
+import com.example.bleremote.core.AskOption
+import com.example.bleremote.core.Clarifier
 import com.example.bleremote.core.Durations
 import com.example.bleremote.core.ProgramLength
 import com.example.bleremote.core.ProgramSpec
@@ -53,6 +57,16 @@ class DescribeActivity : BaseActivity() {
     private var lengthMinutes = 0
     private var lastRequest: String? = null
 
+    // Questions about a vague description, answered before building.
+    private lateinit var questionCard: View
+    private lateinit var questionText: TextView
+    private lateinit var questionAnswers: TextView
+    private lateinit var questionOptions: ChipGroup
+    private var facts: Clarifier.Facts? = null
+    private var question: Ask? = null
+    private val asked = mutableSetOf<String>()
+    private val answered = mutableListOf<String>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_describe)
@@ -69,6 +83,17 @@ class DescribeActivity : BaseActivity() {
         resultSummary = findViewById(R.id.result_summary)
         resultNote = findViewById(R.id.result_note)
         errorText = findViewById(R.id.describe_error)
+        questionCard = findViewById(R.id.question_card)
+        questionText = findViewById(R.id.question_text)
+        questionAnswers = findViewById(R.id.question_answers)
+        questionOptions = findViewById(R.id.question_options)
+        findViewById<MaterialButton>(R.id.question_skip).setOnClickListener { answer(AskOption("—", Clarifier.SKIP)) }
+        findViewById<MaterialButton>(R.id.question_build_now).setOnClickListener {
+            hideQuestions()
+            runBuild(lastRequest ?: return@setOnClickListener, facts)
+        }
+        // Editing the description starts over.
+        input.doAfterTextChanged { if (questionCard.visibility == View.VISIBLE && it?.toString()?.trim() != lastRequest) hideQuestions() }
 
         val examples = findViewById<ChipGroup>(R.id.example_chips)
         resources.getStringArray(R.array.describe_examples).forEach { example ->
@@ -116,20 +141,74 @@ class DescribeActivity : BaseActivity() {
         super.onDestroy()
     }
 
-    /** [varied]: ask the AI again for a different take on the last request. */
+    /**
+     * Builds from the description. A vague one ("something relaxing") first gets a few
+     * questions about what it leaves open; [varied] asks the AI again for a different take.
+     */
     private fun build(varied: Boolean = false) {
-        val text = (if (varied) lastRequest else null) ?: input.text?.toString()?.trim().orEmpty()
+        if (varied) {
+            runBuild(lastRequest ?: return, facts, varied = true)
+            return
+        }
+        val text = input.text?.toString()?.trim().orEmpty()
         if (text.isEmpty()) {
             errorText.setTextOrHide(getString(R.string.describe_empty))
             return
         }
         errorText.setTextOrHide(null)
+        lastRequest = text
+        val names = prefs.modeNames
+        if (Clarifier.isDetailed(text, names)) {
+            facts = null
+            hideQuestions()
+            runBuild(text, null)
+            return
+        }
+        facts = Clarifier.factsFrom(text, names)
+        asked.clear()
+        answered.clear()
+        resultCard.visibility = View.GONE
+        if (!nextQuestion()) runBuild(text, facts)
+    }
+
+    /** Shows the next question; false when there is nothing left to ask. */
+    private fun nextQuestion(): Boolean {
+        val known = facts ?: return false
+        val q = Clarifier.next(known, asked)
+        question = q
+        if (q == null) {
+            hideQuestions()
+            return false
+        }
+        questionCard.visibility = View.VISIBLE
+        questionText.text = q.text
+        questionAnswers.setTextOrHide(answered.joinToString("\n").ifEmpty { null })
+        Questions.bind(questionOptions, q, onPick = ::answer) {
+            Dialogs.answer(this, q.text) { typed -> answer(AskOption(typed), typed = true) }
+        }
+        return true
+    }
+
+    private fun answer(option: AskOption, typed: Boolean = false) {
+        val q = question ?: return
+        val known = facts ?: return
+        facts = if (typed) Clarifier.answer(known, q.id, null, option.label) else Clarifier.answer(known, q.id, option.code)
+        asked += q.id
+        if (option.code != Clarifier.SKIP) answered += "${q.text} ${option.label}"
+        if (!nextQuestion()) runBuild(lastRequest ?: return, facts)
+    }
+
+    private fun hideQuestions() {
+        questionCard.visibility = View.GONE
+        question = null
+    }
+
+    private fun runBuild(text: String, known: Clarifier.Facts?, varied: Boolean = false) {
         buildButton.isEnabled = false
         progress.visibility = View.VISIBLE
         val names = prefs.modeNames
-        lastRequest = text
         lifecycleScope.launch {
-            val outcome = withContext(Dispatchers.Default) { assistant.build(text, names, varied) }
+            val outcome = withContext(Dispatchers.Default) { assistant.build(text, names, varied, known) }
             buildButton.isEnabled = true
             progress.visibility = View.GONE
             show(outcome)

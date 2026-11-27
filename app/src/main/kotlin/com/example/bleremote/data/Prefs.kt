@@ -113,6 +113,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_GEN_USE_AI, true)
         set(value) = sp.edit { putBoolean(KEY_GEN_USE_AI, value) }
 
+    /** Guided live sessions: let the on-device model decide (when one is installed). */
+    var guideUseAi: Boolean
+        get() = sp.getBoolean(KEY_GUIDE_USE_AI, true)
+        set(value) = sp.edit { putBoolean(KEY_GUIDE_USE_AI, value) }
+
     // --- On-device AI ---
 
     /** Display name of the imported model file, or null when none is set up. */
@@ -199,6 +204,7 @@ class Prefs(context: Context) {
         private const val KEY_GEN_MINUTES = "generate_minutes"
         private const val KEY_GEN_VARIETY = "generate_variety"
         private const val KEY_GEN_USE_AI = "generate_use_ai"
+        private const val KEY_GUIDE_USE_AI = "guide_use_ai"
         private const val KEY_AI_MODEL = "ai_model_name"
         private const val KEY_HF_TOKEN = "hf_token"
         private const val KEY_AI_PARTIAL = "ai_partial_id"

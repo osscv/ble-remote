@@ -3,8 +3,11 @@ package com.example.bleremote.ai
 import android.content.Context
 import androidx.annotation.WorkerThread
 import com.example.bleremote.core.AssistantPrompt
+import com.example.bleremote.core.Clarifier
 import com.example.bleremote.core.GenStyle
+import com.example.bleremote.core.GuidePrompt
 import com.example.bleremote.core.ModeNames
+import com.example.bleremote.core.ProgramLength
 import com.example.bleremote.core.ProgramSpec
 import com.example.bleremote.core.ProgramText
 import com.example.bleremote.core.SceneGenerator
@@ -28,27 +31,51 @@ class Assistant(private val context: Context) : Closeable {
 
     /**
      * [varied] asks the model for a less predictable answer (a new seed and a higher
-     * temperature), for "Another version".
+     * temperature), for "Another version". [facts] are the answers to the questions asked
+     * about a vague description: the model gets them as extra details, and without a
+     * model the program is built from them directly, at the chosen length.
      */
     @WorkerThread
     @Synchronized
-    fun build(request: String, names: ModeNames, varied: Boolean = false): Result {
+    fun build(request: String, names: ModeNames, varied: Boolean = false, facts: Clarifier.Facts? = null): Result {
         val name = ProgramText.titleFrom(request)
+        val details = facts?.let(Clarifier::details)?.takeIf { it.isNotEmpty() }
+        val prompt = if (details != null) "${request.trim().trimEnd('.')}. Details: $details" else request
+        val rules = { facts?.let { Clarifier.build(it, name) } ?: ProgramText.parse(request, names, name) }
         if (hasModel) {
             val aiError = try {
                 val sampling = if (varied) LocalAi.Sampling.VARIED else LocalAi.Sampling.PRECISE
-                val answer = ai.generate(AssistantPrompt.build(request, names), sampling)
-                AssistantPrompt.parseAnswer(answer, names, name)?.let { return Result(it, Engine.AI) }
+                val answer = ai.generate(AssistantPrompt.build(prompt, names), sampling)
+                AssistantPrompt.parseAnswer(answer, names, name)?.let { spec ->
+                    val length = facts?.lengthSeconds?.takeIf { it > 0 }
+                    return Result(if (length != null) ProgramLength.fit(spec, length) else spec, Engine.AI)
+                }
                 null
             } catch (e: Exception) {
                 e.message ?: e.javaClass.simpleName
             } catch (e: OutOfMemoryError) {
                 "Not enough memory for the model"
             }
-            val rules = ProgramText.parse(request, names, name)
-            return Result(rules, Engine.AI_FELL_BACK, aiError)
+            return Result(rules(), Engine.AI_FELL_BACK, aiError)
         }
-        return Result(ProgramText.parse(request, names, name), Engine.RULES)
+        return Result(rules(), Engine.RULES)
+    }
+
+    data class GuideResult(val reply: GuidePrompt.Reply?, val error: String? = null)
+
+    /** Lets the model decide the guide's next step; a null reply means use the rules. */
+    @WorkerThread
+    @Synchronized
+    fun guide(state: GuidePrompt.State, event: String): GuideResult {
+        if (!hasModel) return GuideResult(null)
+        return try {
+            val answer = ai.generate(GuidePrompt.build(state, event), LocalAi.Sampling.CONVERSATIONAL)
+            GuideResult(GuidePrompt.parse(answer), null)
+        } catch (e: Exception) {
+            GuideResult(null, e.message ?: e.javaClass.simpleName)
+        } catch (_: OutOfMemoryError) {
+            GuideResult(null, "Not enough memory for the model")
+        }
     }
 
     /**

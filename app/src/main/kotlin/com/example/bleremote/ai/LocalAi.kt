@@ -34,6 +34,9 @@ class LocalAi(private val context: Context) : Closeable {
             /** Steady answers, for turning a description into a program. */
             val PRECISE = Sampling()
 
+            /** For the guide: natural, a little varied, still following the format. */
+            val CONVERSATIONAL = Sampling(temperature = 0.7f, topK = 40, topP = 0.95f)
+
             /** For "another version": noticeably different from the last answer. */
             val VARIED = Sampling(temperature = 0.9f, topK = 64, topP = 0.95f)
 

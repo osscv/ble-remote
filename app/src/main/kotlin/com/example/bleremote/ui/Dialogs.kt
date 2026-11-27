@@ -138,6 +138,34 @@ object Dialogs {
         dialog.show()
     }
 
+    /** Asks for a typed answer to [question] (the "Other…" choice). */
+    fun answer(context: Context, question: String, onDone: (String) -> Unit) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_number, null)
+        val layout = view.findViewById<TextInputLayout>(R.id.number_layout)
+        val input = view.findViewById<TextInputEditText>(R.id.number_input)
+        layout.hint = context.getString(R.string.answer_hint)
+        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        input.filters = arrayOf(InputFilter.LengthFilter(MAX_ANSWER))
+        input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle(question)
+            .setView(view)
+            .setPositiveButton(R.string.send) { _, _ ->
+                input.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(onDone)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        input.setOnEditorActionListener { _, _, _ ->
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+            true
+        }
+        dialog.setOnShowListener { input.requestFocus() }
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+    }
+
+    private const val MAX_ANSWER = 120
+
     /** "2:05" style for step lengths. */
     fun clock(seconds: Int): String = String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
 

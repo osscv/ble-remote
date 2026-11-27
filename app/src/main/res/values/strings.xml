@@ -302,6 +302,27 @@
     <string name="describe_ai_fallback">The AI answer could not be used, so the built-in rules were used.</string>
     <string name="describe_edit">Edit</string>
     <string name="describe_another">Another version</string>
+    <string name="question_label">A few quick questions</string>
+    <string name="question_skip">Doesn\'t matter</string>
+    <string name="question_build_now">Build now</string>
+    <string name="answer_other">Other…</string>
+    <string name="answer_hint">Your answer</string>
+    <string name="send">Send</string>
+    <string name="source_guide">Guide</string>
+    <string name="two_lines">%1$s\n%2$s</string>
+    <string name="live_hint_guide">The guide asks how it\'s going and adjusts. Tap an answer, or Other… to type your own. It only goes up when you ask.</string>
+    <string name="guide_start">Start guided session</string>
+    <string name="guide_restart">Start again</string>
+    <string name="guide_less">Less</string>
+    <string name="guide_more">More</string>
+    <string name="guide_pause">Pause</string>
+    <string name="guide_continue">Continue</string>
+    <string name="guide_thinking">Thinking…</string>
+    <string name="guide_use_ai">Let the on-device AI decide</string>
+    <string name="guide_engine_ai">The on-device AI decides what happens next.</string>
+    <string name="guide_engine_rules">Built-in guide. Add an AI model in Settings to let the AI decide.</string>
+    <string name="guide_stopped">Session ended.</string>
+    <string name="guide_ai_failed">I\'ll use the built-in guide for that one.</string>
     <string name="describe_privacy">Your text never leaves the phone: the AI runs on the phone itself. Nothing starts until you tap Start, and auto-stop still applies.</string>
 
     <!-- Environment -->

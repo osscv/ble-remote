@@ -24,8 +24,10 @@ them. No pairing is needed, and the device never replies.
   for as long as you want.
 - **Create** brand-new scenes by style, length and variety, as often as you like.
 - **Programs** of your own: sequences, ramps and random mixes, or just **describe** what
-  you want in words. Any of them can play for a set time.
-- **Live control** by touch, by tilting the phone, or by sound, with recording.
+  you want in words. If the description leaves something open, the app asks. Any
+  program can play for a set time.
+- **Live control** by touch, by tilting the phone, or by sound, with recording, or let
+  the **Guide** run it: it asks how it's going and you answer with a tap.
 - **A live wave** on the status card shows what has played, what is playing now and
   what comes next.
 - **Safety**: an auto-stop for every session, shake to STOP, optional STOP when the screen
@@ -151,6 +153,18 @@ to edit it. **New** asks which kind to create:
   like gentle, medium and strong, times, repeats, ramps ("build up", "waves", "from 2 to
   8") and random mixes ("random … every 10-30 s for 10 min"). With the AI model you can
   write more freely, and **Another version** asks for a different take.
+- **Questions first**: when a description leaves things open ("something relaxing",
+  "gentle waves", or anything without a time), the app asks before building:
+  - **How long?** 5–30 min or until you stop
+  - **How strong?** gentle, medium, strong, or gentle to strong
+  - **How should it move?** steady, waves, pulses with breaks, build up, or surprise me
+  - **How quickly should it change?** (only for things that move)
+
+  It asks only about what you didn't say. Tap an answer, **Other…** to type your own,
+  **Doesn't matter** to skip one, or **Build now** to stop asking. The result lasts
+  exactly the length you chose. Typed answers the rules can't read are passed to the AI
+  as they are. Detailed descriptions such as "mode 3 2 min, pause 20 s" are built
+  straight away.
 - **How long** (sequences, ramps and the Describe it result): play as designed, or for a
   set time. A shorter program plays again until the time is up; a longer one is cut
   short; a final hold fills the rest. Then it stops.
@@ -168,9 +182,40 @@ Control the device in real time. Pick the input at the top:
   sets the sensitivity. Only loudness is measured, and only while this screen is open;
   nothing is recorded or stored.
 
-**Record** captures what you do and saves it as a sequence program. The screen stays on
-while Live control is open, and leaving the screen stops live control. Auto-stop still
-applies.
+- **Guide**: a conversation that runs the session (see below).
+
+**Record** (touch, tilt and sound) captures what you do and saves it as a sequence
+program. The screen stays on while Live control is open, and leaving the screen stops
+live control. Auto-stop still applies.
+
+#### Guide
+
+Tap **Start guided session**. The guide asks **how long** (10, 20, 30 min or until you
+stop) and **how to start** (gentle, medium, strong or surprise me), then plays and checks
+in every so often:
+
+- "How is this?" (More, Just right, Less, Pause)
+- "Want it to move?" (Waves, Pulses, Keep it steady)
+- "Faster or slower changes?"
+- "Ready for a little more?" after you've said "just right" a few times
+
+Answer by tapping, or **Other…** to type anything ("a bit stronger but slower", "go to
+level 6", "waves please"). Each answer changes what plays: the level (1–9), the pattern
+(steady, waves around the level, or pulses) and the speed. The conversation stays on
+screen, and **Less**, **Pause/Continue** and **More** are always there for a quick change.
+The status card's wave shows what the guide is playing.
+
+**With the on-device AI** (on by default when a model is installed): the model decides
+what happens after each answer and writes its own follow-up question and answers to
+tap. Going down, pausing and stopping always act at once without waiting for the model.
+If the model is slow (over 25 s) or its reply can't be used, the built-in guide answers
+instead.
+
+**Safety**: the guide only goes up when you ask (More, "Yes, a bit more", or a typed
+request), and never more than two levels at a time unless you name a level. A surprise
+goes up at most one level. If you don't answer, nothing changes and it stops asking after
+two tries. When the agreed time is up, it eases off and asks whether to keep going; with
+no answer it ends. STOP, auto-stop, shake to STOP and leaving the screen end it too.
 
 ### Stopping and safety
 
@@ -213,7 +258,8 @@ start missed while the phone was off is reported, not run late.
 ## On-device AI (optional)
 
 Everything works without AI. A local language model adds freer descriptions in
-Describe it and model-written scenes in Create. It runs entirely on the phone (MediaPipe
+Describe it, model-written scenes in Create, and lets the model run the Guide in Live
+control. It runs entirely on the phone (MediaPipe
 LLM Inference); your text never leaves the phone.
 
 ### Getting a model
@@ -246,6 +292,7 @@ file**; the app copies and test-loads it.
 | Describe it | Low temperature (0.2) | Sticks closely to what you wrote. |
 | Describe it → Another version | Temperature 0.9, new random seed | A noticeably different take on the same request. |
 | Create | Temperature 0.5 (calm) to 1.3 (wild) from the Variety slider, new random seed, random inspiration words | A different scene every time; the wilder the slider, the less predictable. |
+| Guide | Temperature 0.7, new random seed | Natural, varied questions; changes are kept within the guide's safety limits. |
 
 The AI only proposes. Its answer is checked by the same rules as everything else, shown
 as a preview, and nothing starts until you tap Start. Scenes are fitted to exactly the
@@ -286,6 +333,7 @@ over, and the app says so.
 | A scheduled start did not run | On Android 12, allow the app under "Alarms & reminders". A one-time start missed while the phone was off is reported, not run late. |
 | The AI model fails to load | The phone may be short of memory: close other apps, or use the 0.5B model. The AI needs a 64-bit ARM phone. |
 | A model download stopped | Start it again; it resumes where it stopped. Over mobile data, the app asks first. |
+| The Guide is slow to answer | The model takes a few seconds per reply on most phones. Less, Pause and More act at once. To use the built-in guide instead, turn off **Let the on-device AI decide** before starting. |
 | "App not installed" when updating | A build with a higher version number is installed. Uninstall it first (this removes your settings and programs). |
 
 ## Technical reference
@@ -351,8 +399,9 @@ publishes both with the session state.
 ```
 core/   Pure Kotlin (no Android): packets, commands, device ID, programs and their
         JSON form, program lengths, scenes and the scene generator, the Describe it
-        parser and AI prompts, the live wave and wave geometry, live-control maths
-        (tilt, sound, shake, recording), schedule maths, status text.
+        parser, its questions (Clarifier) and AI prompts, the Guide (conversation,
+        rules, model prompt and safety limits), the live wave and wave geometry,
+        live-control maths (tilt, sound, shake, recording), schedule maths, status text.
         Unit tests live here, and every app build runs them first.
 app/
   ble/        LegacyAdvertiser: wraps BluetoothLeAdvertiser
@@ -365,7 +414,7 @@ app/
   surfaces/   Quick Settings tile, home-screen widget
   security/   App lock
   ai/         On-device model (MediaPipe), model downloads, and the assistant
-              (Describe it, Create)
+              (Describe it, Create, Guide)
   ui/         Screens, sheets and custom views (wave preview, live wave, level pad)
 ```
 
