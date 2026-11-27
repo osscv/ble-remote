@@ -4,6 +4,7 @@ package com.example.bleremote.ai
 
 import android.content.Context
 import android.net.Uri
+import android.os.storage.StorageManager
 import android.provider.OpenableColumns
 import androidx.annotation.WorkerThread
 import com.example.bleremote.data.Prefs
@@ -96,6 +97,17 @@ class LocalAi(private val context: Context) : Closeable {
             target.delete()
             check(temp.renameTo(target)) { "Cannot store the model" }
             return name
+        }
+
+        /** Bytes the app may still use for the model, including cache space the system can free. */
+        fun freeBytes(context: Context): Long {
+            val dir = context.noBackupFilesDir
+            return try {
+                val storage = context.getSystemService(StorageManager::class.java)
+                storage.getAllocatableBytes(storage.getUuidForPath(dir))
+            } catch (_: Exception) {
+                dir.usableSpace
+            }
         }
 
         fun remove(context: Context) {

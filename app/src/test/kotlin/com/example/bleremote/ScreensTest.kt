@@ -160,11 +160,16 @@ class ScreensTest {
     }
 
     @Test
-    fun mainScreen_listsScenes() {
+    fun mainScreen_listsAndFiltersScenes() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val list = activity.findViewById<LinearLayout>(R.id.scene_list)
+        assertEquals(com.example.bleremote.core.Scenes.all.size, list.childCount)
+        val filters = activity.findViewById<com.google.android.material.chip.ChipGroup>(R.id.scene_filters)
+        assertEquals(1 + com.example.bleremote.core.SceneCategory.entries.size, filters.childCount)
+        filters.getChildAt(1).performClick() // Gentle
         assertEquals(
-            com.example.bleremote.core.Scenes.all.size,
-            activity.findViewById<LinearLayout>(R.id.scene_list).childCount,
+            com.example.bleremote.core.Scenes.inCategory(com.example.bleremote.core.SceneCategory.GENTLE).size,
+            list.childCount,
         )
     }
 }

@@ -1,19 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    style="?attr/materialCardViewOutlinedStyle"
-    android:layout_width="164dp"
+    style="?attr/materialCardViewFilledStyle"
+    android:layout_width="196dp"
     android:layout_height="wrap_content"
-    android:layout_marginEnd="8dp"
+    android:layout_marginEnd="10dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardCornerRadius="16dp">
+    app:cardCornerRadius="20dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:paddingStart="14dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="10dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -23,43 +26,58 @@
 
             <ImageView
                 android:id="@+id/scene_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:contentDescription="@null"
-                app:tint="?attr/colorPrimary" />
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:contentDescription="@null" />
 
             <TextView
-                android:id="@+id/scene_title"
+                android:id="@+id/scene_category"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textAppearance="?attr/textAppearanceTitleSmall" />
+                android:letterSpacing="0.08"
+                android:textAllCaps="true"
+                android:textAppearance="?attr/textAppearanceLabelSmall" />
 
-            <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_play"
-                app:tint="?attr/colorPrimary" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/scene_play"
+                style="?attr/materialIconButtonFilledStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:icon="@drawable/ic_play" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/scene_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
 
         <TextView
             android:id="@+id/scene_description"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:lines="2"
+            android:layout_marginTop="2dp"
+            android:layout_marginEnd="8dp"
             android:ellipsize="end"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:lines="2"
+            android:textAppearance="?attr/textAppearanceBodySmall" />
 
         <com.example.bleremote.ui.TimelineView
             android:id="@+id/scene_timeline"
             android:layout_width="match_parent"
-            android:layout_height="22dp"
-            android:layout_marginTop="8dp" />
+            android:layout_height="26dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="8dp" />
+
+        <TextView
+            android:id="@+id/scene_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textAppearance="?attr/textAppearanceLabelMedium" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

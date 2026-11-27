@@ -13,10 +13,52 @@ class InteractionTest {
 
     @Test
     fun scenesAreValidAndUnique() {
-        assertTrue(Scenes.all.size >= 6)
+        assertTrue(Scenes.all.size >= 15)
         assertEquals(Scenes.all.size, Scenes.all.map { it.id }.toSet().size)
         for (scene in Scenes.all) assertNull(scene.title, scene.spec.validate())
         assertEquals("Waves", Scenes.byId("waves")!!.title)
+        for (category in SceneCategory.entries) assertTrue(category.label, Scenes.inCategory(category).isNotEmpty())
+        assertEquals(Scenes.all.size, Scenes.inCategory(null).size)
+    }
+
+    @Test
+    fun sceneInfo() {
+        val gentle = Scenes.byId("drift")!!
+        val strong = Scenes.byId("peak")!!
+        assertEquals(1, gentle.strength)
+        assertEquals(3, strong.strength)
+        assertEquals("Strong", SceneInfo.strengthLabel(strong.spec))
+        assertEquals("Loops", SceneInfo.lengthLabel(Scenes.byId("waves")!!.spec))
+        assertEquals("5 min", SceneInfo.lengthLabel(Scenes.byId("intervals")!!.spec))
+        assertEquals("4:30 min, then holds", SceneInfo.lengthLabel(Scenes.byId("build_up")!!.spec))
+        assertEquals("Until STOP", SceneInfo.lengthLabel(Scenes.byId("surprise")!!.spec))
+        assertEquals("3 min", SceneInfo.lengthLabel(Scenes.byId("short")!!.spec))
+    }
+
+    @Test
+    fun sceneTuning() {
+        val seq = ProgramSpec.Custom("A", listOf(SeqStep(8, 30), SeqStep(0, 10), SeqStep(2, 1)), repeat = 2)
+        assertEquals(seq, SceneTuning.tune(seq, Strength.ORIGINAL, Pace.ORIGINAL))
+        val stronger = SceneTuning.tune(seq, Strength.STRONGER, Pace.SHORTER) as ProgramSpec.Custom
+        assertEquals("A (stronger, shorter)", stronger.name)
+        assertEquals(listOf(SeqStep(9, 15), SeqStep(0, 5), SeqStep(4, 1)), stronger.steps)
+        assertEquals(2, stronger.repeat)
+
+        val ramp = SceneTuning.tune(ProgramSpec.Ramp("R", 1, 5, 30), Strength.SOFTER, Pace.LONGER) as ProgramSpec.Ramp
+        assertEquals(1, ramp.fromMode)
+        assertEquals(3, ramp.toMode)
+        assertEquals(60, ramp.stepSeconds)
+
+        val mix = SceneTuning.tune(ProgramSpec.RandomMix("M", listOf(7, 8, 9), 5, 20, 3), Strength.STRONGER, Pace.LONGER)
+            as ProgramSpec.RandomMix
+        assertEquals(listOf(9), mix.modes)
+        assertEquals(10, mix.minSeconds)
+        assertEquals(40, mix.maxSeconds)
+        assertEquals(6, mix.totalMinutes)
+
+        for (scene in Scenes.all) for (s in Strength.entries) for (p in Pace.entries) {
+            assertNull("${scene.id} $s $p", SceneTuning.tune(scene.spec, s, p).validate())
+        }
     }
 
     // --- Live program ---

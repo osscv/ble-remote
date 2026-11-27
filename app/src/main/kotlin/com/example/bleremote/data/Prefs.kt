@@ -102,6 +102,16 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_AI_MODEL, null)
         set(value) = sp.edit { putString(KEY_AI_MODEL, value) }
 
+    /** Hugging Face access token for licence-gated models (stored only on this phone). */
+    var hfToken: String?
+        get() = sp.getString(KEY_HF_TOKEN, null)
+        set(value) = sp.edit { putString(KEY_HF_TOKEN, value?.trim()) }
+
+    /** Catalog id of a partially downloaded model, so the download can resume. */
+    var aiPartialId: String?
+        get() = sp.getString(KEY_AI_PARTIAL, null)
+        set(value) = sp.edit { putString(KEY_AI_PARTIAL, value) }
+
     // --- Scheduled start ---
 
     var scheduleEnabled: Boolean
@@ -168,5 +178,7 @@ class Prefs(context: Context) {
         private const val KEY_SOUND_SENSITIVITY = "live_sound_sensitivity"
         private const val KEY_LIVE_SOURCE = "live_source"
         private const val KEY_AI_MODEL = "ai_model_name"
+        private const val KEY_HF_TOKEN = "hf_token"
+        private const val KEY_AI_PARTIAL = "ai_partial_id"
     }
 }

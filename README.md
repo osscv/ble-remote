@@ -5,7 +5,8 @@ broadcasting advertising packets. The device never connects or replies. It only
 listens.
 
 - Kotlin, minSdk 26, targetSdk 35
-- No internet permission, no accounts, no analytics
+- No accounts, no analytics. The only network use is downloading an optional on-device
+  AI model when you ask for it (see below); nothing else ever goes online
 
 ## Install on a phone
 
@@ -33,9 +34,12 @@ build installs over the old one and keeps your settings.
   (no limit, 5–60 min or custom) and what happens next (stop, or pause and repeat).
   A mode that is already running switches to the new timer at once.
 - **Live control** button: real-time control (see below).
-- **Scenes**: ready-made programs for common scenarios (Warm-up, Build-up, Waves,
-  Pulses, Stop & go, Slow & steady, Surprise, Quick three, Cool-down). Tap to start,
-  long-press to copy one into your programs and edit it.
+- **Scenes**: 19 ready-made programs in five groups (Gentle, Build-up, Rhythm, Intense,
+  Surprise), filtered with chips. Each card shows its shape, length and strength (●○○).
+  ▶ starts a scene at once. Tapping the card opens details where you can make it
+  **softer or stronger** and **shorter or longer** (with a live preview) before you
+  start it or **save it as a program**. Long-press copies it straight into your
+  programs. The running scene is outlined.
 - **Programs**: saved programs with a preview of their shape and a play button. Tap a
   card to edit it, **New** to create one. The running program is outlined.
 - **STOP** (always at the bottom): advertises the STOP packet for about 3 seconds, then
@@ -114,21 +118,35 @@ while Live control is open, and leaving it stops live control. Auto-stop still a
 
 ### On-device AI (optional)
 
-Describe it works without AI. With a local model installed it understands much freer
-descriptions. The model runs entirely on the phone through MediaPipe's LLM Inference
-engine; the app still has no internet permission and never downloads anything.
+Describe it works without AI. With a local model it understands much freer
+descriptions. The model runs entirely on the phone (MediaPipe LLM Inference); your text
+never leaves the phone.
 
-1. On any device, download a MediaPipe LLM model in `.task` format made for phones, for
-   example a 1B-parameter Gemma instruction-tuned int4 model (about 0.5 GB) from Kaggle or
-   the Hugging Face `litert-community` page (you may need to accept the model's licence).
-2. Put the file on the phone (e.g. Downloads).
-3. In **Settings → On-device AI**, tap **Choose model file**. The app copies it into
-   private storage and checks that it loads.
+**Download in the app**: Settings → On-device AI → **Download a model**, then pick one:
+
+| Model | Size | Account |
+|---|---|---|
+| Qwen 2.5 · 0.5B (recommended) | 547 MB | none |
+| Qwen 2.5 · 1.5B (smarter, slower, ~2 GB free memory) | 1.6 GB | none |
+| Gemma 3 · 1B | 555 MB | free Hugging Face account and token |
+
+- The download comes from Hugging Face (LiteRT community, phone-ready `.task` files)
+  over HTTPS. It runs in the background with a progress notification and a Cancel
+  button, and resumes where it stopped if the connection drops.
+- The app warns before downloading over mobile data and checks free space first.
+- Files are checked by size and, where Hugging Face publishes it, by SHA-256, then test-loaded
+  before they are used.
+- Gemma is licence-gated: sign in on huggingface.co, accept the licence on the model page,
+  create a read token and paste it when asked. The token is stored only on the phone and
+  only sent to huggingface.co (not to the storage servers it redirects to).
+- This download is the only time the app uses the internet.
+
+**Use a file**: if you already have a MediaPipe `.task` model, pick it with **Use a
+file** instead; the app copies and test-loads it.
 
 The AI only proposes a program: its answer is checked by the same rules as everything
 else, shown as a preview, and nothing starts until you tap Start. If its answer cannot be
-used, the built-in rules are used instead. Bigger models need more memory and take
-longer. The engine is included for 64-bit ARM phones (arm64-v8a).
+used, the built-in rules are used instead. The engine is included for 64-bit ARM phones.
 
 ### Permissions
 
@@ -140,6 +158,7 @@ longer. The engine is included for 64-bit ARM phones (arm64-v8a).
 | 12 | `SCHEDULE_EXACT_ALARM` | Scheduled start. Granted by default, can be revoked under "Alarms & reminders". |
 | 13+ | `USE_EXACT_ALARM` | Scheduled start. Granted at install. |
 | all | Microphone (`RECORD_AUDIO`) | Only for Live control → Sound, asked for when first used. |
+| all | `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE_DATA_SYNC` | Only for downloading an AI model when you start it (and warning on mobile data). |
 | all | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `USE_BIOMETRIC`, `VIBRATE` | Granted at install. |
 
 ## Advertising format

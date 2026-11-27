@@ -51,13 +51,12 @@
     <!-- App lock (fingerprint/face or screen lock). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- No network access, even if a library asks for it. -->
-    <uses-permission
-        android:name="android.permission.INTERNET"
-        tools:node="remove" />
-    <uses-permission
-        android:name="android.permission.ACCESS_NETWORK_STATE"
-        tools:node="remove" />
+    <!-- Network: only to download an on-device AI model when the user asks for it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the app warn before a large download over mobile data. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Keeps a model download going when the app is left. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:name=".BleRemoteApp"
@@ -130,6 +129,11 @@
             android:name=".service.RunService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <service
+            android:name=".ai.ModelDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name=".surfaces.RemoteTileService"

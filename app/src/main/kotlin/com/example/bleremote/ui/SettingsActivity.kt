@@ -9,9 +9,14 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.widget.doAfterTextChanged
+import android.net.ConnectivityManager
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.bleremote.R
 import com.example.bleremote.ai.LocalAi
+import com.example.bleremote.ai.ModelDownloads
+import com.example.bleremote.ai.ModelOption
 import com.example.bleremote.control.Targets
 import com.example.bleremote.core.Command
 import com.example.bleremote.core.DeviceId
@@ -45,6 +50,10 @@ class SettingsActivity : BaseActivity() {
     private lateinit var screenOffSwitch: MaterialSwitch
     private lateinit var aiStatus: TextView
     private lateinit var aiRemove: View
+    private lateinit var aiDownload: View
+    private lateinit var aiProgressRow: View
+    private lateinit var aiProgress: LinearProgressIndicator
+    private lateinit var aiProgressText: TextView
 
     private val pickModel = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importModel(uri)
@@ -103,7 +112,18 @@ class SettingsActivity : BaseActivity() {
         // On-device AI
         aiStatus = findViewById(R.id.ai_status)
         aiRemove = findViewById(R.id.ai_remove)
+        aiDownload = findViewById(R.id.ai_download)
+        aiProgressRow = findViewById(R.id.ai_progress_row)
+        aiProgress = findViewById(R.id.ai_progress)
+        aiProgressText = findViewById(R.id.ai_progress_text)
+        aiDownload.setOnClickListener { Sheets.models(this) { option -> confirmDownload(option) } }
+        findViewById<View>(R.id.ai_cancel).setOnClickListener { ModelDownloads.cancel(this) }
         findViewById<View>(R.id.ai_choose).setOnClickListener { pickModel.launch(arrayOf("*/*")) }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                ModelDownloads.state.collect { renderDownload(it) }
+            }
+        }
         aiRemove.setOnClickListener {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.ai_remove_title)
@@ -155,11 +175,113 @@ class SettingsActivity : BaseActivity() {
         favouriteSummary.text = Targets.label(this, prefs.favourite)
     }
 
+    private fun renderDownload(state: ModelDownloads.State) {
+        val busy = state is ModelDownloads.State.Running || state is ModelDownloads.State.Verifying
+        aiProgressRow.visibility = if (busy) View.VISIBLE else View.GONE
+        aiDownload.isEnabled = !busy
+        findViewById<View>(R.id.ai_choose).isEnabled = !busy
+        when (state) {
+            is ModelDownloads.State.Running -> {
+                val mb = state.downloaded / 1_000_000
+                aiProgress.isIndeterminate = false
+                aiProgress.setProgressCompat(if (state.total > 0) (state.downloaded * 100 / state.total).toInt() else 0, true)
+                aiProgressText.text = getString(R.string.ai_dl_progress, state.option.title, mb, state.option.sizeMb)
+            }
+            is ModelDownloads.State.Verifying -> {
+                aiProgress.isIndeterminate = true
+                aiProgressText.text = getString(R.string.ai_dl_verifying)
+            }
+            is ModelDownloads.State.Done -> {
+                ModelDownloads.acknowledge()
+                renderAi()
+                Toast.makeText(this, getString(R.string.ai_dl_done_text, state.option.title), Toast.LENGTH_LONG).show()
+            }
+            is ModelDownloads.State.Failed -> {
+                ModelDownloads.acknowledge()
+                renderAi()
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.ai_dl_failed_title)
+                    .setMessage(state.message)
+                    .setPositiveButton(R.string.retry) { _, _ -> confirmDownload(state.option) }
+                    .setNegativeButton(R.string.close, null)
+                    .show()
+            }
+            ModelDownloads.State.Idle -> Unit
+        }
+    }
+
+    /** Checks token, connection, space and mobile data before downloading. */
+    private fun confirmDownload(option: ModelOption) {
+        if (option.needsToken && prefs.hfToken.isNullOrBlank()) {
+            askToken(option) { confirmDownload(option) }
+            return
+        }
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        if (connectivity?.activeNetwork == null) {
+            info(R.string.ai_dl_offline_title, getString(R.string.ai_dl_offline))
+            return
+        }
+        val needed = option.sizeBytes + 100L * 1024 * 1024
+        if (LocalAi.freeBytes(this) < needed) {
+            info(R.string.ai_dl_failed_title, getString(R.string.ai_dl_no_space, (needed / 1_000_000).toInt()))
+            return
+        }
+        val start = { ModelDownloads.start(this, option) }
+        if (connectivity.isActiveNetworkMetered) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.ai_dl_metered_title)
+                .setMessage(getString(R.string.ai_dl_metered, option.sizeLabel))
+                .setPositiveButton(R.string.ai_dl_download_anyway) { _, _ -> start() }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        } else {
+            start()
+        }
+    }
+
+    private fun askToken(option: ModelOption, then: () -> Unit) {
+        val view = layoutInflater.inflate(R.layout.dialog_number, null)
+        val layout = view.findViewById<TextInputLayout>(R.id.number_layout)
+        val input = view.findViewById<TextInputEditText>(R.id.number_input)
+        layout.hint = getString(R.string.ai_token_hint)
+        layout.endIconMode = TextInputLayout.END_ICON_PASSWORD_TOGGLE
+        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        input.setText(prefs.hfToken.orEmpty())
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ai_token_title)
+            .setMessage(getString(R.string.ai_token_message, option.title))
+            .setView(view)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val token = input.text?.toString()?.trim().orEmpty()
+                if (token.isNotEmpty()) {
+                    prefs.hfToken = token
+                    then()
+                }
+            }
+            .setNeutralButton(R.string.ai_token_open_page) { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(option.pageUrl)))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    Toast.makeText(this, R.string.cannot_open_settings, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun info(title: Int, message: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun renderAi() {
         val name = prefs.aiModelName
         val installed = LocalAi.isInstalled(this)
         aiStatus.text = if (installed && name != null) {
-            val mb = LocalAi.modelFile(this).length() / (1024 * 1024)
+            val mb = LocalAi.modelFile(this).length() / 1_000_000
             getString(R.string.ai_status_ready, name, mb)
         } else {
             getString(R.string.ai_status_none)

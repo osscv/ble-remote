@@ -75,6 +75,7 @@ class DescribeActivity : BaseActivity() {
         }
 
         buildButton.setOnClickListener { build() }
+        findViewById<View>(R.id.setup_ai).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         findViewById<MaterialButton>(R.id.result_save).setOnClickListener { save()?.let { finish() } }
         findViewById<MaterialButton>(R.id.result_edit).setOnClickListener {
             val id = save() ?: return@setOnClickListener
@@ -93,6 +94,7 @@ class DescribeActivity : BaseActivity() {
 
     override fun onUnlocked() {
         engineText.setText(if (assistant.hasModel) R.string.describe_engine_ai else R.string.describe_engine_rules)
+        findViewById<View>(R.id.setup_ai).visibility = if (assistant.hasModel) View.GONE else View.VISIBLE
     }
 
     override fun onDestroy() {

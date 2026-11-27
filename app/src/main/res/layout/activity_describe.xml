@@ -78,6 +78,15 @@
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setup_ai"
+                style="@style/Widget.Material3.Button.TextButton.Icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/describe_setup_ai"
+                android:visibility="gone"
+                app:icon="@drawable/ic_download" />
+
             <TextView
                 android:id="@+id/describe_error"
                 android:layout_width="match_parent"

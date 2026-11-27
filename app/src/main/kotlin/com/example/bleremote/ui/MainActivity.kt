@@ -1,6 +1,7 @@
 package com.example.bleremote.ui
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -14,6 +15,8 @@ import com.example.bleremote.control.SessionStore
 import com.example.bleremote.core.Channel
 import com.example.bleremote.core.Command
 import com.example.bleremote.core.ProgramSpec
+import com.example.bleremote.core.SceneCategory
+import com.example.bleremote.core.SceneInfo
 import com.example.bleremote.core.Scenes
 import com.example.bleremote.core.SessionPhase
 import com.example.bleremote.core.SessionState
@@ -23,6 +26,8 @@ import com.example.bleremote.surfaces.Surfaces
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
 
@@ -74,24 +79,79 @@ class MainActivity : BaseActivity() {
         }
 
         findViewById<View>(R.id.live_button).setOnClickListener { startActivity(Intent(this, LiveActivity::class.java)) }
-        renderScenes(findViewById(R.id.scene_list))
+        buildSceneFilters(findViewById(R.id.scene_filters))
+        renderScenes()
 
         panel = SessionPanel(this, gate, ::onSessionState)
     }
 
-    /** Built-in scenes: tap to start, long-press to copy into an editable program. */
-    private fun renderScenes(container: LinearLayout) {
+    // --- Scenes ---
+
+    private var sceneFilter: SceneCategory? = null
+
+    private fun buildSceneFilters(group: ChipGroup) {
         val inflater = LayoutInflater.from(this)
-        for (scene in Scenes.all) {
-            val card = inflater.inflate(R.layout.item_scene, container, false)
-            card.findViewById<TextView>(R.id.scene_title).text = scene.title
-            card.findViewById<TextView>(R.id.scene_description).text = scene.description
-            card.findViewById<ImageView>(R.id.scene_icon).setImageResource(iconFor(scene.spec))
+        val options = listOf<Pair<String, SceneCategory?>>(getString(R.string.scenes_all) to null) +
+            SceneCategory.entries.map { it.label to it }
+        for ((label, category) in options) {
+            val chip = inflater.inflate(R.layout.item_choice_chip, group, false) as Chip
+            chip.id = View.generateViewId()
+            chip.text = label
+            chip.isChecked = category == sceneFilter
+            chip.setOnClickListener {
+                sceneFilter = category
+                renderScenes()
+            }
+            group.addView(chip)
+        }
+        group.isSingleSelection = true
+        group.isSelectionRequired = true
+    }
+
+    /** Scene cards: tap for details and adjustments, ▶ to start at once, long-press to copy. */
+    private fun renderScenes() {
+        val container = findViewById<LinearLayout>(R.id.scene_list)
+        container.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+        for (scene in Scenes.inCategory(sceneFilter)) {
+            val card = inflater.inflate(R.layout.item_scene, container, false) as MaterialCardView
+            val (bg, fg) = sceneColors(scene.category)
+            val fgColor = MaterialColors.getColor(card, fg)
+            card.setCardBackgroundColor(MaterialColors.getColor(card, bg))
+            card.findViewById<TextView>(R.id.scene_category).apply {
+                text = scene.category.label
+                setTextColor(fgColor)
+            }
+            card.findViewById<TextView>(R.id.scene_title).apply {
+                text = scene.title
+                setTextColor(fgColor)
+            }
+            card.findViewById<TextView>(R.id.scene_description).apply {
+                text = scene.description
+                setTextColor(fgColor)
+            }
+            card.findViewById<TextView>(R.id.scene_meta).apply {
+                text = getString(R.string.scene_meta, SceneInfo.lengthLabel(scene.spec), "●".repeat(scene.strength) + "○".repeat(3 - scene.strength))
+                setTextColor(fgColor)
+            }
+            card.findViewById<ImageView>(R.id.scene_icon).apply {
+                setImageResource(iconFor(scene.spec))
+                imageTintList = ColorStateList.valueOf(fgColor)
+            }
             card.findViewById<TimelineView>(R.id.scene_timeline).setTimeline(scene.spec.timeline())
+            val playing = playingTitle?.startsWith(scene.title) == true
+            if (playing) {
+                card.strokeWidth = resources.getDimensionPixelSize(R.dimen.playing_stroke) * 2
+                card.strokeColor = MaterialColors.getColor(card, androidx.appcompat.R.attr.colorPrimary)
+            }
             card.contentDescription = getString(R.string.scene_description, scene.title, scene.description)
-            card.setOnClickListener {
-                it.confirmTap()
-                gate.run(needsBluetooth = true) { RemoteCommands.start(this, scene.spec) }
+            card.setOnClickListener { Sheets.scene(this, gate, scene) { renderPrograms() } }
+            card.findViewById<MaterialButton>(R.id.scene_play).apply {
+                contentDescription = getString(R.string.start_program, scene.title)
+                setOnClickListener {
+                    it.confirmTap()
+                    gate.run(needsBluetooth = true) { RemoteCommands.start(this@MainActivity, scene.spec) }
+                }
             }
             card.setOnLongClickListener {
                 val preset = store.save(null, scene.spec)
@@ -103,6 +163,19 @@ class MainActivity : BaseActivity() {
             }
             container.addView(card)
         }
+    }
+
+    private fun sceneColors(category: SceneCategory): Pair<Int, Int> = when (category) {
+        SceneCategory.GENTLE -> com.google.android.material.R.attr.colorSecondaryContainer to
+            com.google.android.material.R.attr.colorOnSecondaryContainer
+        SceneCategory.BUILD -> com.google.android.material.R.attr.colorPrimaryContainer to
+            com.google.android.material.R.attr.colorOnPrimaryContainer
+        SceneCategory.RHYTHM -> com.google.android.material.R.attr.colorTertiaryContainer to
+            com.google.android.material.R.attr.colorOnTertiaryContainer
+        SceneCategory.INTENSE -> com.google.android.material.R.attr.colorErrorContainer to
+            com.google.android.material.R.attr.colorOnErrorContainer
+        SceneCategory.SURPRISE -> com.google.android.material.R.attr.colorSurfaceContainerHighest to
+            com.google.android.material.R.attr.colorOnSurface
     }
 
     override fun onUnlocked() {
@@ -126,6 +199,7 @@ class MainActivity : BaseActivity() {
         if (title != playingTitle) {
             playingTitle = title
             renderPrograms()
+            renderScenes()
         }
     }
 

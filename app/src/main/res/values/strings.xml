@@ -222,7 +222,20 @@
 
     <!-- Scenes -->
     <string name="scenes_title">Scenes</string>
-    <string name="scenes_hint">Tap to start. Long-press to copy into your programs and edit.</string>
+    <string name="scenes_hint">▶ starts right away. Tap a card to adjust it first; long-press to copy it into your programs.</string>
+    <string name="scenes_all">All</string>
+    <string name="scene_meta">%1$s · %2$s</string>
+    <string name="scene_stats">%1$s · %2$s</string>
+    <string name="scene_strength">Strength</string>
+    <string name="scene_length">Length and speed</string>
+    <string name="scene_softer">Softer</string>
+    <string name="scene_original">Original</string>
+    <string name="scene_stronger">Stronger</string>
+    <string name="scene_shorter">Shorter</string>
+    <string name="scene_longer">Longer</string>
+    <string name="scene_save_program">Save as program</string>
+    <string name="scene_saved">Saved \"%1$s\" to your programs</string>
+    <string name="retry">Try again</string>
     <string name="scene_description">%1$s. %2$s Tap to start.</string>
     <string name="scene_copied">Copied %1$s to your programs</string>
     <string name="start">Start</string>
@@ -258,7 +271,8 @@
     <string name="describe_examples_label">Examples</string>
     <string name="describe_build">Build program</string>
     <string name="describe_engine_ai">Uses the on-device AI model, so you can write freely. It runs offline on this phone.</string>
-    <string name="describe_engine_rules">Uses built-in rules. Add an on-device AI model in Settings to describe things more freely.</string>
+    <string name="describe_engine_rules">Uses built-in rules. Download an on-device AI model to describe things more freely.</string>
+    <string name="describe_setup_ai">Get the AI model</string>
     <string name="describe_empty">Write a short description first.</string>
     <string name="describe_failed">That could not be turned into a program. Try naming modes or words like gentle or strong, with times, or start from an example.</string>
     <string name="describe_failed_ai">Neither the AI model nor the built-in rules could turn that into a program. Try rephrasing, or start from an example.</string>
@@ -267,7 +281,7 @@
     <string name="describe_by_rules">Built with the built-in rules.</string>
     <string name="describe_ai_fallback">The AI answer could not be used, so the built-in rules were used.</string>
     <string name="describe_edit">Edit</string>
-    <string name="describe_privacy">Your text never leaves the phone. Nothing starts until you tap Start, and auto-stop still applies.</string>
+    <string name="describe_privacy">Your text never leaves the phone: the AI runs on the phone itself. Nothing starts until you tap Start, and auto-stop still applies.</string>
 
     <!-- Environment -->
     <string name="section_environment">Environment</string>
@@ -282,8 +296,39 @@
     <string name="section_ai">On-device AI</string>
     <string name="ai_status_none">No model installed. Describe it uses the built-in rules.</string>
     <string name="ai_status_ready">Model: %1$s (%2$d MB)</string>
-    <string name="ai_help">Optional. Lets you describe programs in your own words. Pick a MediaPipe LLM model file (.task), such as a small Gemma model you downloaded. It runs fully offline on this phone; the app has no internet access. Larger models need more memory and are slower.</string>
-    <string name="ai_choose">Choose model file</string>
+    <string name="ai_help">Optional. Lets you describe programs in your own words. Download a model here (about 0.5 GB, from Hugging Face) or pick a MediaPipe .task file you already have. The model runs entirely on the phone. Downloading a model is the only time the app goes online.</string>
+    <string name="ai_choose">Use a file</string>
+    <string name="ai_download">Download a model</string>
+    <string name="ai_models_title">Download an AI model</string>
+    <string name="ai_models_help">Downloaded from Hugging Face over a secure connection, then checked and stored only in this app. Wi-Fi is recommended.</string>
+    <string name="ai_model_meta_open">%1$s · no account needed</string>
+    <string name="ai_model_meta_account">%1$s · needs a Hugging Face token</string>
+    <string name="ai_token_title">Hugging Face token</string>
+    <string name="ai_token_message">%1$s is licence-gated. On huggingface.co: sign in, open the model page and accept the licence, then create a read access token (Settings → Access Tokens) and paste it here. The token is stored only on this phone and only sent to huggingface.co.</string>
+    <string name="ai_token_hint">Access token (hf_…)</string>
+    <string name="ai_token_open_page">Open model page</string>
+    <string name="ai_dl_channel">Downloads</string>
+    <string name="ai_dl_notification_title">Downloading AI model</string>
+    <string name="ai_dl_progress">%1$s · %2$d of %3$d MB</string>
+    <string name="ai_dl_verifying">Checking the download and loading the model…</string>
+    <string name="ai_dl_done_title">AI model ready</string>
+    <string name="ai_dl_done_text">%1$s is installed. Describe it now uses on-device AI.</string>
+    <string name="ai_dl_failed_title">Download failed</string>
+    <string name="ai_dl_failed_generic">The download did not complete. Check the connection and try again; it continues where it stopped.</string>
+    <string name="ai_dl_needs_token">This model needs a Hugging Face token. Accept the licence on the model page, create a token and try again.</string>
+    <string name="ai_dl_token_refused">Hugging Face refused the token. Check that it is valid and that you accepted the licence on the model page.</string>
+    <string name="ai_dl_not_found">The model file was not found on Hugging Face.</string>
+    <string name="ai_dl_http">The server answered with error %1$d.</string>
+    <string name="ai_dl_no_space">Not enough storage: about %1$d MB free space is needed.</string>
+    <string name="ai_dl_bad_size">The downloaded file has the wrong size and was deleted. Try again.</string>
+    <string name="ai_dl_bad_hash">The downloaded file failed the integrity check and was deleted. Try again.</string>
+    <string name="ai_dl_cannot_store">The model could not be stored.</string>
+    <string name="ai_dl_cannot_load">The model downloaded but could not be loaded: %1$s</string>
+    <string name="ai_dl_offline_title">No connection</string>
+    <string name="ai_dl_offline">Connect to the internet (Wi-Fi recommended) to download a model.</string>
+    <string name="ai_dl_metered_title">Mobile data</string>
+    <string name="ai_dl_metered">You seem to be on mobile data. The model is %1$s. Download anyway?</string>
+    <string name="ai_dl_download_anyway">Download</string>
     <string name="ai_import_title">Installing model</string>
     <string name="ai_copying">Copying the model into the app…</string>
     <string name="ai_checking">Checking that the model loads…</string>
