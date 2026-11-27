@@ -238,9 +238,9 @@ class ProgramTest {
 
         val random = ProgramSpec.RandomMix("X", listOf(2, 7), 30, 90, totalMinutes = 5).timeline()
         assertTrue(random.example)
-        assertEquals(300, random.totalSeconds)
+        assertEquals(240, random.totalSeconds)
         assertTrue(random.segments.all { it.mode in listOf(2, 7) })
-        assertEquals(600, ProgramSpec.RandomMix("X").timeline().totalSeconds)
+        assertEquals(240, ProgramSpec.RandomMix("X").timeline().totalSeconds)
 
         assertEquals(Timeline.Ending.HOLDS, ProgramSpec.Timer(4).timeline().ending)
         val timer = ProgramSpec.Timer(4, 10, 5).timeline()

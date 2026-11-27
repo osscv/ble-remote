@@ -266,14 +266,19 @@ sealed interface ProgramSpec {
             return "$route · ${Durations.short(stepSeconds)} per step · $end"
         }
 
-        override fun timeline(): Timeline = Timeline(
-            modes().map { TimelineSegment(it, stepSeconds) },
+        override fun timeline(): Timeline {
+            val pass = modes()
+            // Same as expand(): a looping up-and-back ramp does not repeat its start mode.
+            val cycle = if (ending == RampEnding.REPEAT && andBack && pass.size > 1) pass.dropLast(1) else pass
+            return Timeline(cycle.map { TimelineSegment(it, stepSeconds) }, timelineEnding())
+        }
+
+        private fun timelineEnding() =
             when (ending) {
                 RampEnding.STOP -> Timeline.Ending.STOPS
                 RampEnding.HOLD -> Timeline.Ending.HOLDS
                 RampEnding.REPEAT -> Timeline.Ending.LOOPS
-            },
-        )
+            }
     }
 
     /** Switches between [modes] at random intervals. */
@@ -329,7 +334,7 @@ sealed interface ProgramSpec {
             return "$which · $every · $total"
         }
 
-        /** An example run (the real order is random), at most 10 minutes long. */
+        /** An example run (the real order is random), at most 4 minutes long. */
         override fun timeline(): Timeline {
             val limit = if (totalMinutes == 0) EXAMPLE_SECONDS else min(totalMinutes * 60, EXAMPLE_SECONDS)
             val segments = mutableListOf<TimelineSegment>()
@@ -354,7 +359,7 @@ sealed interface ProgramSpec {
         const val MAX_REPEAT = 99
         const val MAX_RAMP_STEP_SECONDS = 3_600
         const val MAX_RANDOM_SECONDS = 3_600
-        private const val EXAMPLE_SECONDS = 600
+        private const val EXAMPLE_SECONDS = 240
         private const val EXAMPLE_SEED = 7
     }
 }
@@ -371,6 +376,16 @@ data class Timeline(
     enum class Ending { STOPS, LOOPS, HOLDS }
 
     val totalSeconds: Int get() = segments.sumOf { it.seconds }
+
+    /**
+     * For drawing only: a looping program is shown repeated a few times (2 to [maxCycles],
+     * aiming for about [targetSegments] steps) so it reads as a wave or pulse train.
+     */
+    fun preview(targetSegments: Int = 16, maxCycles: Int = 6): Timeline {
+        if (ending != Ending.LOOPS || segments.isEmpty() || example) return this
+        val cycles = ((targetSegments + segments.size - 1) / segments.size).coerceIn(2, maxCycles)
+        return copy(segments = List(cycles) { segments }.flatten())
+    }
 }
 
 /** A saved program. */
