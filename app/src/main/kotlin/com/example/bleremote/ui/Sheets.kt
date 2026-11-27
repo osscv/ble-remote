@@ -17,6 +17,8 @@ import com.google.android.material.chip.ChipGroup
 /** Bottom sheets used on the main screen. */
 object Sheets {
 
+    const val TYPE_DESCRIBE = "describe"
+
     /** Timer for the mode buttons, chosen with chips. [onDone] runs after a change is saved. */
     fun timer(context: Context, onDone: () -> Unit) {
         val prefs = Prefs(context)
@@ -99,6 +101,7 @@ object Sheets {
             R.id.new_sequence to ProgramEditorActivity.TYPE_CUSTOM,
             R.id.new_ramp to ProgramEditorActivity.TYPE_RAMP,
             R.id.new_random to ProgramEditorActivity.TYPE_RANDOM,
+            R.id.new_describe to TYPE_DESCRIBE,
         ).forEach { (id, type) ->
             view.findViewById<View>(id).setOnClickListener {
                 dialog.dismiss()

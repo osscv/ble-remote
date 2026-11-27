@@ -7,12 +7,14 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import com.example.bleremote.R
 import com.example.bleremote.control.RemoteCommands
 import com.example.bleremote.control.SessionStore
 import com.example.bleremote.core.Channel
 import com.example.bleremote.core.Command
 import com.example.bleremote.core.ProgramSpec
+import com.example.bleremote.core.Scenes
 import com.example.bleremote.core.SessionPhase
 import com.example.bleremote.core.SessionState
 import com.example.bleremote.core.StatusFormatter
@@ -71,7 +73,36 @@ class MainActivity : BaseActivity() {
             introCard.visibility = View.GONE
         }
 
+        findViewById<View>(R.id.live_button).setOnClickListener { startActivity(Intent(this, LiveActivity::class.java)) }
+        renderScenes(findViewById(R.id.scene_list))
+
         panel = SessionPanel(this, gate, ::onSessionState)
+    }
+
+    /** Built-in scenes: tap to start, long-press to copy into an editable program. */
+    private fun renderScenes(container: LinearLayout) {
+        val inflater = LayoutInflater.from(this)
+        for (scene in Scenes.all) {
+            val card = inflater.inflate(R.layout.item_scene, container, false)
+            card.findViewById<TextView>(R.id.scene_title).text = scene.title
+            card.findViewById<TextView>(R.id.scene_description).text = scene.description
+            card.findViewById<ImageView>(R.id.scene_icon).setImageResource(iconFor(scene.spec))
+            card.findViewById<TimelineView>(R.id.scene_timeline).setTimeline(scene.spec.timeline())
+            card.contentDescription = getString(R.string.scene_description, scene.title, scene.description)
+            card.setOnClickListener {
+                it.confirmTap()
+                gate.run(needsBluetooth = true) { RemoteCommands.start(this, scene.spec) }
+            }
+            card.setOnLongClickListener {
+                val preset = store.save(null, scene.spec)
+                Toast.makeText(this, getString(R.string.scene_copied, scene.title), Toast.LENGTH_SHORT).show()
+                startActivity(
+                    Intent(this, ProgramEditorActivity::class.java).putExtra(ProgramEditorActivity.EXTRA_PRESET_ID, preset.id),
+                )
+                true
+            }
+            container.addView(card)
+        }
     }
 
     override fun onUnlocked() {
@@ -173,6 +204,10 @@ class MainActivity : BaseActivity() {
     }
 
     private fun openEditor(type: String) {
+        if (type == Sheets.TYPE_DESCRIBE) {
+            startActivity(Intent(this, DescribeActivity::class.java))
+            return
+        }
         startActivity(Intent(this, ProgramEditorActivity::class.java).putExtra(ProgramEditorActivity.EXTRA_TYPE, type))
     }
 
@@ -182,6 +217,7 @@ class MainActivity : BaseActivity() {
             is ProgramSpec.Ramp -> R.drawable.ic_trending_up
             is ProgramSpec.RandomMix -> R.drawable.ic_shuffle
             is ProgramSpec.Timer -> R.drawable.ic_timer
+            is ProgramSpec.Live -> R.drawable.ic_touch
         }
     }
 }

@@ -8,12 +8,19 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.example.bleremote.R
 import com.example.bleremote.ble.LegacyAdvertiser
 import com.example.bleremote.control.SessionStore
 import com.example.bleremote.core.AdvertisingFormat
@@ -21,6 +28,7 @@ import com.example.bleremote.core.DeviceId
 import com.example.bleremote.core.ProgramCodec
 import com.example.bleremote.core.ProgramSpec
 import com.example.bleremote.core.SessionPhase
+import com.example.bleremote.core.ShakeDetector
 import com.example.bleremote.core.Step
 import com.example.bleremote.data.Prefs
 import com.example.bleremote.remoteController
@@ -100,6 +108,7 @@ class RunService : Service() {
         sessionJob?.cancel()
         scope.cancel()
         unregisterBluetoothReceiver()
+        unregisterEnvironment()
         releaseWakeLock()
         SessionStore.setLimit(null)
         if (sessionOpen) {
@@ -159,6 +168,7 @@ class RunService : Service() {
         SessionStore.setError(null)
         SessionStore.setNotice(null)
         registerBluetoothReceiver()
+        registerEnvironment()
 
         // The limit starts with the first command and survives switching modes or programs,
         // so it cannot be extended by tapping another button.
@@ -183,10 +193,17 @@ class RunService : Service() {
                         }
                         is Step.Pause -> {
                             val start = now()
-                            val end = start + max(step.durationMs, AdvertisingFormat.STOP_DURATION_MS)
                             controller.sendStop(deviceId)
-                            publish(SessionPhase.Paused(end, title, step.progress, startedAtMs = start))
-                            waitUntil(end)
+                            val duration = step.durationMs
+                            if (duration == null) {
+                                // Live control: silent until the next command.
+                                publish(SessionPhase.Paused(null, title, step.progress, startedAtMs = start))
+                                waitIndefinitely()
+                            } else {
+                                val end = start + max(duration, AdvertisingFormat.STOP_DURATION_MS)
+                                publish(SessionPhase.Paused(end, title, step.progress, startedAtMs = start))
+                                waitUntil(end)
+                            }
                         }
                     }
                 }
@@ -217,6 +234,7 @@ class RunService : Service() {
         SessionStore.setLimit(null)
         SessionStore.setPhase(SessionPhase.Idle)
         unregisterBluetoothReceiver()
+        unregisterEnvironment()
         releaseWakeLock()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -299,6 +317,68 @@ class RunService : Service() {
         if (!receiverRegistered) return
         unregisterReceiver(bluetoothReceiver)
         receiverRegistered = false
+    }
+
+    // --- Environment: shake to STOP, STOP when the screen turns off ---
+
+    private val shakeDetector = ShakeDetector()
+    private var shakeRegistered = false
+    private var screenOffRegistered = false
+
+    private val shakeListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val v = event.values
+            if (shakeDetector.feed(v[0], v[1], v[2], now())) stopBecause(R.string.notice_shake)
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = stopBecause(R.string.notice_screen_off)
+    }
+
+    private fun stopBecause(reason: Int) {
+        if (!sessionOpen || SessionStore.phase is SessionPhase.Stopping) return
+        vibrate()
+        handleStop()
+        SessionStore.setNotice(getString(reason))
+    }
+
+    private fun registerEnvironment() {
+        if (prefs.shakeToStop && !shakeRegistered) {
+            val sensors = getSystemService(SensorManager::class.java)
+            val accelerometer = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (accelerometer != null) {
+                shakeRegistered = sensors.registerListener(shakeListener, accelerometer, SensorManager.SENSOR_DELAY_UI)
+            }
+        }
+        if (prefs.stopOnScreenOff && !screenOffRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                screenOffReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_OFF),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            screenOffRegistered = true
+        }
+    }
+
+    private fun unregisterEnvironment() {
+        if (shakeRegistered) {
+            getSystemService(SensorManager::class.java)?.unregisterListener(shakeListener)
+            shakeRegistered = false
+        }
+        if (screenOffRegistered) {
+            unregisterReceiver(screenOffReceiver)
+            screenOffRegistered = false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vibrate() {
+        val vibrator = getSystemService(Vibrator::class.java) ?: return
+        vibrator.vibrate(VibrationEffect.createOneShot(250, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
     private fun now() = SystemClock.elapsedRealtime()

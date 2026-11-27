@@ -54,7 +54,8 @@ object StatusFormatter {
         }
         is SessionPhase.Paused -> buildString {
             phase.title?.let { append(it).append(" · ") }
-            append("Paused · resumes in ").append(Durations.countdown(phase.resumesAtMs - nowMs))
+            append("Paused")
+            phase.resumesAtMs?.let { append(" · resumes in ").append(Durations.countdown(it - nowMs)) }
             phase.progress?.let { append(" · ").append(it) }
         }
         is SessionPhase.Stopping ->

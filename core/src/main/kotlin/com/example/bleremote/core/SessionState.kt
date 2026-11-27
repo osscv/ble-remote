@@ -18,9 +18,9 @@ sealed interface SessionPhase {
         val progress: String? = null,
     ) : SessionPhase
 
-    /** STOP was sent; nothing is advertised until [resumesAtMs]. */
+    /** STOP was sent; nothing is advertised until [resumesAtMs] (null: until the next command). */
     data class Paused(
-        val resumesAtMs: Long,
+        val resumesAtMs: Long?,
         val title: String? = null,
         val progress: String? = null,
         val startedAtMs: Long? = null,

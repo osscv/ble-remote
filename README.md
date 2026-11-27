@@ -32,6 +32,10 @@ build installs over the old one and keeps your settings.
 - **Timer button** (next to "Modes"): opens a sheet with chips for how long a mode runs
   (no limit, 5–60 min or custom) and what happens next (stop, or pause and repeat).
   A mode that is already running switches to the new timer at once.
+- **Live control** button: real-time control (see below).
+- **Scenes**: ready-made programs for common scenarios (Warm-up, Build-up, Waves,
+  Pulses, Stop & go, Slow & steady, Surprise, Quick three, Cool-down). Tap to start,
+  long-press to copy one into your programs and edit it.
 - **Programs**: saved programs with a preview of their shape and a play button. Tap a
   card to edit it, **New** to create one. The running program is outlined.
 - **STOP** (always at the bottom): advertises the STOP packet for about 3 seconds, then
@@ -43,6 +47,12 @@ build installs over the old one and keeps your settings.
 
 **New** asks which kind to create:
 
+- **Describe it**: type what you want, e.g. "start gentle and build up over 5 minutes,
+  then hold" or "mode 3 2 min, pause 20 s, mode 7 1 min, 3 times". The app proposes a
+  program with a preview; you can rename, edit, save or start it. Built-in rules
+  understand modes, mode names, words like gentle/medium/strong, times, repeats, ramps
+  ("build up", "waves", "from 2 to 8") and random mixes ("random … every 10-30 s for
+  10 min"). With an on-device AI model installed you can write more freely.
 - **Sequence**: modes and pauses in a row, each with its own time, e.g. Mode 1 for
   2 min → Mode 3 for 1 min → Mode 6 for 30 s. Tap a step to change its mode or time; the
   ⋮ menu moves, duplicates or deletes it. Play once, 2×, 3×, 5×, any number, or until STOP.
@@ -53,6 +63,21 @@ build installs over the old one and keeps your settings.
 
 The editor shows a live preview of the program and needs no typing apart from the name.
 A pause step sends STOP and waits.
+
+### Live control
+
+Control the device in real time. Choose the input at the top:
+
+- **Touch**: a pad with Pause at the bottom and Mode 1–9 above it. Slide up for
+  stronger. With **Hold to run** on, lifting your finger stops everything.
+- **Tilt**: tilt the phone towards you for stronger; lay it flat to pause.
+- **Sound**: louder sound around the phone gives a higher mode; silence pauses. A
+  sensitivity slider sets how loud is loud. The microphone is used only while this
+  screen is open and only for loudness; nothing is recorded or stored. Android asks for
+  microphone access the first time.
+
+**Record** captures what you do and saves it as a sequence program. The screen stays on
+while Live control is open, and leaving it stops live control. Auto-stop still applies.
 
 ### Always
 
@@ -72,6 +97,9 @@ A pause step sends STOP and waits.
   - General: mode names, favourite for the tile and widget.
   - Safety: **auto-stop** after 15–120 min or a custom time (default 60, can be off),
     whatever the timer or program says. Switching modes does not reset it.
+  - Environment: **Shake to STOP** (default on; shake the phone firmly twice) and
+    **STOP when the screen turns off** (default off).
+  - On-device AI: install an optional language model for Describe it (see below).
   - Privacy: **discreet notification** (default on; shows only "Running" and the time,
     hidden on the lock screen) and **app lock** (fingerprint, face or screen lock; also
     hides the app in Recents).
@@ -84,6 +112,24 @@ A pause step sends STOP and waits.
   Starting from the lock screen asks to unlock the phone first; STOP does not.
 - **Widget** (4×1): status with a live countdown, favourite button and STOP.
 
+### On-device AI (optional)
+
+Describe it works without AI. With a local model installed it understands much freer
+descriptions. The model runs entirely on the phone through MediaPipe's LLM Inference
+engine; the app still has no internet permission and never downloads anything.
+
+1. On any device, download a MediaPipe LLM model in `.task` format made for phones, for
+   example a 1B-parameter Gemma instruction-tuned int4 model (about 0.5 GB) from Kaggle or
+   the Hugging Face `litert-community` page (you may need to accept the model's licence).
+2. Put the file on the phone (e.g. Downloads).
+3. In **Settings → On-device AI**, tap **Choose model file**. The app copies it into
+   private storage and checks that it loads.
+
+The AI only proposes a program: its answer is checked by the same rules as everything
+else, shown as a preview, and nothing starts until you tap Start. If its answer cannot be
+used, the built-in rules are used instead. Bigger models need more memory and take
+longer. The engine is included for 64-bit ARM phones (arm64-v8a).
+
 ### Permissions
 
 | Android | Permission | Why |
@@ -93,7 +139,8 @@ A pause step sends STOP and waits.
 | 8–11 | `BLUETOOTH`, `BLUETOOTH_ADMIN` | Granted at install. |
 | 12 | `SCHEDULE_EXACT_ALARM` | Scheduled start. Granted by default, can be revoked under "Alarms & reminders". |
 | 13+ | `USE_EXACT_ALARM` | Scheduled start. Granted at install. |
-| all | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `USE_BIOMETRIC` | Granted at install. |
+| all | Microphone (`RECORD_AUDIO`) | Only for Live control → Sound, asked for when first used. |
+| all | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `USE_BIOMETRIC`, `VIBRATE` | Granted at install. |
 
 ## Advertising format
 
@@ -113,7 +160,9 @@ against known vectors in `RfPayloadTest`.
 
 ```
 core/   Pure Kotlin (no Android): packets, commands, device ID, programs (timer,
-        custom, ramp, random) and their JSON form, schedule maths, status text.
+        sequence, ramp, random, live) and their JSON form, scenes, the text parser
+        for Describe it and the AI prompt, live-control maths (tilt, sound, shake,
+        recording), schedule maths, status text.
         Unit tests live here, and every app build runs them first.
 app/
   ble/        LegacyAdvertiser: wraps BluetoothLeAdvertiser
@@ -125,6 +174,7 @@ app/
   schedule/   Exact-alarm scheduled start
   surfaces/   Quick Settings tile, home-screen widget
   security/   App lock
+  ai/         On-device model (MediaPipe) and the Describe it assistant
   ui/         Screens
 ```
 

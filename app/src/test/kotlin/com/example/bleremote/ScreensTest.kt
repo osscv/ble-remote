@@ -146,4 +146,25 @@ class ScreensTest {
     fun widgetUpdates() {
         RemoteWidget.updateAll(app)
     }
+
+    @Test
+    fun liveScreen_opensWithTouchPad() {
+        val activity = Robolectric.buildActivity(com.example.bleremote.ui.LiveActivity::class.java).setup().get()
+        assertTrue(activity.findViewById<com.example.bleremote.ui.LevelPadView>(R.id.live_pad).interactive)
+    }
+
+    @Test
+    fun describeScreen_opens() {
+        val activity = Robolectric.buildActivity(com.example.bleremote.ui.DescribeActivity::class.java).setup().get()
+        assertEquals(5, activity.findViewById<com.google.android.material.chip.ChipGroup>(R.id.example_chips).childCount)
+    }
+
+    @Test
+    fun mainScreen_listsScenes() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        assertEquals(
+            com.example.bleremote.core.Scenes.all.size,
+            activity.findViewById<LinearLayout>(R.id.scene_list).childCount,
+        )
+    }
 }

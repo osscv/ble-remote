@@ -36,6 +36,18 @@
     <!-- Re-arms the scheduled start after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Live control "Sound": loudness only, while that screen is open. Asked for when used. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.sensor.accelerometer"
+        android:required="false" />
+
+    <!-- Short vibration when shaking the phone stops a session. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- App lock (fingerprint/face or screen lock). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
@@ -85,6 +97,19 @@
             android:exported="false"
             android:label="@string/test_title"
             android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.LiveActivity"
+            android:exported="false"
+            android:label="@string/live_title"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.DescribeActivity"
+            android:exported="false"
+            android:label="@string/describe_title"
+            android:parentActivityName=".ui.MainActivity"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.ScheduleActivity"

@@ -1,13 +1,17 @@
 package com.example.bleremote.ui
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputFilter
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.lifecycleScope
 import com.example.bleremote.R
+import com.example.bleremote.ai.LocalAi
 import com.example.bleremote.control.Targets
 import com.example.bleremote.core.Command
 import com.example.bleremote.core.DeviceId
@@ -20,8 +24,12 @@ import com.example.bleremote.surfaces.Surfaces
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Settings, grouped as General, Safety, Privacy and Device. Changes save immediately. */
 class SettingsActivity : BaseActivity() {
@@ -33,6 +41,14 @@ class SettingsActivity : BaseActivity() {
     private lateinit var previewText: TextView
     private lateinit var discreetSwitch: MaterialSwitch
     private lateinit var lockSwitch: MaterialSwitch
+    private lateinit var shakeSwitch: MaterialSwitch
+    private lateinit var screenOffSwitch: MaterialSwitch
+    private lateinit var aiStatus: TextView
+    private lateinit var aiRemove: View
+
+    private val pickModel = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importModel(uri)
+    }
     private var binding = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,6 +94,28 @@ class SettingsActivity : BaseActivity() {
             onLockToggled(checked)
         }
 
+        // Environment
+        shakeSwitch = findViewById(R.id.shake_switch)
+        screenOffSwitch = findViewById(R.id.screen_off_switch)
+        shakeSwitch.setOnCheckedChangeListener { _, checked -> if (!binding) prefs.shakeToStop = checked }
+        screenOffSwitch.setOnCheckedChangeListener { _, checked -> if (!binding) prefs.stopOnScreenOff = checked }
+
+        // On-device AI
+        aiStatus = findViewById(R.id.ai_status)
+        aiRemove = findViewById(R.id.ai_remove)
+        findViewById<View>(R.id.ai_choose).setOnClickListener { pickModel.launch(arrayOf("*/*")) }
+        aiRemove.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.ai_remove_title)
+                .setMessage(R.string.ai_remove_message)
+                .setPositiveButton(R.string.remove) { _, _ ->
+                    LocalAi.remove(this)
+                    renderAi()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
         // Device
         idLayout = findViewById(R.id.device_id_layout)
         idInput = findViewById(R.id.device_id_input)
@@ -100,8 +138,11 @@ class SettingsActivity : BaseActivity() {
         binding = true
         discreetSwitch.isChecked = prefs.discreetNotifications
         lockSwitch.isChecked = prefs.appLockEnabled
+        shakeSwitch.isChecked = prefs.shakeToStop
+        screenOffSwitch.isChecked = prefs.stopOnScreenOff
         binding = false
         renderSummaries()
+        renderAi()
     }
 
     private fun renderSummaries() {
@@ -112,6 +153,64 @@ class SettingsActivity : BaseActivity() {
             custom.joinToString(", ")
         }
         favouriteSummary.text = Targets.label(this, prefs.favourite)
+    }
+
+    private fun renderAi() {
+        val name = prefs.aiModelName
+        val installed = LocalAi.isInstalled(this)
+        aiStatus.text = if (installed && name != null) {
+            val mb = LocalAi.modelFile(this).length() / (1024 * 1024)
+            getString(R.string.ai_status_ready, name, mb)
+        } else {
+            getString(R.string.ai_status_none)
+        }
+        aiRemove.visibility = if (installed) View.VISIBLE else View.GONE
+    }
+
+    /** Copies the picked model into private storage and checks that it loads. */
+    private fun importModel(uri: Uri) {
+        val view = layoutInflater.inflate(R.layout.dialog_progress, null)
+        val bar = view.findViewById<LinearProgressIndicator>(R.id.progress_bar)
+        val text = view.findViewById<TextView>(R.id.progress_text)
+        text.setText(R.string.ai_copying)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ai_import_title)
+            .setView(view)
+            .setCancelable(false)
+            .show()
+        lifecycleScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = LocalAi.import(applicationContext, uri) { copied, total ->
+                        if (total > 0) {
+                            val percent = (copied * 100 / total).toInt()
+                            lifecycleScope.launch { bar.setProgressCompat(percent, true) }
+                        }
+                    }
+                    withContext(Dispatchers.Main) {
+                        bar.isIndeterminate = true
+                        text.setText(R.string.ai_checking)
+                    }
+                    LocalAi(applicationContext).use { it.verify() }
+                    name
+                }
+            }
+            dialog.dismiss()
+            outcome
+                .onSuccess { name ->
+                    prefs.aiModelName = name
+                    Toast.makeText(this@SettingsActivity, R.string.ai_ready, Toast.LENGTH_LONG).show()
+                }
+                .onFailure { e ->
+                    LocalAi.remove(this@SettingsActivity)
+                    MaterialAlertDialogBuilder(this@SettingsActivity)
+                        .setTitle(R.string.ai_failed_title)
+                        .setMessage(getString(R.string.ai_failed_message, e.message ?: e.javaClass.simpleName))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            renderAi()
+        }
     }
 
     private fun chooseModeToRename() {

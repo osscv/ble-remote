@@ -70,6 +70,38 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_APP_LOCK, false)
         set(value) = sp.edit { putBoolean(KEY_APP_LOCK, value) }
 
+    // --- Environment ---
+
+    var shakeToStop: Boolean
+        get() = sp.getBoolean(KEY_SHAKE, true)
+        set(value) = sp.edit { putBoolean(KEY_SHAKE, value) }
+
+    var stopOnScreenOff: Boolean
+        get() = sp.getBoolean(KEY_SCREEN_OFF, false)
+        set(value) = sp.edit { putBoolean(KEY_SCREEN_OFF, value) }
+
+    // --- Live control ---
+
+    var liveHoldToRun: Boolean
+        get() = sp.getBoolean(KEY_HOLD_TO_RUN, true)
+        set(value) = sp.edit { putBoolean(KEY_HOLD_TO_RUN, value) }
+
+    /** 0..100 */
+    var liveSoundSensitivity: Int
+        get() = sp.getInt(KEY_SOUND_SENSITIVITY, 50).coerceIn(0, 100)
+        set(value) = sp.edit { putInt(KEY_SOUND_SENSITIVITY, value) }
+
+    var liveSource: String
+        get() = sp.getString(KEY_LIVE_SOURCE, "touch").orEmpty()
+        set(value) = sp.edit { putString(KEY_LIVE_SOURCE, value) }
+
+    // --- On-device AI ---
+
+    /** Display name of the imported model file, or null when none is set up. */
+    var aiModelName: String?
+        get() = sp.getString(KEY_AI_MODEL, null)
+        set(value) = sp.edit { putString(KEY_AI_MODEL, value) }
+
     // --- Scheduled start ---
 
     var scheduleEnabled: Boolean
@@ -130,5 +162,11 @@ class Prefs(context: Context) {
         private const val KEY_SCHEDULE_AT = "schedule_at"
         private const val KEY_SCHEDULE_NOTICE = "schedule_notice"
         private const val KEY_PRESETS = "presets"
+        private const val KEY_SHAKE = "shake_to_stop"
+        private const val KEY_SCREEN_OFF = "stop_on_screen_off"
+        private const val KEY_HOLD_TO_RUN = "live_hold_to_run"
+        private const val KEY_SOUND_SENSITIVITY = "live_sound_sensitivity"
+        private const val KEY_LIVE_SOURCE = "live_source"
+        private const val KEY_AI_MODEL = "ai_model_name"
     }
 }

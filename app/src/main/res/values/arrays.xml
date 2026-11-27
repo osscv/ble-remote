@@ -8,4 +8,11 @@
         <item>2.0</item>
         <item>7.0</item>
     </array>
+    <string-array name="describe_examples">
+        <item>Start gentle and build up over 5 minutes, then hold</item>
+        <item>Waves from 2 to 8 every 15 seconds</item>
+        <item>Mode 3 2 min, pause 20 s, mode 7 1 min, 3 times</item>
+        <item>Random strong changes every 10-30 s for 10 minutes</item>
+        <item>Mode 8 for 10 s, gentle for 5 s, loop</item>
+    </string-array>
 </resources>

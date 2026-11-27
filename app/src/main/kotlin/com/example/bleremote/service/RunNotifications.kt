@@ -109,7 +109,7 @@ object RunNotifications {
         val clock = when (phase) {
             is SessionPhase.Active -> phase.endsAtMs?.let { Triple(it, true, R.string.clock_left) }
                 ?: Triple(phase.startedAtMs, false, R.string.clock_running)
-            is SessionPhase.Paused -> Triple(phase.resumesAtMs, true, R.string.clock_until_resume)
+            is SessionPhase.Paused -> phase.resumesAtMs?.let { Triple(it, true, R.string.clock_until_resume) }
             is SessionPhase.Stopping -> Triple(phase.endsAtMs, true, R.string.clock_left)
             SessionPhase.Idle -> null
         }

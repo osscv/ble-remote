@@ -8,6 +8,7 @@ import android.widget.TextView
 import com.example.bleremote.R
 import com.example.bleremote.core.Command
 import com.example.bleremote.core.ModeNames
+import com.example.bleremote.core.ProgramSpec
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -109,6 +110,27 @@ object Dialogs {
             .setView(view)
             .setPositiveButton(R.string.save) { _, _ -> onDone(input.text?.toString().orEmpty()) }
             .setNeutralButton(R.string.reset_name) { _, _ -> onDone("") }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener { input.requestFocus() }
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+    }
+
+    /** Asks for a line of text. */
+    fun text(context: Context, title: String, current: String, hint: String, onDone: (String) -> Unit) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_number, null)
+        val layout = view.findViewById<TextInputLayout>(R.id.number_layout)
+        val input = view.findViewById<TextInputEditText>(R.id.number_input)
+        layout.hint = hint
+        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        input.filters = arrayOf(InputFilter.LengthFilter(ProgramSpec.MAX_NAME))
+        input.setText(current)
+        input.selectAll()
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setView(view)
+            .setPositiveButton(R.string.save) { _, _ -> onDone(input.text?.toString()?.trim().orEmpty()) }
             .setNegativeButton(android.R.string.cancel, null)
             .create()
         dialog.setOnShowListener { input.requestFocus() }

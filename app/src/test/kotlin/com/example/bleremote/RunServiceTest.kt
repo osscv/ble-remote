@@ -191,4 +191,24 @@ class RunServiceTest {
         assertEquals(SessionPhase.Idle, SessionStore.phase)
         assertEquals(listOf(0), history)
     }
+
+    @Test
+    fun live_pausesUntilTheNextCommand_andKeepsTheLimit() {
+        prefs.maxSessionMinutes = 5
+        start(ProgramSpec.Live(Command.mode(3).code))
+        assertEquals(3, activeCode())
+        val limit = SessionStore.state.value.limitAtMs
+
+        start(ProgramSpec.Live(0))
+        val paused = SessionStore.phase as SessionPhase.Paused
+        assertNull(paused.resumesAtMs)
+        assertEquals(0, history.last())
+
+        advance(120)
+        assertTrue(SessionStore.phase is SessionPhase.Paused) // no timeout of its own
+
+        start(ProgramSpec.Live(Command.mode(5).code))
+        assertEquals(5, activeCode())
+        assertEquals(limit, SessionStore.state.value.limitAtMs)
+    }
 }

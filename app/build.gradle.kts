@@ -17,6 +17,16 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
+
+        // The on-device AI engine is native code; 64-bit ARM covers current phones.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+    }
+
+    packaging {
+        // Compress the AI engine in the APK (smaller download).
+        jniLibs.useLegacyPackaging = true
     }
 
     signingConfigs {
@@ -65,6 +75,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.material)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.mediapipe.genai)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

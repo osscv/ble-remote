@@ -63,12 +63,12 @@ data class NowPlaying(
                 is SessionPhase.Paused -> NowPlaying(
                     kind = Kind.PAUSED,
                     title = phase.title ?: "Paused",
-                    clock = Durations.countdown(phase.resumesAtMs - nowMs),
-                    clockLabel = "until resume",
+                    clock = phase.resumesAtMs?.let { Durations.countdown(it - nowMs) },
+                    clockLabel = phase.resumesAtMs?.let { "until resume" },
                     detail = listOfNotNull(if (phase.title != null) "Paused" else null, phase.progress)
                         .joinToString(" · ")
                         .ifEmpty { null },
-                    progress = phase.startedAtMs?.let { fraction(it, phase.resumesAtMs, nowMs) },
+                    progress = phase.resumesAtMs?.let { end -> phase.startedAtMs?.let { fraction(it, end, nowMs) } },
                     limit = limit,
                     command = null,
                 )

@@ -20,9 +20,12 @@ sealed interface Step {
         override val progress: String? = null,
     ) : Step
 
-    /** Send STOP, then stay silent. The STOP transmission counts toward [durationMs]. */
+    /**
+     * Send STOP, then stay silent. The STOP transmission counts toward [durationMs];
+     * null pauses until the next command.
+     */
     data class Pause(
-        override val durationMs: Long,
+        override val durationMs: Long?,
         override val progress: String? = null,
     ) : Step
 }
@@ -108,6 +111,34 @@ sealed interface ProgramSpec {
                 )
             }
         }
+    }
+
+    /**
+     * Live control: advertise [command] until the next command, or pause (STOP, then
+     * silence) when [command] is 0. The session and its auto-stop carry on either way.
+     */
+    @Serializable
+    @SerialName("live")
+    data class Live(val command: Int, override val name: String = "Live") : ProgramSpec {
+
+        override fun expand(random: Random): Sequence<Step> = sequenceOf(
+            if (command == 0) Step.Pause(null, "paused") else Step.Send(Command(command), null),
+        )
+
+        override fun validate(): String? = when {
+            command == 0 -> null
+            command !in 0..0xFF -> "Invalid command"
+            Command(command).isStop -> "A stop command cannot be run"
+            else -> null
+        }
+
+        override fun describe(names: ModeNames): String =
+            if (command == 0) "Paused" else names.label(Command(command))
+
+        override fun timeline(): Timeline = Timeline(
+            listOf(TimelineSegment(Command(command).mode ?: 0, 60)),
+            Timeline.Ending.HOLDS,
+        )
     }
 
     /** User-defined chain of modes and pauses, e.g. Mode 1 2 min → Mode 3 1 min. */

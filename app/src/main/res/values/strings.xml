@@ -38,7 +38,7 @@
 
     <!-- Main screen -->
     <string name="intro_title">How it works</string>
-    <string name="intro_body">• Tap a mode to start it. Tap another to switch.\n• STOP ends everything. It is also in the notification.\n• Set how long modes run with the timer button.\n• Save sequences, ramps or random mixes as programs.</string>
+    <string name="intro_body">• Tap a mode to start it. Tap another to switch.\n• STOP ends everything. It is also in the notification, and you can shake the phone.\n• Set how long modes run with the timer button.\n• Try a scene, use Live control, or describe a program in your own words.</string>
     <string name="modes_title">Modes</string>
     <string name="modes_hint">Long-press a mode to rename it.</string>
     <string name="mode_button_description">Start %1$s</string>
@@ -219,4 +219,77 @@
     <string name="tile_tap_start">Tap to start the favourite</string>
     <string name="widget_start">Start</string>
     <string name="widget_description">Start your favourite or stop with one tap.</string>
+
+    <!-- Scenes -->
+    <string name="scenes_title">Scenes</string>
+    <string name="scenes_hint">Tap to start. Long-press to copy into your programs and edit.</string>
+    <string name="scene_description">%1$s. %2$s Tap to start.</string>
+    <string name="scene_copied">Copied %1$s to your programs</string>
+    <string name="start">Start</string>
+    <string name="remove">Remove</string>
+
+    <!-- Live control -->
+    <string name="live_button">Live control · touch, tilt or sound</string>
+    <string name="live_title">Live control</string>
+    <string name="source_touch">Touch</string>
+    <string name="source_tilt">Tilt</string>
+    <string name="source_sound">Sound</string>
+    <string name="live_hint_touch">Slide your finger up for stronger, down for gentler. The bottom band pauses. Leaving this screen stops live control.</string>
+    <string name="live_hint_tilt">Tilt the phone towards you for stronger. Lay it flat to pause. Leaving this screen stops live control.</string>
+    <string name="live_hint_sound">Louder sound around the phone means a higher mode; silence pauses. The microphone is only used while this screen is open, and nothing is recorded or stored.</string>
+    <string name="live_hold">Hold to run</string>
+    <string name="live_sensitivity">Sensitivity</string>
+    <string name="live_record">Record</string>
+    <string name="live_recording">Stop · %1$s</string>
+    <string name="live_nothing_recorded">Nothing to save: no mode was used while recording.</string>
+    <string name="save_recording">Save recording as a program</string>
+    <string name="recording_name">Recording %1$d</string>
+    <string name="recording_saved">Saved to your programs</string>
+    <string name="live_mic_denied">Without microphone access, Sound mode cannot work.</string>
+    <string name="live_no_sensor">This phone has no motion sensor for tilt control.</string>
+    <string name="live_no_mic">The microphone could not be opened.</string>
+
+    <!-- Describe -->
+    <string name="kind_describe">Describe it</string>
+    <string name="kind_describe_help">Type what you want in your own words; the app builds the program.</string>
+    <string name="describe_title">Describe a program</string>
+    <string name="describe_hint">What should it do?</string>
+    <string name="describe_helper">Mention modes or words like gentle and strong, times, and whether it should repeat.</string>
+    <string name="describe_examples_label">Examples</string>
+    <string name="describe_build">Build program</string>
+    <string name="describe_engine_ai">Uses the on-device AI model, so you can write freely. It runs offline on this phone.</string>
+    <string name="describe_engine_rules">Uses built-in rules. Add an on-device AI model in Settings to describe things more freely.</string>
+    <string name="describe_empty">Write a short description first.</string>
+    <string name="describe_failed">That could not be turned into a program. Try naming modes or words like gentle or strong, with times, or start from an example.</string>
+    <string name="describe_failed_ai">Neither the AI model nor the built-in rules could turn that into a program. Try rephrasing, or start from an example.</string>
+    <string name="describe_result">Suggested program</string>
+    <string name="describe_by_ai">Built by the on-device AI. Check it before starting.</string>
+    <string name="describe_by_rules">Built with the built-in rules.</string>
+    <string name="describe_ai_fallback">The AI answer could not be used, so the built-in rules were used.</string>
+    <string name="describe_edit">Edit</string>
+    <string name="describe_privacy">Your text never leaves the phone. Nothing starts until you tap Start, and auto-stop still applies.</string>
+
+    <!-- Environment -->
+    <string name="section_environment">Environment</string>
+    <string name="shake_to_stop">Shake to STOP</string>
+    <string name="shake_to_stop_help">Shake the phone firmly twice to stop whatever is running. Works while the phone is awake.</string>
+    <string name="stop_on_screen_off">STOP when the screen turns off</string>
+    <string name="stop_on_screen_off_help">Ends a session as soon as the phone is locked or the screen goes off.</string>
+    <string name="notice_shake">Stopped by shaking the phone</string>
+    <string name="notice_screen_off">Stopped because the screen turned off</string>
+
+    <!-- On-device AI -->
+    <string name="section_ai">On-device AI</string>
+    <string name="ai_status_none">No model installed. Describe it uses the built-in rules.</string>
+    <string name="ai_status_ready">Model: %1$s (%2$d MB)</string>
+    <string name="ai_help">Optional. Lets you describe programs in your own words. Pick a MediaPipe LLM model file (.task), such as a small Gemma model you downloaded. It runs fully offline on this phone; the app has no internet access. Larger models need more memory and are slower.</string>
+    <string name="ai_choose">Choose model file</string>
+    <string name="ai_import_title">Installing model</string>
+    <string name="ai_copying">Copying the model into the app…</string>
+    <string name="ai_checking">Checking that the model loads…</string>
+    <string name="ai_ready">Model ready. Describe it now uses on-device AI.</string>
+    <string name="ai_failed_title">Model could not be used</string>
+    <string name="ai_failed_message">The file was not installed: %1$s\n\nUse a MediaPipe LLM .task model made for phones.</string>
+    <string name="ai_remove_title">Remove the model?</string>
+    <string name="ai_remove_message">The model file is deleted from the app. Describe it falls back to the built-in rules.</string>
 </resources>
