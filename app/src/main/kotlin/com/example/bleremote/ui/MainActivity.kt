@@ -1,56 +1,41 @@
 package com.example.bleremote.ui
 
-import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
-import android.provider.Settings
-import android.view.Gravity
 import android.view.View
 import android.widget.GridLayout
+import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import com.example.bleremote.R
 import com.example.bleremote.control.RemoteCommands
 import com.example.bleremote.core.Channel
 import com.example.bleremote.core.Command
+import com.example.bleremote.core.ProgramSpec
 import com.example.bleremote.core.RunPlan
 import com.example.bleremote.core.SessionPhase
 import com.example.bleremote.core.SessionState
 import com.example.bleremote.core.StatusFormatter
-import com.example.bleremote.data.Prefs
-import com.example.bleremote.remoteController
+import com.example.bleremote.data.ProgramStore
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : BaseActivity() {
 
-    private lateinit var prefs: Prefs
-    private lateinit var root: View
-    private lateinit var statusText: TextView
-    private lateinit var errorText: TextView
-    private lateinit var deviceText: TextView
+    private val gate = CommandGate(this)
+    private lateinit var sessionBar: SessionBar
+    private lateinit var store: ProgramStore
+
+    private lateinit var modesPanel: View
+    private lateinit var programsPanel: View
+    private lateinit var programList: LinearLayout
+    private lateinit var emptyPrograms: TextView
     private lateinit var planText: TextView
     private lateinit var runLayout: TextInputLayout
     private lateinit var pauseLayout: TextInputLayout
@@ -59,23 +44,15 @@ class MainActivity : AppCompatActivity() {
     private val modeButtons = mutableListOf<MaterialButton>()
     private var styledMode: Int? = -1
 
-    private var pendingAction: (() -> Unit)? = null
-    private var pendingNeedsBluetooth = false
-
-    private val permissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onPermissionsResult(it) }
-
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        prefs = Prefs(this)
+        store = ProgramStore(this)
 
-        root = findViewById(R.id.root)
-        applySystemBarInsets(root)
-        statusText = findViewById(R.id.status_text)
-        errorText = findViewById(R.id.error_text)
-        deviceText = findViewById(R.id.device_text)
+        modesPanel = findViewById(R.id.modes_panel)
+        programsPanel = findViewById(R.id.programs_panel)
+        programList = findViewById(R.id.program_list)
+        emptyPrograms = findViewById(R.id.empty_programs)
         planText = findViewById(R.id.plan_text)
         runLayout = findViewById(R.id.run_layout)
         pauseLayout = findViewById(R.id.pause_layout)
@@ -83,13 +60,25 @@ class MainActivity : AppCompatActivity() {
         pauseInput = findViewById(R.id.pause_input)
 
         findViewById<MaterialToolbar>(R.id.toolbar).setOnMenuItemClickListener { item ->
-            if (item.itemId == R.id.action_settings) {
-                startActivity(Intent(this, SettingsActivity::class.java))
-                true
-            } else {
-                false
+            val target = when (item.itemId) {
+                R.id.action_schedule -> ScheduleActivity::class.java
+                R.id.action_test -> TestActivity::class.java
+                R.id.action_settings -> SettingsActivity::class.java
+                else -> return@setOnMenuItemClickListener false
             }
+            startActivity(Intent(this, target))
+            true
         }
+
+        val tabs = findViewById<TabLayout>(R.id.tabs)
+        tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) = showTab(tab.position)
+            override fun onTabUnselected(tab: TabLayout.Tab) {}
+            override fun onTabReselected(tab: TabLayout.Tab) {}
+        })
+        val initialTab = savedInstanceState?.getInt(STATE_TAB) ?: 0
+        tabs.getTabAt(initialTab)?.select()
+        showTab(initialTab)
 
         runInput.setText(prefs.runMinutes.toString())
         pauseInput.setText(prefs.pauseMinutes.toString())
@@ -98,33 +87,39 @@ class MainActivity : AppCompatActivity() {
         onTimerChanged()
 
         buildModeButtons(findViewById(R.id.mode_grid))
-        findViewById<MaterialButton>(R.id.stop_button).setOnClickListener { onStopTapped() }
 
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                RemoteCommands.state.collectLatest { state ->
-                    while (true) {
-                        render(state)
-                        if (state.phase is SessionPhase.Idle) break
-                        delay(TICK_MS)
-                    }
-                }
-            }
-        }
+        findViewById<MaterialButton>(R.id.new_custom).setOnClickListener { openEditor(ProgramEditorActivity.TYPE_CUSTOM) }
+        findViewById<MaterialButton>(R.id.new_ramp).setOnClickListener { openEditor(ProgramEditorActivity.TYPE_RAMP) }
+        findViewById<MaterialButton>(R.id.new_random).setOnClickListener { openEditor(ProgramEditorActivity.TYPE_RANDOM) }
+
+        sessionBar = SessionBar(this, gate, ::onSessionState)
     }
 
-    override fun onResume() {
-        super.onResume()
-        deviceText.text = getString(R.string.device_id_line, prefs.deviceId.hex)
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, if (programsPanel.visibility == View.VISIBLE) 1 else 0)
     }
+
+    override fun onUnlocked() {
+        sessionBar.refresh()
+        val names = prefs.modeNames
+        modeButtons.forEachIndexed { i, b -> b.text = names.mode(i + 1) }
+        renderPrograms()
+    }
+
+    private fun showTab(position: Int) {
+        modesPanel.visibility = if (position == 0) View.VISIBLE else View.GONE
+        programsPanel.visibility = if (position == 1) View.VISIBLE else View.GONE
+    }
+
+    // --- Modes ---
 
     private fun buildModeButtons(grid: GridLayout) {
         val height = resources.getDimensionPixelSize(R.dimen.mode_button_height)
         val margin = resources.getDimensionPixelSize(R.dimen.mode_button_margin)
         for (n in 1..Command.MODE_COUNT) {
             val button = layoutInflater.inflate(R.layout.item_mode_button, grid, false) as MaterialButton
-            button.text = getString(R.string.mode_label, n)
-            button.gravity = Gravity.CENTER
+            button.text = prefs.modeNames.mode(n)
             button.setOnClickListener { onModeTapped(n) }
             val params = GridLayout.LayoutParams(
                 GridLayout.spec((n - 1) / 3, 1f),
@@ -139,17 +134,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun render(state: SessionState) {
-        val phase = state.phase
-        statusText.text = StatusFormatter.status(phase, SystemClock.elapsedRealtime())
-        errorText.text = state.error
-        errorText.visibility = if (state.error == null) View.GONE else View.VISIBLE
-
-        val activeMode = when (phase) {
-            is SessionPhase.Active -> phase.command
-            is SessionPhase.Paused -> phase.command
-            else -> null
-        }?.takeIf { it.channel == Channel.ALL }?.mode
+    private fun onSessionState(state: SessionState) {
+        val activeMode = (state.phase as? SessionPhase.Active)?.command
+            ?.takeIf { it.channel == Channel.ALL }?.mode
         if (activeMode != styledMode) {
             styledMode = activeMode
             modeButtons.forEachIndexed { i, b -> styleModeButton(b, activeMode == i + 1) }
@@ -157,15 +144,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun styleModeButton(button: MaterialButton, active: Boolean) {
-        val bg = if (active) androidx.appcompat.R.attr.colorPrimary
-        else com.google.android.material.R.attr.colorSecondaryContainer
-        val fg = if (active) com.google.android.material.R.attr.colorOnPrimary
-        else com.google.android.material.R.attr.colorOnSecondaryContainer
+        val bg = if (active) {
+            androidx.appcompat.R.attr.colorPrimary
+        } else {
+            com.google.android.material.R.attr.colorSecondaryContainer
+        }
+        val fg = if (active) {
+            com.google.android.material.R.attr.colorOnPrimary
+        } else {
+            com.google.android.material.R.attr.colorOnSecondaryContainer
+        }
         button.backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(button, bg))
         button.setTextColor(MaterialColors.getColor(button, fg))
     }
-
-    // --- Timer fields ---
 
     private fun onTimerChanged() {
         val run = RunPlan.parseMinutes(runInput.text?.toString())
@@ -177,117 +168,54 @@ class MainActivity : AppCompatActivity() {
         planText.text = if (run != null && pause != null) StatusFormatter.planSummary(RunPlan(run, pause)) else ""
     }
 
-    private fun currentPlan(): RunPlan? {
-        val run = RunPlan.parseMinutes(runInput.text?.toString()) ?: return null
-        val pause = RunPlan.parseMinutes(pauseInput.text?.toString()) ?: return null
-        return RunPlan(run, pause)
-    }
-
-    // --- Commands ---
-
     private fun onModeTapped(mode: Int) {
-        val plan = currentPlan()
-        if (plan == null) {
-            Snackbar.make(root, R.string.fix_timer, Snackbar.LENGTH_SHORT).show()
+        val run = RunPlan.parseMinutes(runInput.text?.toString())
+        val pause = RunPlan.parseMinutes(pauseInput.text?.toString())
+        if (run == null || pause == null) {
+            Snackbar.make(programList, R.string.fix_timer, Snackbar.LENGTH_SHORT).show()
             return
         }
-        whenReady(needsBluetooth = true) { RemoteCommands.start(this, Command.mode(mode), plan) }
+        val program = ProgramSpec.Timer(Command.mode(mode).code, run, pause)
+        gate.run(needsBluetooth = true) { RemoteCommands.start(this, program) }
     }
 
-    private fun onStopTapped() {
-        // STOP is never blocked by Bluetooth being off: the session still ends.
-        whenReady(needsBluetooth = false) { RemoteCommands.stop(this) }
-    }
+    // --- Programs ---
 
-    private fun whenReady(needsBluetooth: Boolean, action: () -> Unit) {
-        val missing = missingPermissions()
-        if (missing.isNotEmpty()) {
-            pendingAction = action
-            pendingNeedsBluetooth = needsBluetooth
-            permissionLauncher.launch(missing.toTypedArray())
-            return
-        }
-        if (needsBluetooth && !checkBluetooth()) return
-        action()
-    }
-
-    private fun missingPermissions(): List<String> = buildList {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !granted(Manifest.permission.BLUETOOTH_ADVERTISE)) {
-            add(Manifest.permission.BLUETOOTH_ADVERTISE)
-        }
-        // Ask for notifications once; the app works without them.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !granted(Manifest.permission.POST_NOTIFICATIONS) &&
-            !prefs.askedForNotifications
-        ) {
-            add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
-    private fun granted(permission: String) =
-        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-
-    private fun onPermissionsResult(result: Map<String, Boolean>) {
-        val action = pendingAction
-        pendingAction = null
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            result.containsKey(Manifest.permission.POST_NOTIFICATIONS)
-        ) {
-            prefs.askedForNotifications = true
-            if (result[Manifest.permission.POST_NOTIFICATIONS] == false) {
-                Toast.makeText(this, R.string.notifications_denied, Toast.LENGTH_LONG).show()
-            }
-        }
-
-        if (!remoteController.hasPermission()) {
-            // No rationale after a denial means "don't ask again": only Settings can fix it.
-            if (!shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_ADVERTISE)) {
-                showPermissionSettingsDialog()
-            } else {
-                Snackbar.make(root, R.string.permission_needed, Snackbar.LENGTH_LONG).show()
-            }
-            return
-        }
-        if (pendingNeedsBluetooth && !checkBluetooth()) return
-        action?.invoke()
-    }
-
-    private fun checkBluetooth(): Boolean {
-        if (remoteController.isBluetoothOn()) return true
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.bt_off_title)
-            .setMessage(R.string.bt_off_message)
-            .setPositiveButton(R.string.open_bt_settings) { _, _ ->
-                safeStart(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-        return false
-    }
-
-    private fun showPermissionSettingsDialog() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.permission_title)
-            .setMessage(R.string.permission_settings_message)
-            .setPositiveButton(R.string.open_app_settings) { _, _ ->
-                safeStart(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+    private fun renderPrograms() {
+        programList.removeAllViews()
+        val presets = store.all()
+        emptyPrograms.visibility = if (presets.isEmpty()) View.VISIBLE else View.GONE
+        val names = prefs.modeNames
+        for (preset in presets) {
+            val row = layoutInflater.inflate(R.layout.item_program, programList, false)
+            row.findViewById<TextView>(R.id.program_name).text = preset.spec.name
+            row.findViewById<TextView>(R.id.program_kind).setText(kindLabel(preset.spec))
+            row.findViewById<TextView>(R.id.program_description).text = preset.spec.describe(names)
+            row.setOnClickListener {
+                startActivity(
+                    Intent(this, ProgramEditorActivity::class.java)
+                        .putExtra(ProgramEditorActivity.EXTRA_PRESET_ID, preset.id),
                 )
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            row.findViewById<MaterialButton>(R.id.program_start).setOnClickListener {
+                gate.run(needsBluetooth = true) { RemoteCommands.start(this, preset.spec) }
+            }
+            programList.addView(row)
+        }
     }
 
-    private fun safeStart(intent: Intent) {
-        try {
-            startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.cannot_open_settings, Toast.LENGTH_SHORT).show()
-        }
+    private fun kindLabel(spec: ProgramSpec): Int = when (spec) {
+        is ProgramSpec.Custom -> R.string.kind_custom
+        is ProgramSpec.Ramp -> R.string.kind_ramp
+        is ProgramSpec.RandomMix -> R.string.kind_random
+        is ProgramSpec.Timer -> R.string.kind_timer
+    }
+
+    private fun openEditor(type: String) {
+        startActivity(Intent(this, ProgramEditorActivity::class.java).putExtra(ProgramEditorActivity.EXTRA_TYPE, type))
     }
 
     private companion object {
-        const val TICK_MS = 200L
+        const val STATE_TAB = "tab"
     }
 }

@@ -1,28 +1,28 @@
 package com.example.bleremote.core
 
 /**
- * What the run controller is doing. Timestamps are on a monotonic millisecond clock
+ * What the run engine is doing. Timestamps are on a monotonic millisecond clock
  * (on Android: SystemClock.elapsedRealtime()).
  */
 sealed interface SessionPhase {
 
     data object Idle : SessionPhase
 
-    /** Advertising [command]. [endsAtMs] is null when there is no time limit. */
+    /** Advertising [command]. [endsAtMs] is null when the step has no time limit. */
     data class Active(
         val command: Command,
-        val plan: RunPlan,
-        val cycle: Int,
         val startedAtMs: Long,
         val endsAtMs: Long?,
+        /** Program name, or null for a plain mode. */
+        val title: String? = null,
+        val progress: String? = null,
     ) : SessionPhase
 
-    /** Between runs of a repeating plan; nothing is advertised. */
+    /** STOP was sent; nothing is advertised until [resumesAtMs]. */
     data class Paused(
-        val command: Command,
-        val plan: RunPlan,
-        val cycle: Int,
         val resumesAtMs: Long,
+        val title: String? = null,
+        val progress: String? = null,
     ) : SessionPhase
 
     /** Advertising the STOP packet until [endsAtMs]. */
@@ -33,4 +33,8 @@ data class SessionState(
     val phase: SessionPhase = SessionPhase.Idle,
     /** Last advertising problem, or null when everything is fine. */
     val error: String? = null,
+    /** Informational message, e.g. why the last session ended. */
+    val notice: String? = null,
+    /** When the session limit will force a stop, or null if there is no limit. */
+    val limitAtMs: Long? = null,
 )

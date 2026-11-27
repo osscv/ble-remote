@@ -4,7 +4,11 @@
     style="?attr/materialButtonStyle"
     android:layout_width="0dp"
     android:layout_height="@dimen/mode_button_height"
+    android:ellipsize="end"
+    android:gravity="center"
     android:insetTop="0dp"
     android:insetBottom="0dp"
-    android:textSize="18sp"
+    android:maxLines="2"
+    android:paddingHorizontal="8dp"
+    android:textSize="17sp"
     app:cornerRadius="16dp" />

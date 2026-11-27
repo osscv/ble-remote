@@ -3,4 +3,8 @@
     <color name="stop_red">#C62828</color>
     <color name="white">#FFFFFFFF</color>
     <color name="ic_launcher_background">#1E4E8C</color>
+    <color name="widget_bg">#F2FFFFFF</color>
+    <color name="widget_button_bg">#E3E8F4</color>
+    <color name="widget_text">#1B1B1F</color>
+    <color name="widget_text_secondary">#5A5D67</color>
 </resources>

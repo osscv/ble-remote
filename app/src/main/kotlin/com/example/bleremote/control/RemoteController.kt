@@ -29,7 +29,13 @@ class RemoteController(context: Context) {
 
     private var stopJob: Job? = null
 
+    /** Recent command codes passed to the advertiser, newest last (diagnostics and tests). */
+    val history: List<Int> get() = recent.toList()
+    private val recent = ArrayDeque<Int>()
+
     val isStopping: Boolean get() = stopJob?.isActive == true
+
+    val isAdvertising: Boolean get() = advertiser.isAdvertising
 
     fun hasPermission(): Boolean = advertiser.hasPermission()
 
@@ -39,6 +45,7 @@ class RemoteController(context: Context) {
     fun send(deviceId: DeviceId, command: Command) {
         stopJob?.cancel()
         stopJob = null
+        record(command)
         advertiser.start(RfPayload.generate(deviceId, command), ::report)
     }
 
@@ -51,6 +58,7 @@ class RemoteController(context: Context) {
         stopJob?.takeIf { it.isActive }?.let { return it }
         val job = scope.launch {
             stopWakeLock.acquire(AdvertisingFormat.STOP_DURATION_MS + 2_000)
+            record(Command.STOP_ALL)
             val token = advertiser.start(RfPayload.generate(deviceId, Command.STOP_ALL), ::report)
             try {
                 delay(AdvertisingFormat.STOP_DURATION_MS)
@@ -64,5 +72,14 @@ class RemoteController(context: Context) {
         return job
     }
 
+    private fun record(command: Command) {
+        recent.addLast(command.code)
+        while (recent.size > HISTORY_SIZE) recent.removeFirst()
+    }
+
     private fun report(error: String?) = SessionStore.setError(error)
+
+    private companion object {
+        const val HISTORY_SIZE = 50
+    }
 }

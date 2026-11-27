@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import com.example.bleremote.R
 import com.example.bleremote.core.SessionPhase
 import com.example.bleremote.core.StatusFormatter
+import com.example.bleremote.data.Prefs
 import com.example.bleremote.ui.MainActivity
 
 object RunNotifications {
@@ -31,6 +32,10 @@ object RunNotifications {
     }
 
     fun build(context: Context, phase: SessionPhase): Notification {
+        val prefs = Prefs(context)
+        val discreet = prefs.discreetNotifications
+        val names = prefs.modeNames
+
         val openApp = PendingIntent.getActivity(
             context,
             0,
@@ -45,10 +50,17 @@ object RunNotifications {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
+        val title = if (phase is SessionPhase.Idle) {
+            context.getString(R.string.notif_starting)
+        } else {
+            StatusFormatter.headline(phase, names, discreet)
+        }
+        val text = if (discreet) discreetDetail(context, phase) else detail(context, phase)
+
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_remote)
-            .setContentTitle(StatusFormatter.headline(phase))
-            .setContentText(detail(context, phase))
+            .setContentTitle(title)
+            .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -56,6 +68,19 @@ object RunNotifications {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp)
+
+        if (discreet) {
+            // Not shown on the lock screen at all.
+            builder.setVisibility(NotificationCompat.VISIBILITY_SECRET)
+        } else {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_stat_remote)
+                        .setContentTitle(StatusFormatter.headline(phase, names, discreet = true))
+                        .build(),
+                )
+        }
 
         if (phase !is SessionPhase.Stopping) {
             builder.addAction(R.drawable.ic_stop, context.getString(R.string.action_stop), stop)
@@ -83,9 +108,21 @@ object RunNotifications {
     private fun NotificationCompat.Builder.countdownTo(wallTime: Long) =
         setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true).setWhen(wallTime)
 
+    private fun discreetDetail(context: Context, phase: SessionPhase): String = when (phase) {
+        is SessionPhase.Active ->
+            context.getString(if (phase.endsAtMs != null) R.string.notif_time_left else R.string.notif_no_limit)
+        is SessionPhase.Paused -> context.getString(R.string.notif_resumes)
+        is SessionPhase.Stopping -> context.getString(R.string.notif_stopping)
+        SessionPhase.Idle -> ""
+    }
+
     private fun detail(context: Context, phase: SessionPhase): String = when (phase) {
-        is SessionPhase.Active -> StatusFormatter.planSummary(phase.plan)
-        is SessionPhase.Paused -> context.getString(R.string.notif_paused, phase.command.label)
+        is SessionPhase.Active -> listOfNotNull(
+            context.getString(if (phase.endsAtMs != null) R.string.notif_time_left else R.string.notif_no_limit),
+            phase.progress,
+        ).joinToString(" · ")
+        is SessionPhase.Paused ->
+            listOfNotNull(context.getString(R.string.notif_resumes), phase.progress).joinToString(" · ")
         is SessionPhase.Stopping -> context.getString(R.string.notif_stopping)
         SessionPhase.Idle -> ""
     }

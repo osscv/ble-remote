@@ -17,10 +17,11 @@ import androidx.core.content.ContextCompat
 import com.example.bleremote.ble.LegacyAdvertiser
 import com.example.bleremote.control.SessionStore
 import com.example.bleremote.core.AdvertisingFormat
-import com.example.bleremote.core.Command
 import com.example.bleremote.core.DeviceId
-import com.example.bleremote.core.RunPlan
+import com.example.bleremote.core.ProgramCodec
+import com.example.bleremote.core.ProgramSpec
 import com.example.bleremote.core.SessionPhase
+import com.example.bleremote.core.Step
 import com.example.bleremote.data.Prefs
 import com.example.bleremote.remoteController
 import kotlinx.coroutines.CoroutineScope
@@ -31,13 +32,16 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
 
 /**
- * Foreground service that owns the run/pause timer, so it keeps working with the
+ * Foreground service that plays programs step by step, so timers keep working with the
  * screen off. Commands arrive as intents (see RemoteCommands).
  *
- * STOP is sent when the run time ends, when STOP is requested, and when the service
- * is destroyed with a session still open.
+ * STOP is sent when a program ends, when the session limit is reached, when STOP is
+ * requested, and when the service is destroyed with a session still open.
  */
 class RunService : Service() {
 
@@ -51,8 +55,14 @@ class RunService : Service() {
 
     /** True from the first command until the session has been closed with STOP. */
     private var sessionOpen = false
+
+    /** Monotonic time at which the session limit forces a stop; kept across program switches. */
+    private var limitAt: Long? = null
+
     private var receiverRegistered = false
     private var lastWakeRefresh = 0L
+
+    private class LimitReached : Exception()
 
     private val bluetoothReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -91,6 +101,7 @@ class RunService : Service() {
         scope.cancel()
         unregisterBluetoothReceiver()
         releaseWakeLock()
+        SessionStore.setLimit(null)
         if (sessionOpen) {
             // Destroyed with a session open: still send STOP. Runs in the app-wide
             // controller scope, so it is not cancelled with this service.
@@ -107,37 +118,33 @@ class RunService : Service() {
     }
 
     private fun handleStart(intent: Intent) {
-        val code = intent.getIntExtra(EXTRA_COMMAND, -1)
-        val command = if (code in 0..0xFF) Command(code) else null
-        val plan = runCatching {
-            RunPlan(intent.getIntExtra(EXTRA_RUN_MINUTES, 0), intent.getIntExtra(EXTRA_PAUSE_MINUTES, 0))
-        }.getOrNull()
-        if (command == null || command.isStop || plan == null) {
+        val program = ProgramCodec.decode(intent.getStringExtra(EXTRA_PROGRAM))?.takeIf { it.validate() == null }
+        if (program == null) {
             handleStop()
             return
         }
         val deviceId = DeviceId.parse(intent.getStringExtra(EXTRA_DEVICE_ID)) ?: prefs.deviceId
-
-        val now = now()
-        val first = SessionPhase.Active(command, plan, 1, now, if (plan.isUnlimited) null else now + plan.runMillis)
-        if (!goForeground(first)) {
+        // The notification is replaced by the first step right away.
+        if (!goForeground(SessionPhase.Idle)) {
             stopSelf()
             return
         }
-        startSession(command, plan, deviceId)
+        startSession(program, deviceId)
     }
 
     private fun handleStop() {
         val foreground = goForeground(SessionPhase.Stopping(now() + AdvertisingFormat.STOP_DURATION_MS))
         sessionJob?.cancel()
+        limitAt = null
+        SessionStore.setLimit(null)
+        val deviceId = sessionDeviceId ?: prefs.deviceId
         if (!foreground) {
             // Without foreground status there is no point keeping the service alive.
             sessionOpen = false
-            controller.sendStop(sessionDeviceId ?: prefs.deviceId)
+            controller.sendStop(deviceId)
             finishSession()
             return
         }
-        val deviceId = sessionDeviceId ?: prefs.deviceId
         sessionOpen = true
         sessionJob = scope.launch {
             runStopSequence(deviceId)
@@ -145,35 +152,50 @@ class RunService : Service() {
         }
     }
 
-    private fun startSession(command: Command, plan: RunPlan, deviceId: DeviceId) {
+    private fun startSession(program: ProgramSpec, deviceId: DeviceId) {
         sessionJob?.cancel()
         sessionDeviceId = deviceId
         sessionOpen = true
         SessionStore.setError(null)
+        SessionStore.setNotice(null)
         registerBluetoothReceiver()
 
+        // The limit starts with the first command and survives switching modes or programs,
+        // so it cannot be extended by tapping another button.
+        val currentLimit = limitAt
+        if (currentLimit == null || currentLimit <= now()) {
+            val maxMinutes = prefs.maxSessionMinutes
+            limitAt = if (maxMinutes > 0) now() + maxMinutes * 60_000L else null
+        }
+        SessionStore.setLimit(limitAt)
+
+        val title = program.title
         sessionJob = scope.launch {
-            var cycle = 1
-            while (true) {
-                controller.send(deviceId, command)
-                val start = now()
-                if (plan.isUnlimited) {
-                    publish(SessionPhase.Active(command, plan, cycle, start, null))
-                    releaseWakeLock() // Nothing time-based happens; advertising runs in the radio.
-                    awaitCancellation()
+            try {
+                for (step in program.expand(Random.Default)) {
+                    when (step) {
+                        is Step.Send -> {
+                            controller.send(deviceId, step.command)
+                            val start = now()
+                            val end = step.durationMs?.let { start + it }
+                            publish(SessionPhase.Active(step.command, start, end, title, step.progress))
+                            if (end == null) waitIndefinitely() else waitUntil(end)
+                        }
+                        is Step.Pause -> {
+                            val end = now() + max(step.durationMs, AdvertisingFormat.STOP_DURATION_MS)
+                            controller.sendStop(deviceId)
+                            publish(SessionPhase.Paused(end, title, step.progress))
+                            waitUntil(end)
+                        }
+                    }
                 }
-                val end = start + plan.runMillis
-                publish(SessionPhase.Active(command, plan, cycle, start, end))
-                waitUntil(end)
-
-                runStopSequence(deviceId)
-                if (!plan.repeats) break
-
-                val resume = now() + plan.pauseMillis
-                publish(SessionPhase.Paused(command, plan, cycle, resume))
-                waitUntil(resume)
-                cycle++
+            } catch (_: LimitReached) {
+                limitAt = null
+                SessionStore.setLimit(null)
+                val minutes = prefs.maxSessionMinutes
+                SessionStore.setNotice("Stopped automatically at the $minutes-minute session limit")
             }
+            runStopSequence(deviceId)
             finishSession()
         }
     }
@@ -189,6 +211,8 @@ class RunService : Service() {
     private fun finishSession() {
         sessionJob = null
         sessionOpen = false
+        limitAt = null
+        SessionStore.setLimit(null)
         SessionStore.setPhase(SessionPhase.Idle)
         unregisterBluetoothReceiver()
         releaseWakeLock()
@@ -196,13 +220,30 @@ class RunService : Service() {
         stopSelf()
     }
 
-    /** Suspends until the monotonic clock reaches [deadline], holding a wake lock. */
+    /**
+     * Suspends until the monotonic clock reaches [deadline], holding a wake lock.
+     * Throws [LimitReached] if the session limit comes first.
+     */
     private suspend fun waitUntil(deadline: Long) {
         while (true) {
-            val remaining = deadline - now()
-            if (remaining <= 0) return
+            val t = now()
+            val cap = limitAt
+            if (cap != null && t >= cap) throw LimitReached()
+            if (t >= deadline) return
             keepAwake()
-            delay(remaining.coerceAtMost(TICK_MS))
+            val next = if (cap != null) min(deadline, cap) else deadline
+            delay((next - t).coerceIn(1, TICK_MS))
+        }
+    }
+
+    /** For steps without an end: wait for the session limit, or forever if there is none. */
+    private suspend fun waitIndefinitely() {
+        val cap = limitAt
+        if (cap != null) {
+            waitUntil(Long.MAX_VALUE)
+        } else {
+            releaseWakeLock() // Nothing time-based happens; advertising runs in the radio.
+            awaitCancellation()
         }
     }
 
@@ -263,9 +304,7 @@ class RunService : Service() {
     companion object {
         const val ACTION_START = "com.example.bleremote.action.START"
         const val ACTION_STOP = "com.example.bleremote.action.STOP"
-        const val EXTRA_COMMAND = "command"
-        const val EXTRA_RUN_MINUTES = "run_minutes"
-        const val EXTRA_PAUSE_MINUTES = "pause_minutes"
+        const val EXTRA_PROGRAM = "program"
         const val EXTRA_DEVICE_ID = "device_id"
 
         private const val TICK_MS = 1_000L

@@ -92,25 +92,46 @@ class ModelTest {
         assertEquals("1:00:00", Durations.countdown(3_600_000))
         assertEquals("00:59", Durations.elapsed(59_999))
         assertEquals("00:00", Durations.countdown(-5_000))
+        assertEquals("30 s", Durations.short(30))
+        assertEquals("2 min", Durations.short(120))
+        assertEquals("1:30 min", Durations.short(90))
+        assertEquals("1 h", Durations.short(3600))
+        assertEquals("1 h 5 min", Durations.short(3900))
     }
 
     @Test
     fun statusText() {
-        val plan = RunPlan(5, 10)
-        val active = SessionPhase.Active(Command.mode(3), plan, 2, startedAtMs = 0, endsAtMs = 300_000)
-        assertEquals("Mode 3 active · 04:00 left · cycle 2", StatusFormatter.status(active, 60_000))
+        val timed = SessionPhase.Active(Command.mode(3), startedAtMs = 0, endsAtMs = 300_000, progress = "cycle 2")
+        assertEquals("Mode 3 active · 04:00 left · cycle 2", StatusFormatter.status(timed, 60_000))
 
-        val once = SessionPhase.Active(Command.mode(1), RunPlan(5, 0), 1, 0, 300_000)
+        val once = SessionPhase.Active(Command.mode(1), 0, 300_000)
         assertEquals("Mode 1 active · 05:00 left", StatusFormatter.status(once, 0))
 
-        val unlimited = SessionPhase.Active(Command.mode(9), RunPlan.UNLIMITED, 1, 1_000, null)
+        val unlimited = SessionPhase.Active(Command.mode(9), 1_000, null)
         assertEquals("Mode 9 active · no time limit · 01:00", StatusFormatter.status(unlimited, 61_000))
 
-        val paused = SessionPhase.Paused(Command.mode(3), plan, 1, resumesAtMs = 600_000)
-        assertEquals("Paused · Mode 3 resumes in 10:00", StatusFormatter.status(paused, 0))
+        val program = SessionPhase.Active(Command.mode(2), 0, 30_000, title = "Wave", progress = "step 2/5")
+        assertEquals("Wave · Mode 2 · 00:30 left · step 2/5", StatusFormatter.status(program, 0))
+
+        val paused = SessionPhase.Paused(resumesAtMs = 600_000, progress = "next: cycle 2")
+        assertEquals("Paused · resumes in 10:00 · next: cycle 2", StatusFormatter.status(paused, 0))
 
         assertEquals("Sending STOP · 3s", StatusFormatter.status(SessionPhase.Stopping(3_000), 0))
         assertEquals("Idle", StatusFormatter.status(SessionPhase.Idle, 0))
+        assertEquals("Auto-stop in 59:00", StatusFormatter.limit(3_600_000, 60_000))
+    }
+
+    @Test
+    fun statusUsesModeNames_andDiscreetHidesThem() {
+        val names = ModeNames(mapOf(3 to "Pulse", 4 to "  "))
+        val active = SessionPhase.Active(Command.mode(3), 0, null, title = "Evening")
+        assertEquals("Evening · Pulse · no time limit · 00:00", StatusFormatter.status(active, 0, names))
+        assertEquals("Evening · Pulse", StatusFormatter.headline(active, names))
+        assertEquals("Running", StatusFormatter.headline(active, names, discreet = true))
+        assertEquals("Paused", StatusFormatter.headline(SessionPhase.Paused(0, title = "Evening"), names, true))
+        assertEquals("Mode 4", names.mode(4))
+        assertEquals("Ch 2 Pulse", names.label(Command.mode(3, Channel.CH2)))
+        assertEquals("Command 0x15", names.label(Command(0x15)))
     }
 
     @Test
