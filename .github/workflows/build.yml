@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths-ignore:
       - "**.md"
   workflow_dispatch:
@@ -58,17 +58,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APK: ${{ steps.apk.outputs.file }}
           VERSION: ${{ steps.apk.outputs.version }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          tag="build-${GITHUB_RUN_NUMBER}"
-          if [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
-            channel="--latest"
-          else
-            channel="--prerelease"
-          fi
-          gh release create "$tag" "$APK" \
+          gh release create "build-${GITHUB_RUN_NUMBER}" "$APK" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "BLE Remote $VERSION" \
-            --notes "Debug build from \`$GITHUB_REF_NAME\` at ${GITHUB_SHA::7}. Download the APK below and open it on the phone to install." \
-            $channel
+            --notes "Debug build of main at ${GITHUB_SHA::7}. Download the APK below and open it on the phone to install." \
+            --latest

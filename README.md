@@ -9,7 +9,7 @@ listens.
 
 ## Install on a phone
 
-Every push runs the GitHub Actions workflow, which runs the unit tests, builds a debug
+Every push to `main` runs the GitHub Actions workflow, which runs the unit tests, builds a debug
 APK and publishes it as a GitHub Release.
 
 1. On the phone, sign in to GitHub and open **Releases** for this repository.
