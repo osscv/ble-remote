@@ -17,7 +17,23 @@ import java.util.concurrent.TimeUnit
 
 /** Something a guest can start. */
 @Serializable
-data class LanItem(val id: String, val title: String, val group: String, val length: String, val strength: Int)
+data class LanItem(
+    val id: String,
+    val title: String,
+    val group: String,
+    val length: String,
+    val strength: Int,
+    val description: String = "",
+    /** The shape of the program, as an SVG path in a [WAVE_WIDTH] x [WAVE_HEIGHT] box. */
+    val wave: String = "",
+) {
+    companion object {
+        const val WAVE_WIDTH = 240
+        const val WAVE_HEIGHT = 72
+
+        fun wave(spec: ProgramSpec): String = WaveShape.svg(spec.timeline(), WAVE_WIDTH.toFloat(), WAVE_HEIGHT.toFloat())
+    }
+}
 
 /** What a guest's page shows. */
 @Serializable
@@ -35,6 +51,8 @@ data class LanState(
     /** The host pressed STOP: guests can only watch until the host allows control again. */
     val held: Boolean,
     val names: List<String>,
+    /** How much of it has played, 0 to 1, or null when it has no end. */
+    val progress: Float? = null,
 )
 
 /** The phone's side: called on server threads. A string result is a reason it was refused. */
@@ -102,7 +120,7 @@ class LanServer(
 
     private class Request(val method: String, val path: String, val headers: Map<String, String>, val body: String)
 
-    private class Response(val status: Int, val type: String, val body: ByteArray)
+    private class Response(val status: Int, val type: String, val body: ByteArray, val keep: Boolean = false)
 
     @Serializable
     private data class PairBody(val pin: String = "", val name: String = "")
@@ -139,6 +157,7 @@ class LanServer(
         if (origin != null && origin != "http://$expected") return problem(403, "Wrong origin")
 
         if (r.method == "GET" && r.path == "/") return Response(200, "text/html; charset=utf-8", PAGE)
+        if (r.method == "GET") FONTS[r.path]?.let { return Response(200, "font/woff2", it.value, keep = true) }
         if (r.path == "/api/pair" && r.method == "POST") return pair(r)
         val guest = access.guest(r.headers["x-token"]) ?: return problem(401, "Enter the PIN again")
         return when (r.method + " " + r.path) {
@@ -216,11 +235,11 @@ class LanServer(
         val head = "HTTP/1.1 ${r.status} $reason\r\n" +
             "Content-Type: ${r.type}\r\n" +
             "Content-Length: ${r.body.size}\r\n" +
-            "Cache-Control: no-store\r\n" +
+            "Cache-Control: ${if (r.keep) "max-age=86400" else "no-store"}\r\n" +
             "X-Content-Type-Options: nosniff\r\n" +
             "Referrer-Policy: no-referrer\r\n" +
             "X-Frame-Options: DENY\r\n" +
-            "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'\r\n" +
+            "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'\r\n" +
             "Connection: close\r\n\r\n"
         out.write(head.toByteArray(Charsets.US_ASCII))
         out.write(r.body)
@@ -234,8 +253,11 @@ class LanServer(
         private const val MAX_HEADER_BYTES = 8_192
         private const val MAX_BODY_BYTES = 4_096
 
-        private val PAGE: ByteArray by lazy {
-            LanServer::class.java.getResourceAsStream("/lan/index.html")!!.use { it.readBytes() }
-        }
+        private fun file(name: String): ByteArray = LanServer::class.java.getResourceAsStream("/lan/$name")!!.use { it.readBytes() }
+
+        private val PAGE: ByteArray by lazy { file("index.html") }
+
+        /** The app's typeface, so the page looks the same without fetching anything from elsewhere. */
+        private val FONTS = listOf("regular", "medium", "semibold", "bold").associate { "/jakarta-$it.woff2" to lazy { file("jakarta-$it.woff2") } }
     }
 }

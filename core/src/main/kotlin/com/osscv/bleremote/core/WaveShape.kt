@@ -1,5 +1,6 @@
 package com.osscv.bleremote.core
 
+import java.util.Locale
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -135,6 +136,27 @@ object WaveShape {
             }
         }
         return m
+    }
+
+    /** The wave as the data of an SVG path; level 9 is at the top edge and a pause at the bottom. */
+    fun svg(timeline: Timeline, width: Float, height: Float): String {
+        val points = points(timeline.preview(), width, width / 6, timeline.totalSeconds)
+        if (points.isEmpty()) return ""
+        val m = tangents(points)
+        val scale = height / Command.MODE_COUNT
+        fun n(v: Float) = String.format(Locale.ROOT, "%.1f", v)
+        fun at(x: Float, y: Float) = "${n(x)} ${n(y)}"
+        return buildString {
+            append("M").append(at(points[0].x, height - points[0].level * scale))
+            for (i in 0 until points.size - 1) {
+                val a = points[i]
+                val b = points[i + 1]
+                val h = (b.x - a.x) / 3
+                append("C").append(at(a.x + h, height - (a.level + m[i] * h) * scale))
+                append(" ").append(at(b.x - h, height - (b.level - m[i + 1] * h) * scale))
+                append(" ").append(at(b.x, height - b.level * scale))
+            }
+        }
     }
 
     /** Level of the curve at [x], for tests and hit-testing. */

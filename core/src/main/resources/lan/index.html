@@ -6,134 +6,248 @@
 <meta name="color-scheme" content="light dark">
 <title>Remote</title>
 <style>
+  @font-face { font-family: Jakarta; font-weight: 400; font-display: swap; src: url(/jakarta-regular.woff2) format("woff2"); }
+  @font-face { font-family: Jakarta; font-weight: 500; font-display: swap; src: url(/jakarta-medium.woff2) format("woff2"); }
+  @font-face { font-family: Jakarta; font-weight: 600; font-display: swap; src: url(/jakarta-semibold.woff2) format("woff2"); }
+  @font-face { font-family: Jakarta; font-weight: 700; font-display: swap; src: url(/jakarta-bold.woff2) format("woff2"); }
+
+  /* The same colours as the app: res/values/colors.xml and values-night. */
   :root {
-    --bg: #f6f4fe; --card: #fff; --text: #1b1923; --soft: #615d70; --line: #e4e0f2; --field: #ece8f7;
-    --brand: #6d45d6; --on-brand: #fff; --tint: #e7deff; --on-tint: #23105c; --now: #472a9c; --on-now: #fff; --error: #b3261e;
-    --head: linear-gradient(135deg, #5b32c4, #8b62e0); --on-head: #fff;
     color-scheme: light dark;
-    accent-color: var(--brand);
+    --bg: #f6f5fd; --card: #fff; --high: #ebe7f7; --text: #14101f; --soft: #5f5a72; --outline: #857f99;
+    --brand: #6d45d6; --on-brand: #fff; --tint: #e9e2ff; --on-tint: #2a1266;
+    --error: #b3261e; --error-box: #ffe0db; --on-error-box: #6b1410;
+    --stage: radial-gradient(75% 260px at 92% 0, rgb(255 255 255 / .2), rgb(255 255 255 / 0)), linear-gradient(165deg, #6237c9, #8460e4 380px);
+    --on-stage: #fff; --on-stage-soft: #efe9ff;
+    --pill: #fff; --on-pill: #14101f; --on-pill-soft: #5f5a72; --player: #4f2fa6; --on-player: #fff;
+    --blue: #3f5fd0; --lilac: #6d45d6; --amber: #96690a; --mint: #1f7a5a; --rose: #bc4a31; --sand: #7a5b43;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #121310; --card: #1d1f1a; --text: #e8eae1; --soft: #b7bbad; --line: #30332a; --field: #282b23;
-      --brand: #b9fa2e; --on-brand: #1a2600; --tint: #2f3b10; --on-tint: #e3ffa6; --now: #b9fa2e; --on-now: #1a2600; --error: #ffb4ab;
-      --head: linear-gradient(135deg, #202b08, #34460d);
+      --bg: #121310; --card: #1c1e19; --high: #282b24; --text: #f1f3ea; --soft: #b6baac; --outline: #8a8f7f;
+      --brand: #b9f82f; --on-brand: #141a00; --tint: #2f3d0b; --on-tint: #ddfba0;
+      --error: #ffb4ab; --error-box: #4e1a16; --on-error-box: #ffdad6;
+      --stage: radial-gradient(75% 260px at 92% 0, rgb(185 248 47 / .15), rgb(185 248 47 / 0)), linear-gradient(165deg, #2c3a0d, #0b0c09 380px);
+      --on-stage: #f1f3ea; --on-stage-soft: #c3c7b8;
+      --pill: #23261e; --on-pill: #f1f3ea; --on-pill-soft: #b6baac; --player: #b9f82f; --on-player: #141a00;
+      --blue: #3550b4; --lilac: #5a3ab2; --amber: #7f5a0c; --mint: #1a664b; --rose: #9e3e29; --sand: #6a4f3a;
     }
   }
+
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html { scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+  html { background: var(--bg); scroll-padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font: 1rem/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    padding: 0 max(16px, env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    margin: 0; min-height: 100dvh; color: var(--text); background: var(--stage) no-repeat;
+    font: 400 .9375rem/1.4 Jakarta, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size-adjust: from-font;
+    display: flex; flex-direction: column;
   }
-  body::before {
-    content: ""; position: absolute; inset: 0 0 auto; height: 190px; z-index: -1; background: var(--head);
-    border-radius: 0 0 32px 32px;
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 1.5rem; line-height: 1.25; font-weight: 700; letter-spacing: -.015em; text-wrap: balance; }
+  h2 { font-size: 1rem; font-weight: 600; }
+  .soft { color: var(--soft); font-size: .8125rem; }
+  svg { display: block; fill: currentColor; }
+
+  /* Header and player, on the coloured stage */
+  .side { flex: none; padding: max(26px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 18px max(16px, env(safe-area-inset-left)); color: var(--on-stage); }
+  .hello { padding: 0 6px 14px; }
+  .hello span { color: var(--on-stage-soft); }
+  .now {
+    display: grid; grid-template-columns: 1fr auto; gap: 0 14px; align-items: center; min-height: 64px;
+    padding: 12px 20px; border-radius: 28px; background: var(--pill); color: var(--on-pill);
   }
-  header { max-width: 460px; margin: 0 auto; padding: max(22px, env(safe-area-inset-top)) 4px 18px; color: var(--on-head); font-size: 1.5rem; font-weight: 700; }
-  main { max-width: 460px; margin: 0 auto; }
-  .stack { display: grid; gap: 14px; }
-  h1 { font-size: 1.4rem; margin: 4px 0 0; text-wrap: balance; } h2 { font-size: 1.05rem; margin: 10px 0 0; }
-  p { margin: 0; } .soft { color: var(--soft); font-size: .9rem; }
-  .card { background: var(--card); border-radius: 26px; padding: 20px; display: grid; gap: 12px; }
-  .now { grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; }
-  .now.on { background: var(--now); color: var(--on-now); }
-  .now:not(.on) { background: var(--card); }
-  .now.on .soft { color: inherit; }
-  .now strong { font-size: 1.25rem; font-weight: 600; } .clock { font-size: 1.7rem; font-variant-numeric: tabular-nums; text-align: end; }
-  label { font-weight: 600; font-size: .95rem; }
-  input[type=text] {
-    width: 100%; min-height: 48px; padding: 10px 14px; font: inherit; color: inherit; background: var(--field);
-    border: 1px solid var(--soft); border-radius: 18px;
+  .now small { font-size: .8125rem; color: var(--on-pill-soft); }
+  .now strong { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+  .now.on { background: var(--player); color: var(--on-player); padding: 16px 20px; }
+  .now.on small { color: inherit; }
+  .now.on strong { font-size: 1.25rem; font-weight: 700; letter-spacing: -.015em; }
+  .now > :nth-child(2n) { text-align: end; }
+  .clock { font-size: 1.75rem; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .bar { grid-column: 1 / -1; height: 6px; margin-top: 12px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, currentColor 25%, transparent); }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: currentColor; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform 1s linear; }
+
+  /* Everything else, on a sheet with round corners */
+  .sheet {
+    flex: 1; background: var(--bg); border-radius: 32px 32px 0 0;
+    padding: 24px max(16px, env(safe-area-inset-right)) calc(116px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    display: flex; flex-direction: column; gap: 14px;
   }
-  #pin { font-family: ui-monospace, monospace; font-size: 1.35rem; letter-spacing: .35em; }
-  input[type=range] { width: 100%; height: 40px; margin: 0; }
-  button {
-    font: inherit; font-weight: 600; min-height: 48px; border: 0; border-radius: 24px; padding: 10px 16px;
-    background: var(--tint); color: var(--on-tint); cursor: pointer; touch-action: manipulation;
-  }
+  .sheet > * { flex: none; }
+  .sheet h2 { padding: 0 2px; }
+  .sheet > h2 { margin-top: 12px; }
+  .controls { display: grid; gap: 26px 28px; }
+  .controls section { display: grid; gap: 14px; align-content: start; min-width: 0; }
+  .note { padding: 16px 18px; border-radius: 24px; background: var(--tint); color: var(--on-tint); font-weight: 500; }
+  .note.bad { background: var(--error-box); color: var(--on-error-box); }
+
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; cursor: pointer; touch-action: manipulation; font-weight: 600; background: var(--high); color: var(--text); }
   button:disabled, input:disabled { opacity: .45; cursor: default; }
-  button.main { background: var(--brand); color: var(--on-brand); }
-  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+  .side :focus-visible { outline-color: var(--on-stage); }
+  @media (hover: hover) { button:enabled:hover { filter: brightness(.97); } }
+  button:enabled:active { transform: scale(.98); }
+
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .grid button { min-height: 60px; padding: 6px; border-radius: 20px; overflow-wrap: anywhere; background: color-mix(in srgb, var(--brand) calc(6% + 4% * var(--n, 1)), var(--card)); color: var(--text); }
-  .grid button[aria-pressed=true] { background: var(--brand); color: var(--on-brand); }
-  .list { display: grid; gap: 8px; }
-  .list button { display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: start; background: var(--card); color: var(--text); }
-  .list small { color: var(--soft); font-weight: 400; }
-  .error { color: var(--error); font-size: .95rem; }
-  .error:empty { display: none; }
+  .modes button {
+    min-height: 72px; padding: 6px; border-radius: 22px; font-size: 1rem; overflow-wrap: anywhere;
+    background: color-mix(in srgb, var(--brand) calc(4% * (var(--n) - 1)), var(--high));
+  }
+  .modes button[aria-pressed=true] { background: var(--brand); color: var(--on-brand); }
+  .steps button { min-height: 52px; border-radius: 26px; }
+
+  input[type=range] {
+    --value: 0; --max: 9; --fill: calc(var(--value) / var(--max));
+    appearance: none; width: 100%; height: 48px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 24px;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 28px; border: 0; border-radius: 14px;
+    background: linear-gradient(to right, var(--brand) calc(14px + (100% - 28px) * var(--fill)), var(--high) 0);
+    box-shadow: inset 0 0 0 1px var(--outline);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 28px; height: 28px; border: 6px solid var(--brand); border-radius: 50%; background: var(--on-brand);
+  }
+  input[type=range]::-moz-range-track { height: 28px; border: 0; border-radius: 14px; background: var(--high); box-shadow: inset 0 0 0 1px var(--outline); }
+  input[type=range]::-moz-range-progress { height: 28px; border-radius: 14px; background: var(--brand); }
+  input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 28px; border: 6px solid var(--brand); border-radius: 50%; background: var(--on-brand); }
+
+  .chips { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 3px 16px; }
+  .chips button { flex: none; min-height: 48px; padding: 0 18px; border-radius: 24px; font-weight: 500; }
+  .chips button[aria-pressed=true] { background: var(--brand); color: var(--on-brand); }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+  .cards button { display: flex; flex-direction: column; text-align: start; padding: 6px 6px 14px; border-radius: 24px; background: var(--card); }
+  .cards button.playing { box-shadow: 0 0 0 3px var(--brand); }
+  .picture {
+    position: relative; align-self: stretch; height: 104px; margin-bottom: 10px; padding: 18px 12px 14px; border-radius: 20px; color: #fff;
+    background: radial-gradient(75% 100% at 92% 0, rgb(255 255 255 / .12), rgb(255 255 255 / 0)), linear-gradient(165deg, color-mix(in srgb, #fff 16%, var(--hue)), var(--hue));
+  }
+  .picture .wave { width: 100%; height: 100%; overflow: visible; }
+  .wave path { vector-effect: non-scaling-stroke; }
+  .wave .line { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .wave .area { fill: rgb(255 255 255 / .2); }
+  .wave .base { fill: none; stroke: rgb(255 255 255 / .35); stroke-width: 1; }
+  .play { position: absolute; top: 5px; right: 5px; width: 42px; height: 42px; border-radius: 50%; background: #fff; color: #17131f; display: grid; place-items: center; }
+  .cards strong, .cards span:not(.picture, .play) { padding: 0 8px; }
+  .cards strong { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+  .cards .about { color: var(--soft); font-size: .75rem; font-weight: 400; margin-top: 2px; }
+  .cards .meta { color: var(--soft); font-size: .75rem; font-weight: 500; margin-top: auto; padding-top: 8px !important; }
+
+  /* STOP: calm while nothing plays, large and red while something does. */
   .stop {
-    position: fixed; inset: auto 0 0; background: linear-gradient(transparent, var(--bg) 30%);
-    padding: 12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    position: fixed; inset: auto 0 0; z-index: 1; background: linear-gradient(transparent, var(--bg) 32%); pointer-events: none;
+    padding: 20px max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
   .stop button {
-    display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; width: 100%; max-width: 460px; margin: 0 auto; min-height: 68px;
-    padding: 0 10px; border-radius: 34px; font-size: 1.2rem; letter-spacing: .12em; background: linear-gradient(135deg, #db2f2f, #a51717); color: #fff;
+    pointer-events: auto; position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; overflow: hidden;
+    border-radius: 34px; font-weight: 700; font-size: .9375rem; letter-spacing: .12em; background: var(--high); color: var(--text);
   }
-  .stop i { width: 48px; height: 48px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
-  .stop i::after { content: ""; width: 16px; height: 16px; border-radius: 4px; background: #c62828; }
-  .stop.on i { animation: beat 1.8s ease-out infinite; }
-  @keyframes beat { from { box-shadow: 0 0 0 0 rgb(255 255 255 / .45); } to { box-shadow: 0 0 0 18px rgb(255 255 255 / 0); } }
-  @media (prefers-reduced-motion: reduce) { .stop.on i { animation: none; } }
-  kbd { font: inherit; font-weight: 600; padding: 1px 8px; border-radius: 8px; background: var(--field); color: var(--text); }
+  .stop i { position: absolute; left: 8px; width: 40px; height: 40px; border-radius: 50%; background: var(--error-box); display: grid; place-items: center; }
+  .stop i::after { content: ""; width: 12px; height: 12px; border-radius: 2px; background: var(--on-error-box); }
+  .stop.on button { min-height: 68px; font-size: 1.1875rem; color: #fff; background: linear-gradient(165deg, #db2f2f, #a51717); }
+  .stop.on i { left: 9px; width: 50px; height: 50px; background: #fff; box-shadow: 0 0 0 5px rgb(255 255 255 / .18); }
+  .stop.on i::after { width: 15px; height: 15px; background: #c62828; }
+  .stop.beat i { animation: beat 1.8s ease-out infinite; }
+  @keyframes beat { from { box-shadow: 0 0 0 5px rgb(255 255 255 / .32); } to { box-shadow: 0 0 0 27px rgb(255 255 255 / 0); } }
+
   .keys { display: none; }
-  @media (hover: hover) and (pointer: fine) { .keys { display: block; } }
-  /* Computers, tablets and TVs: controls on the left, scenes on the right. */
-  @media (min-width: 860px) {
-    header, main { max-width: 1040px; }
-    #join { max-width: 460px; margin: 0 auto; }
-    .stack { grid-template-columns: 1fr 1fr; align-items: start; gap: 20px; }
-    .list button { background: var(--field); }
-    .scenes { background: var(--card); border-radius: 26px; padding: 12px 20px 20px; }
-    .stop button { max-width: 1040px; }
+  kbd { font: inherit; font-weight: 600; padding: 2px 8px; border-radius: 8px; background: rgb(255 255 255 / .16); }
+  @media (hover: hover) and (pointer: fine) { .keys { display: block; padding: 16px 6px 0; line-height: 2; font-size: .8125rem; color: var(--on-stage-soft); } }
+
+  /* Joining */
+  #join { display: contents; }
+  .fields { display: grid; gap: 8px; width: 100%; max-width: 460px; }
+  .fields label { font-weight: 600; margin-top: 10px; padding: 0 2px; }
+  input[type=text] { width: 100%; min-height: 56px; padding: 12px 18px; border: 1px solid var(--outline); border-radius: 20px; background: var(--card); font-size: 1rem; }
+  #pin { font-size: 1.5rem; font-weight: 600; letter-spacing: .4em; font-variant-numeric: tabular-nums; }
+  .main { min-height: 56px; margin-top: 14px; border-radius: 28px; background: var(--brand); color: var(--on-brand); }
+  .error { color: var(--error); font-weight: 500; }
+  .error:empty { display: none; }
+
+  /* Computers, tablets and TVs: the player and STOP stay on the left, the rest scrolls in the sheet. */
+  @media (min-width: 720px) {
+    body:has(#remote:not([hidden])) { height: 100dvh; }
+    #remote { display: grid; grid-template-columns: 348px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; padding: 20px 20px 20px 0; max-width: 1320px; width: 100%; margin: 0 auto; }
+    #remote .side { overflow-y: auto; padding-top: 24px; }
+    #remote .sheet { grid-column: 2; grid-row: 1 / 3; overflow-y: auto; border-radius: 36px; padding: 28px 24px; }
+    .chips { margin: 0 -24px; padding: 3px 24px; }
+    .stop { position: static; background: none; padding: 12px 16px 0; }
+    .modes button { min-height: 76px; }
+    .cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+    #join .side, #join .sheet { width: 100%; max-width: 520px; margin: 0 auto; }
+    #join .sheet { flex: none; border-radius: 36px; padding: 28px 28px 32px; }
+    #join .side { padding-top: 12vh; }
   }
+  @media (min-width: 1080px) {
+    .controls { grid-template-columns: 3fr 2fr; }
+    .modes button { min-height: 64px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .stop.beat i { animation: none; } .bar i { transition: none; } button:enabled:active { transform: none; } }
 </style>
 </head>
 <body>
-<header>Remote</header>
-<main>
-  <form id="join" class="card">
-    <h1>Join the remote</h1>
-    <p class="soft" id="pin-hint">Enter the 6-digit PIN shown on the other phone.</p>
-    <label for="name">Your name</label>
-    <input type="text" id="name" maxlength="24" autocomplete="nickname">
-    <label for="pin">PIN</label>
-    <input type="text" id="pin" inputmode="numeric" autocomplete="off" pattern="\d{6}" maxlength="6" aria-describedby="pin-hint join-error" required>
-    <p class="error" id="join-error" role="alert"></p>
-    <button class="main" type="submit">Join</button>
-  </form>
+<form id="join">
+  <header class="side"><div class="hello"><span>Same Wi-Fi</span><h1>Join the remote</h1></div></header>
+  <main class="sheet">
+    <div class="fields">
+      <p class="soft" id="pin-hint">Enter the 6-digit PIN shown on the other phone.</p>
+      <label for="name">Your name</label>
+      <input type="text" id="name" maxlength="24" autocomplete="nickname">
+      <label for="pin">PIN</label>
+      <input type="text" id="pin" inputmode="numeric" autocomplete="off" pattern="\d{6}" maxlength="6" aria-describedby="pin-hint join-error" required>
+      <p class="error" id="join-error" role="alert"></p>
+      <button class="main" type="submit">Join</button>
+    </div>
+  </main>
+</form>
 
-  <div id="remote" hidden>
-    <div class="stack">
-      <div class="stack" style="grid-template-columns: 1fr">
-      <section class="card now" id="now" aria-live="polite">
-        <strong id="title">…</strong><span class="clock" id="clock"></span>
-        <span class="soft" id="detail"></span><span class="soft" id="clock-label"></span>
+<div id="remote" hidden>
+  <header class="side">
+    <div class="hello"><span>Connected</span><h1>What shall we play?</h1></div>
+    <section class="now" id="now" aria-live="polite">
+      <small id="kind"></small><small></small>
+      <strong id="title">…</strong><span class="clock" id="clock"></span>
+      <small id="detail"></small><small id="clock-label"></small>
+      <div class="bar" id="bar" hidden><i></i></div>
+    </section>
+    <p class="keys"><kbd>1</kbd>–<kbd>9</kbd> mode &nbsp; <kbd>0</kbd> pause &nbsp; <kbd>+</kbd> <kbd>−</kbd> one step<br><kbd>Esc</kbd> STOP</p>
+  </header>
+  <main class="sheet">
+    <p class="note" id="held" hidden>Control is on hold. The other phone pressed STOP; you can control again once they allow it.</p>
+    <p class="note bad" id="error" role="alert" hidden></p>
+    <div class="controls">
+      <section>
+        <h2>Modes</h2>
+        <div class="grid modes" id="modes"></div>
       </section>
-      <p class="card" id="held" hidden>Control is on hold. The other phone pressed STOP; you can control again once they allow it.</p>
-      <section class="card">
-        <label for="level">Level <output id="level-out" for="level">–</output></label>
+      <section>
+        <h2><label for="level">Level</label> <output class="soft" id="level-out" for="level">–</output></h2>
         <input type="range" id="level" min="0" max="9" step="1" value="0">
-        <div class="grid" id="modes"></div>
-        <p class="soft keys">Keys: <kbd>1</kbd>–<kbd>9</kbd> level, <kbd>0</kbd> pause, <kbd>+</kbd> <kbd>−</kbd> one step, <kbd>Esc</kbd> STOP</p>
-        <p class="error" id="error" role="alert"></p>
-      </section>
-      </div>
-      <section class="stack scenes" style="grid-template-columns: 1fr">
-        <h2>Scenes and programs</h2>
-        <div class="list" id="items"></div>
+        <div class="grid steps"><button type="button" id="less">Less</button><button type="button" id="pause">Pause</button><button type="button" id="more">More</button></div>
       </section>
     </div>
-  </div>
-</main>
-<div class="stop" id="stop-bar" hidden><button id="stop" type="button" aria-label="Stop"><i></i>STOP</button></div>
+    <h2>Scenes and programs</h2>
+    <div class="chips" id="groups"></div>
+    <div class="cards" id="items"></div>
+  </main>
+  <div class="stop" id="stop-bar"><button id="stop" type="button" aria-label="Stop"><i></i><span id="stop-label">STOP</span></button></div>
+</div>
+
+<template id="card">
+  <button type="button">
+    <span class="picture">
+      <svg class="wave" viewBox="0 0 240 72" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="M0 72H240"/><path class="area"/><path class="line"/></svg>
+      <span class="play"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+    </span>
+    <strong></strong><span class="about"></span><span class="meta"></span>
+  </button>
+</template>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-let last = null, token = null, timer = 0, dragging = false, lastSent = 0, pending = null, names = '';
+const HUES = { 'Gentle': 'mint', 'Build-up': 'blue', 'Rhythm': 'lilac', 'Intense': 'rose', 'Surprise': 'amber' };
+let last = null, token = null, timer = 0, dragging = false, lastSent = 0, pending = null, names = '', items = [], group = '';
 try { token = sessionStorage.getItem('t'); } catch (e) {}
 
 async function api(path, body) {
@@ -151,29 +265,59 @@ async function api(path, body) {
 function leave(message) {
   token = null; clearTimeout(timer);
   try { sessionStorage.removeItem('t'); } catch (e) {}
-  $('join').hidden = false; $('remote').hidden = true; $('stop-bar').hidden = true;
+  $('join').hidden = false; $('remote').hidden = true;
   $('join-error').textContent = message || '';
 }
 
 async function enter() {
-  $('join').hidden = true; $('remote').hidden = false; $('stop-bar').hidden = false;
+  $('join').hidden = true; $('remote').hidden = false;
   names = '';
-  try { render(await api('state')); await loadItems(); } catch (e) { if (token) fail(e); }
+  try { render(await api('state')); items = await api('items'); showGroups(); } catch (e) { if (token) fail(e); }
   tick();
 }
 
-async function loadItems() {
-  const items = await api('items');
-  $('items').replaceChildren(...items.map(item => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    const t = document.createElement('span'); t.textContent = item.title;
-    const m = document.createElement('small');
-    m.textContent = item.length + '  ' + '●'.repeat(item.strength) + '○'.repeat(3 - item.strength);
-    b.append(t, m);
+function button(text, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = text;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function showGroups() {
+  const all = ['', ...new Set(items.map(i => i.group))];
+  if (!all.includes(group)) group = '';
+  $('groups').replaceChildren(...all.map(g => {
+    const b = button(g || 'All', () => { group = g; for (const o of $('groups').children) o.setAttribute('aria-pressed', String(o === b)); showItems(); });
+    b.setAttribute('aria-pressed', String(g === group));
+    return b;
+  }));
+  showItems();
+}
+
+function showItems() {
+  $('items').replaceChildren(...items.filter(i => !group || i.group === group).map(item => {
+    const b = $('card').content.firstElementChild.cloneNode(true);
+    b.querySelector('.picture').style.setProperty('--hue', 'var(--' + (HUES[item.group] || 'sand') + ')');
+    if (item.wave) {
+      b.querySelector('.line').setAttribute('d', item.wave);
+      b.querySelector('.area').setAttribute('d', item.wave + 'V72H0Z');
+    }
+    b.querySelector('strong').textContent = item.title;
+    b.querySelector('.about').textContent = item.description || '';
+    b.querySelector('.meta').textContent = '●'.repeat(item.strength) + '○'.repeat(3 - item.strength) + ' · ' + item.length;
+    b.setAttribute('aria-label', 'Play ' + item.title + ', ' + item.length);
+    b.dataset.title = item.title;
     b.addEventListener('click', () => act('play', { id: item.id }));
     return b;
   }));
+  if (last) mark(last);
+}
+
+function mark(s) {
+  for (const b of $('items').children) {
+    b.disabled = s.held;
+    b.classList.toggle('playing', s.kind !== 'idle' && s.title === b.dataset.title);
+  }
 }
 
 function tick() {
@@ -187,44 +331,61 @@ function tick() {
 
 let quiet = 0;
 function fail(e, onlyConnection) {
-  if (e) { $('error').textContent = e.message; quiet = Date.now(); }
-  else if (!onlyConnection || Date.now() - quiet > 3000 || $('error').textContent.startsWith('Not connected')) $('error').textContent = '';
+  const box = $('error');
+  if (e) { box.textContent = e.message; quiet = Date.now(); }
+  else if (!onlyConnection || Date.now() - quiet > 3000 || box.textContent.startsWith('Not connected')) box.textContent = '';
+  box.hidden = !box.textContent;
 }
 
 async function act(path, body) {
   try { await api(path, body); fail(null); render(await api('state')); } catch (e) { if (token) fail(e); }
 }
 
+const KINDS = { running: 'Running', paused: 'Paused', stopping: 'Stopping' };
 function render(s) {
+  const on = s.kind !== 'idle';
+  $('kind').textContent = KINDS[s.kind] || '';
   $('title').textContent = s.title;
-  $('detail').textContent = s.detail || '';
+  $('detail').textContent = s.detail || (on ? '' : 'Pick a mode or a scene.');
   $('clock').textContent = s.clock || '';
   $('clock-label').textContent = s.clockLabel || '';
-  $('now').classList.toggle('on', s.kind !== 'idle');
-  $('stop-bar').classList.toggle('on', s.kind === 'running' || s.kind === 'paused');
+  $('now').classList.toggle('on', on);
+  $('bar').hidden = !on || s.progress == null;
+  $('bar').style.setProperty('--p', s.progress || 0);
+  $('stop-bar').classList.toggle('on', on);
+  $('stop-bar').classList.toggle('beat', s.kind === 'running' || s.kind === 'paused');
+  $('stop-label').textContent = s.kind === 'stopping' ? 'Stopping…' : 'STOP';
   last = s;
   $('held').hidden = !s.held;
   const key = s.maxLevel + '|' + s.names.join('|');
   if (key !== names) {
     names = key;
     $('modes').replaceChildren(...s.names.slice(0, s.maxLevel).map((n, i) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = n; b.dataset.level = i + 1; b.style.setProperty('--n', i + 1);
-      b.addEventListener('click', () => act('level', { level: i + 1 }));
+      const b = button(n, () => act('level', { level: i + 1 }));
+      b.dataset.level = i + 1; b.style.setProperty('--n', i + 1);
       return b;
     }));
     $('level').max = s.maxLevel;
+    $('level').style.setProperty('--max', s.maxLevel);
   }
   for (const b of $('modes').children) {
-    b.setAttribute('aria-pressed', String(Number(b.dataset.level) === s.level));
+    b.setAttribute('aria-pressed', String(on && Number(b.dataset.level) === s.level));
     b.disabled = s.held;
   }
-  for (const b of $('items').children) b.disabled = s.held;
+  mark(s);
   $('level').disabled = s.held;
-  if (!dragging) {
-    $('level').value = s.level || 0;
-    $('level-out').textContent = s.level ? s.names[s.level - 1] : s.kind === 'idle' ? 'off' : 'paused';
-  }
+  $('less').disabled = s.held || !(s.level > 1);
+  $('pause').disabled = s.held || !(s.level > 0);
+  $('more').disabled = s.held || (s.level || 0) >= s.maxLevel;
+  if (!dragging) showLevel(s.level || 0);
+}
+
+function showLevel(level) {
+  const word = level ? last.names[level - 1] : last.kind === 'idle' ? 'off' : 'paused';
+  $('level').value = level;
+  $('level').style.setProperty('--value', level);
+  $('level').setAttribute('aria-valuetext', word);
+  $('level-out').textContent = word;
 }
 
 // The slider sends while it moves, a few times a second at most.
@@ -237,11 +398,20 @@ function sendLevel() {
 }
 $('level').addEventListener('input', e => {
   dragging = true;
-  $('level-out').textContent = e.target.value === '0' ? 'paused' : e.target.value;
+  showLevel(Number(e.target.value));
   const first = pending === null; pending = Number(e.target.value);
   if (first) sendLevel();
 });
 $('level').addEventListener('change', () => { setTimeout(() => { dragging = false; }, 700); });
+
+function step(by) {
+  if (!last || last.held) return;
+  const level = (last.level || 0) + by;
+  if (level >= 1 && level <= last.maxLevel) act('level', { level });
+}
+$('less').addEventListener('click', () => step(-1));
+$('more').addEventListener('click', () => step(1));
+$('pause').addEventListener('click', () => act('level', { level: 0 }));
 
 function stop() { pending = null; act('stop', {}); }
 $('stop').addEventListener('click', stop);
@@ -251,13 +421,9 @@ document.addEventListener('keydown', e => {
   if (!token || !last || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Escape' || e.key === 'MediaStop') { e.preventDefault(); stop(); return; }
   if (last.held || e.target.type === 'text') return;
-  let level = null;
-  if (/^[0-9]$/.test(e.key)) level = Number(e.key);
-  else if (e.key === '+' || e.key === '=') level = (last.level || 0) + 1;
-  else if (e.key === '-' && last.level > 1) level = last.level - 1;
-  if (level === null || level > last.maxLevel) return;
-  e.preventDefault();
-  act('level', { level });
+  if (e.key === '+' || e.key === '=') { e.preventDefault(); step(1); }
+  else if (e.key === '-') { e.preventDefault(); step(-1); }
+  else if (/^[0-9]$/.test(e.key) && Number(e.key) <= last.maxLevel) { e.preventDefault(); act('level', { level: Number(e.key) }); }
 });
 $('join').addEventListener('submit', async e => {
   e.preventDefault();

@@ -180,12 +180,13 @@ class WifiShare(context: Context, private val onIdle: () -> Unit) : LanHost {
             maxLevel = prefs.shareMaxLevel,
             held = held,
             names = (1..Command.MODE_COUNT).map(names::mode),
+            progress = np.progress,
         )
     }
 
     override fun items(): List<LanItem> =
-        Scenes.all.map { LanItem("scene:${it.id}", it.title, it.category.label, SceneInfo.lengthLabel(it.spec), it.strength) } +
-            ProgramStore(app).all().map { LanItem("program:${it.id}", it.spec.name, "Programs", SceneInfo.lengthLabel(it.spec), SceneInfo.strength(it.spec)) }
+        Scenes.all.map { LanItem("scene:${it.id}", it.title, it.category.label, SceneInfo.lengthLabel(it.spec), it.strength, it.description, LanItem.wave(it.spec)) } +
+            ProgramStore(app).all().map { LanItem("program:${it.id}", it.spec.name, "Programs", SceneInfo.lengthLabel(it.spec), SceneInfo.strength(it.spec), it.spec.describe(prefs.modeNames), LanItem.wave(it.spec)) }
 
     override fun play(itemId: String, guest: LanGuest): String? {
         val id = itemId.substringAfter(':')

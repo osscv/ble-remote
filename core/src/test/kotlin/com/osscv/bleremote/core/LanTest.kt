@@ -172,4 +172,23 @@ class LanTest {
             assertNull(bad, LanClient.parse(bad))
         }
     }
+
+    @Test
+    fun thePageBringsItsOwnTypeface() {
+        val (status, font) = call("GET", "/jakarta-bold.woff2")
+        assertEquals(200, status)
+        assertTrue(font.startsWith("wOF2"))
+        assertEquals(401, call("GET", "/jakarta-other.woff2").first)
+    }
+
+    @Test
+    fun everySceneHasAPictureThatStaysInItsFrame() {
+        for (scene in Scenes.all) {
+            val path = LanItem.wave(scene.spec)
+            assertTrue(scene.id, Regex("M[\\d. ]+(C[\\d. ]+)+").matches(path))
+            val numbers = Regex("[\\d.]+").findAll(path).map { it.value.toFloat() }.toList()
+            assertTrue(scene.id, numbers.filterIndexed { i, _ -> i % 2 == 0 }.all { it in 0f..LanItem.WAVE_WIDTH.toFloat() })
+            assertTrue(scene.id, numbers.filterIndexed { i, _ -> i % 2 == 1 }.all { it in -0.1f..LanItem.WAVE_HEIGHT + 0.1f })
+        }
+    }
 }
