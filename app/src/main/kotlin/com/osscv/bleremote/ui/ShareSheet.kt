@@ -22,7 +22,9 @@ import com.osscv.bleremote.surfaces.Surfaces
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.osscv.bleremote.data.UserStore
 import java.io.File
+import java.util.UUID
 import java.time.ZoneId
 import com.google.android.material.R as M
 
@@ -62,10 +64,14 @@ object ShareSheet {
     }
 
     /** One program as a text code, which fits in any chat. */
-    fun shareProgram(activity: Activity, spec: ProgramSpec) {
-        val text = activity.getString(R.string.share_message, spec.name, ShareCodec.toCode(ShareBundle(programs = listOf(spec))))
+    fun shareProgram(activity: Activity, spec: ProgramSpec) = shareCode(activity, spec.name, ShareBundle(programs = listOf(spec)))
+
+    fun shareCode(activity: Activity, name: String, bundle: ShareBundle) {
+        val text = activity.getString(R.string.share_message, name, ShareCodec.toCode(bundle))
         send(activity, Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text))
     }
+
+    fun shareFile(activity: Activity, bundle: ShareBundle, name: String) = sendFile(activity, bundle, name)
 
     fun exportRecords(activity: Activity, records: List<SessionRecord>) =
         sendText(activity, RecordCodec.csv(records, ZoneId.systemDefault()), "records.csv", "text/csv")
@@ -133,7 +139,9 @@ object ShareSheet {
         val prefs = Prefs(activity)
         val dialog = BottomSheetDialog(activity)
         val chosen = bundle.programs.toMutableSet()
-        var useNames = bundle.programs.isEmpty()
+        var usePersonas = true
+        var useChats = true
+        var useNames = bundle.programs.isEmpty() && bundle.personas.isEmpty() && bundle.chats.isEmpty()
         var useSettings = false
         var useDevice = false
         dialog.setContentView(
@@ -157,6 +165,8 @@ object ShareSheet {
                             row(icon, context.getString(title), detail, box, top = 6).root.setOnClickListener { box.toggle() }
                             box.setOnCheckedChangeListener { _, on -> set(on) }
                         }
+                        extra(bundle.personas.isNotEmpty(), R.drawable.ic_person, R.string.import_personas, bundle.personas.joinToString("\n") { "${it.name}: ${PersonaSheet.describe(it)}" }, true) { usePersonas = it }
+                        extra(bundle.chats.isNotEmpty(), R.drawable.ic_voice, R.string.import_chats, bundle.chats.joinToString("\n") { it.title }, true) { useChats = it }
                         extra(bundle.modeNames.isNotEmpty(), R.drawable.ic_edit, R.string.import_names, bundle.modeNames.toSortedMap().entries.joinToString(", ") { activity.getString(R.string.mode_named, it.key, it.value) }, useNames) { useNames = it }
                         extra(bundle.settings != null, R.drawable.ic_settings, R.string.import_settings, context.getString(R.string.import_settings_text), false) { useSettings = it }
                         extra(bundle.deviceId != null, R.drawable.ic_stat_remote, R.string.import_device, bundle.deviceId.orEmpty(), false) { useDevice = it }
@@ -164,6 +174,13 @@ object ShareSheet {
                         button(context.getString(R.string.import_add), R.drawable.ic_check, top = 16) {
                             val store = ProgramStore(activity)
                             chosen.forEach { store.save(null, it) }
+                            val user = UserStore.get(activity)
+                            // New ids, so something of the person's own is never replaced.
+                            val ids = if (usePersonas) bundle.personas.associate { it.id to UUID.randomUUID().toString() } else emptyMap()
+                            if (usePersonas) bundle.personas.forEach { user.savePersona(it.copy(id = ids.getValue(it.id))) }
+                            if (useChats) bundle.chats.forEach {
+                                user.saveChat(it.copy(id = UUID.randomUUID().toString(), persona = ids[it.persona] ?: it.persona, changedAt = System.currentTimeMillis()))
+                            }
                             if (useNames) bundle.modeNames.forEach { (n, name) -> prefs.setModeName(n, name) }
                             if (useSettings) bundle.settings?.let {
                                 prefs.runMinutes = it.runMinutes

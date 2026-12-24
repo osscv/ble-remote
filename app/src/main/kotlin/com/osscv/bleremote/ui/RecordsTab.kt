@@ -16,7 +16,9 @@ import com.osscv.bleremote.core.TimelineSegment
 import com.osscv.bleremote.core.TrainingLabels
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
+import com.osscv.bleremote.core.DataKind
 import com.osscv.bleremote.data.RecordStore
+import com.osscv.bleremote.data.UserStore
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -227,7 +229,7 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
             MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.records_clear_title)
                 .setMessage(R.string.records_clear_text)
-                .setPositiveButton(R.string.delete) { _, _ -> store.clear() }
+                .setPositiveButton(R.string.delete) { _, _ -> UserStore.get(activity).clear(setOf(DataKind.RECORDS), null, null) }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }

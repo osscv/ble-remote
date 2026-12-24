@@ -53,6 +53,7 @@ class SecretStore(context: Context) {
 
     companion object {
         const val CLOUD_KEY = "cloud_key"
+        const val SYNC_PASSWORD = "sync_password"
         private const val PROVIDER = "AndroidKeyStore"
         private const val ALIAS = "ble_remote_secrets"
         private const val TRANSFORM = "AES/GCM/NoPadding"

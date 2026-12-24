@@ -121,6 +121,13 @@ class MainActivity : BaseActivity() {
         if (tab == R.id.tab_assistant) assistant.onShown()
     }
 
+    private var terms: androidx.appcompat.app.AlertDialog? = null
+
+    override fun onDestroy() {
+        terms?.dismiss()
+        super.onDestroy()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_TAB, tabs.selectedItemId)
@@ -128,6 +135,7 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onUnlocked() {
+        if (terms?.isShowing != true) terms = LegalActivity.askOnce(this, prefs)
         panel.refresh()
         header.refresh()
         home.refresh()
@@ -164,6 +172,10 @@ class MainActivity : BaseActivity() {
         if (type == Sheets.TYPE_DESCRIBE) {
             tabs.selectedItemId = R.id.tab_assistant
             assistant.focus()
+            return
+        }
+        if (type == Sheets.TYPE_WAVE) {
+            startActivity(WaveActivity.intent(this))
             return
         }
         startActivity(Intent(this, ProgramEditorActivity::class.java).putExtra(ProgramEditorActivity.EXTRA_TYPE, type))

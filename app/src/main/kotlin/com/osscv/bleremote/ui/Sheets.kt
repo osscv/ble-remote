@@ -32,8 +32,6 @@ import com.osscv.bleremote.core.Strength
 import com.osscv.bleremote.data.ProgramStore
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.osscv.bleremote.R
-import com.osscv.bleremote.ai.ModelCatalog
-import com.osscv.bleremote.ai.ModelOption
 import com.osscv.bleremote.core.Durations
 import com.osscv.bleremote.core.RunPlan
 import com.osscv.bleremote.core.StatusFormatter
@@ -48,6 +46,7 @@ import com.google.android.material.chip.ChipGroup
 object Sheets {
 
     const val TYPE_DESCRIBE = "describe"
+    const val TYPE_WAVE = "wave"
 
     /** Timer for the mode buttons, chosen with chips. [onDone] runs after a change is saved. */
     fun timer(context: Context, onDone: () -> Unit) {
@@ -373,30 +372,6 @@ object Sheets {
         onChange = onChange,
     )
 
-    /** Lists downloadable AI models. */
-    fun models(context: Context, onPick: (ModelOption) -> Unit) {
-        val view = LayoutInflater.from(context).inflate(R.layout.sheet_models, null)
-        val list = view.findViewById<android.widget.LinearLayout>(R.id.model_list)
-        val dialog = BottomSheetDialog(context)
-        for (option in ModelCatalog.all) {
-            val row = LayoutInflater.from(context).inflate(R.layout.item_model_option, list, false)
-            row.findViewById<TextView>(R.id.model_title).text = option.title
-            row.findViewById<TextView>(R.id.model_meta).text = context.getString(
-                if (option.needsToken) R.string.ai_model_meta_account else R.string.ai_model_meta_open,
-                option.sizeLabel,
-            )
-            row.findViewById<TextView>(R.id.model_description).text = option.description
-            row.setOnClickListener {
-                dialog.dismiss()
-                onPick(option)
-            }
-            list.addView(row)
-        }
-        dialog.setContentView(view)
-        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        dialog.show()
-    }
-
     /** Lets the user pick which kind of program to create. */
     fun newProgram(context: Context, onPick: (String) -> Unit) {
         val view = LayoutInflater.from(context).inflate(R.layout.sheet_new_program, null)
@@ -408,6 +383,7 @@ object Sheets {
             R.id.new_ramp to ProgramEditorActivity.TYPE_RAMP,
             R.id.new_random to ProgramEditorActivity.TYPE_RANDOM,
             R.id.new_describe to TYPE_DESCRIBE,
+            R.id.new_wave to TYPE_WAVE,
         ).forEach { (id, type) ->
             view.findViewById<View>(id).setOnClickListener {
                 dialog.dismiss()

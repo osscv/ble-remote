@@ -1,6 +1,7 @@
 package com.osscv.bleremote.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -24,7 +25,26 @@ import com.osscv.bleremote.ai.AiSetup
 import com.osscv.bleremote.ai.Assistant
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.core.AiPlace
 import com.osscv.bleremote.core.AskOption
+import com.osscv.bleremote.core.CalledName
+import com.osscv.bleremote.core.Chat
+import com.osscv.bleremote.core.ChatLine
+import com.osscv.bleremote.core.GuideAnalysis
+import com.osscv.bleremote.core.GuideStyle
+import com.osscv.bleremote.core.Habits
+import com.osscv.bleremote.core.Manner
+import com.osscv.bleremote.core.Memories
+import com.osscv.bleremote.core.Mood
+import com.osscv.bleremote.core.MoodReader
+import com.osscv.bleremote.core.Persona
+import com.osscv.bleremote.core.PlaceMode
+import com.osscv.bleremote.core.SessionBrief
+import com.osscv.bleremote.core.SpokenChoice
+import com.osscv.bleremote.data.UserStore
+import com.osscv.bleremote.ui.PersonaSheet.field
+import androidx.core.widget.doAfterTextChanged
+import java.util.UUID
 import com.osscv.bleremote.core.Glimpse
 import com.osscv.bleremote.core.GuideAction
 import com.osscv.bleremote.core.GuideLine
@@ -72,6 +92,17 @@ class GuideActivity : BaseActivity() {
     private var assistant: Assistant? = null
     private val checkIn = Runnable { onCheckIn() }
 
+    // Who guides, and the talk as it is kept
+    private lateinit var user: UserStore
+    private var placeText: TextView? = null
+    private var persona = Persona.BUILT_IN.first()
+    private var place = PlaceMode.HOME
+    private var chat: Chat? = null
+    private var savedLines = 0
+    private val stats = mutableMapOf<Int, String>()
+    private var moods = MoodReader()
+    private var looking = 0
+
     // What it notices
     private var speech: SpeechListener? = null
     private var speaker: Speaker? = null
@@ -117,6 +148,10 @@ class GuideActivity : BaseActivity() {
         cameraCard = findViewById(R.id.guide_camera_card)
         camera = findViewById(R.id.guide_camera)
         panel = SessionPanel(this, gate, ::onSession)
+        user = UserStore.get(this)
+        chat = user.chat(intent.getStringExtra(EXTRA_CHAT))
+        persona = user.persona(chat?.persona ?: prefs.personaId)
+        place = user.place
         setUp()
     }
 
@@ -146,8 +181,48 @@ class GuideActivity : BaseActivity() {
         content.apply {
             card(top = 4, padding = 20) {
                 addView(badge(R.drawable.ic_auto_awesome, size = 56))
-                text(getString(R.string.guide_intro_title), M.attr.textAppearanceHeadlineSmall, top = 14)
+                text(getString(R.string.guide_intro_title_name, persona.name), M.attr.textAppearanceHeadlineSmall, top = 14)
                 soft(getString(R.string.guide_intro_text), top = 6)
+                row(R.drawable.ic_person, getString(R.string.guide_who), PersonaSheet.describe(persona), top = 8) {
+                    PersonaSheet.pick(this@GuideActivity, persona.id) {
+                        persona = it
+                        prefs.personaId = it.id
+                        setUp()
+                    }
+                }.subtitle.maxLines = 2
+            }
+            chat?.let { old ->
+                card(top = 10, padding = 12) {
+                    row(R.drawable.ic_voice, getString(R.string.guide_continues), old.title, iconButton(R.drawable.ic_close, getString(R.string.guide_continue_not)) {
+                        chat = null
+                        setUp()
+                    })
+                }
+            }
+            header(getString(R.string.guide_plan), top = 16)
+            card(top = 2) {
+                soft(getString(R.string.guide_plan_text), top = 0)
+                val input = field(getString(R.string.guide_plan_hint), prefs.guidePlan, SessionBrief.MAX_WORDS, lines = 6)
+                val understood = text("", M.attr.textAppearanceBodyMedium, androidx.appcompat.R.attr.colorPrimary, top = 8)
+                fun show() {
+                    val points = SessionBrief.read(prefs.guidePlan, prefs.modeNames).points(prefs.modeNames)
+                    understood.text = if (points.isEmpty()) "" else getString(R.string.guide_plan_understood, points.joinToString(" · "))
+                    understood.visibility = if (points.isEmpty()) View.GONE else View.VISIBLE
+                }
+                input.doAfterTextChanged {
+                    prefs.guidePlan = it?.toString().orEmpty()
+                    show()
+                }
+                show()
+            }
+            header(getString(R.string.place_title), top = 16)
+            card(top = 2, padding = 12) {
+                choice(user.places.value.map { it.name to it.id }, place.id) { id ->
+                    place = user.places.value.first { it.id == id }
+                    prefs.placeId = id
+                    placeText?.text = PlaceSheet.describe(this@GuideActivity, place)
+                }
+                placeText = soft(PlaceSheet.describe(this@GuideActivity, place), top = 6)
             }
             header(getString(R.string.guide_senses), top = 16)
             card(top = 2, padding = 12) {
@@ -157,11 +232,13 @@ class GuideActivity : BaseActivity() {
                         getString(if (SpeechListener.onDevice(context)) R.string.guide_voice_text else R.string.guide_voice_service_text),
                         prefs.guideVoice,
                     ) { prefs.guideVoice = it }
+                    switchRow(R.drawable.ic_voice, getString(R.string.guide_mood), getString(R.string.guide_mood_text), prefs.guideMood) { prefs.guideMood = it }
                 }
                 if (FaceSense.available(context)) {
                     switchRow(R.drawable.ic_camera, getString(R.string.guide_camera), getString(R.string.guide_camera_text), prefs.guideCamera) { prefs.guideCamera = it }
                 }
                 switchRow(R.drawable.ic_walk, getString(R.string.guide_motion), getString(R.string.guide_motion_text), prefs.guideMotion) { prefs.guideMotion = it }
+                switchRow(R.drawable.ic_trophy, getString(R.string.guide_tasks), getString(R.string.guide_tasks_text), prefs.guideTasks) { prefs.guideTasks = it }
                 switchRow(R.drawable.ic_volume, getString(R.string.guide_speaks), getString(R.string.guide_speaks_text), prefs.guideSpeaks) { prefs.guideSpeaks = it }
             }
             card(top = 10, padding = 12) {
@@ -169,7 +246,7 @@ class GuideActivity : BaseActivity() {
                 if (label == null) {
                     row(R.drawable.ic_key, getString(R.string.guide_ai_none), getString(R.string.guide_ai_none_text)) { startActivity(Intent(context, AiActivity::class.java)) }
                 } else {
-                    val cloud = AiSetup.kind(context) == AiSetup.Kind.CLOUD
+                    val cloud = AiSetup.place(context) == AiPlace.SERVICE
                     switchRow(
                         R.drawable.ic_auto_awesome, getString(R.string.guide_use_ai),
                         if (cloud) getString(R.string.guide_ai_cloud, label) else label, prefs.guideUseAi,
@@ -196,26 +273,65 @@ class GuideActivity : BaseActivity() {
         shownLines = 0
         content.removeAllViews()
         glimpse = Glimpse()
+        moods = MoodReader()
+        stats.clear()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val g = GuideSession(prefs.modeNames)
+        val may = !(prefs.guideUseAi && AiSetup.ready(this)) && prefs.memoryOn || AiSetup.mayKnow(this)
+        val notes = if (may) user.memory.value else emptyList()
+        val words = prefs.guidePlan.trim()
+        val g = GuideSession(
+            prefs.modeNames,
+            style = GuideStyle(
+                persona = persona,
+                callName = Memories.callName(user.memory.value),
+                habits = if (may) user.habits() else Habits.NONE,
+                notes = notes,
+                brief = words.takeIf { it.isNotEmpty() }?.let { SessionBrief.read(it, prefs.modeNames) },
+                place = place,
+                tasks = prefs.guideTasks,
+            ),
+        )
         g.senses = openSenses()
         guide = g
+        // Going on with an earlier talk: it is shown again, and the guide knows how it ended.
+        val old = chat ?: Chat(UUID.randomUUID().toString(), createdAt = System.currentTimeMillis(), changedAt = System.currentTimeMillis(), guided = true)
+        chat = old.copy(persona = persona.id, request = words)
+        old.lines.takeLast(30).forEachIndexed { i, line ->
+            g.transcript += GuideLine(!line.mine, line.text)
+            if (line.stats.isNotEmpty()) stats[i] = line.stats
+        }
+        savedLines = g.transcript.size
         SessionStore.tasks = 0 to 0
         apply(g.begin())
     }
 
     private fun openSenses(): Set<Sense> = buildSet {
-        if (prefs.guideSpeaks) speaker = Speaker(this@GuideActivity) { speaking -> speech?.mute(speaking) }
+        if (prefs.guideSpeaks && !place.quiet) {
+            speaker = Speaker(this@GuideActivity) { speaking -> speech?.mute(speaking) }.apply {
+                when (persona.manner) {
+                    Manner.WARM -> tone(0.95f, 1f)
+                    Manner.PLAYFUL -> tone(1.1f, 1.12f)
+                    Manner.CALM -> tone(0.82f, 0.95f)
+                    Manner.COACH -> tone(1.05f, 0.92f)
+                }
+            }
+        }
         if (prefs.guideVoice && SpeechListener.available(this@GuideActivity) && LoudnessMeter.allowed(this@GuideActivity)) {
             add(Sense.VOICE)
-            speech = SpeechListener(this@GuideActivity, continuous = true, onText = ::onHeard, onLoudness = { glimpse = glimpse.copy(loudness = it) }).also { it.start() }
+            speech = SpeechListener(this@GuideActivity, continuous = true, onText = ::onHeard, onLoudness = {
+                glimpse = glimpse.copy(loudness = it)
+                moods.loudness(it, now())
+            }).also { it.start() }
         }
         if (prefs.guideCamera && FaceSense.available(this@GuideActivity) && FaceSense.allowed(this@GuideActivity)) {
             add(Sense.CAMERA)
             cameraCard.visibility = View.VISIBLE
             face = FaceSense(
                 this@GuideActivity,
-                onLook = { glimpse = glimpse.copy(face = it.face, movement = it.movement, smile = it.smile, eyesClosed = it.eyesClosed) },
+                onLook = {
+                    glimpse = glimpse.copy(face = it.face, movement = it.movement, smile = it.smile, eyesClosed = it.eyesClosed)
+                    onSeen()
+                },
                 onGesture = ::onGesture,
                 onProblem = {
                     cameraCard.visibility = View.GONE
@@ -254,6 +370,14 @@ class GuideActivity : BaseActivity() {
     private fun seen(): Glimpse {
         val phone = if (guide?.senses?.contains(Sense.MOTION) == true) meter.movement else null
         return glimpse.copy(movement = listOfNotNull(glimpse.movement, phone).maxOrNull())
+    }
+
+    /** Being in the picture with open eyes counts as being there; now and then the face says how it feels. */
+    private fun onSeen() {
+        val g = guide ?: return
+        if (glimpse.face == true && glimpse.eyesClosed != true) g.sign(now())
+        if (!prefs.guideMood || ++looking % LOOKS_PER_GUESS != 0 || thinkingNow || g.ended) return
+        moods.seen(seen())?.let { guess -> g.feel(guess, now())?.let(::apply) }
     }
 
     // --- The session ---
@@ -325,6 +449,11 @@ class GuideActivity : BaseActivity() {
             handler.postDelayed(checkIn, 2_000)
             return
         }
+        g.seen = seen()
+        if (prefs.guideUseAi && AiSetup.ready(this) && g.mayImprovise(now())) {
+            askModel(g, "Nobody said anything. Lead on by yourself: say something fitting and, if you like, change one small thing.", null, "", leading = true)
+            return
+        }
         apply(g.checkIn(now()))
     }
 
@@ -340,8 +469,10 @@ class GuideActivity : BaseActivity() {
     private fun onAnswer(option: AskOption) {
         val g = guide ?: return
         if (g.ended) return
+        g.sign(now())
+        g.seen = seen()
         val action = g.read(option)
-        val scripted = g.pending?.id in setOf("length", "tasks", "start", "paused", "gentlest", "end")
+        val scripted = g.pending?.id in setOf("feel", "place", "plan", "length", "tasks", "start", "paused", "gentlest", "end", "limit", "here") || g.beyondLimit(action)
         // Going down, pausing and stopping never wait; the opening and wrap-up follow the script.
         val instant = action is GuideAction.Less || action == GuideAction.Pause || action == GuideAction.Stop
         if (thinkingNow) {
@@ -357,7 +488,7 @@ class GuideActivity : BaseActivity() {
         askModel(g, "The person answered: \"${option.label}\"", action, option.label)
     }
 
-    private fun askModel(g: GuideSession, event: String, after: GuideAction?, said: String) {
+    private fun askModel(g: GuideSession, event: String, after: GuideAction?, said: String, leading: Boolean = false) {
         val id = ++request
         thinkingNow = true
         render()
@@ -368,10 +499,13 @@ class GuideActivity : BaseActivity() {
             if (id != request || g !== guide || g.ended) return@launch
             thinkingNow = false
             val reply = result?.reply
-            if (reply == null) g.transcript += GuideLine(true, getString(R.string.guide_ai_failed))
+            val used = a.takeStats()
+            if (reply == null && !leading) g.transcript += GuideLine(true, getString(R.string.guide_ai_failed))
+            if (reply?.say != null && used != null) stats[g.transcript.size] = used
             apply(
                 when {
-                    reply != null -> g.applyReply(reply, after, checkIn = false, nowMs = now())
+                    reply != null -> g.applyReply(reply, after, checkIn = leading, nowMs = now())
+                    leading -> g.checkIn(now())
                     after != null -> g.act(after, null, now())
                     else -> g.answerText(said, now(), recorded = true)
                 },
@@ -381,16 +515,39 @@ class GuideActivity : BaseActivity() {
 
     // --- Voice and head ---
 
-    private fun onHeard(text: String) {
+    private fun onHeard(heard: String) {
         val g = guide ?: return
         if (g.ended) return
-        hearing?.text = getString(R.string.voice_heard, text)
-        val said = text.lowercase()
-        val match = g.pending?.options?.firstOrNull { said == it.label.lowercase() || said.contains(it.label.lowercase()) }
+        hearing?.text = getString(R.string.voice_heard, heard)
+        val called = CalledName.heard(heard, persona.name)
+        // Only the name: it listens, and shows that it does.
+        if (called != null && called.isEmpty()) {
+            g.sign(now())
+            g.transcript += GuideLine(false, heard)
+            g.transcript += GuideLine(true, getString(R.string.guide_called))
+            speaker?.say(getString(R.string.guide_called))
+            render()
+            return
+        }
+        val text = called ?: heard
+        val guess = if (prefs.guideMood) moods.heard(text, now(), seen()) else null
+        val match = g.pending?.let { SpokenChoice.pick(text, it.options) }
         val clear = GuideAction.fromText(text, g.pending?.id)
-        // Without a question, only clear wishes count, so talking to someone else changes nothing.
-        if (match == null && clear == null && g.pending == null) return
-        onAnswer(match ?: AskOption(text))
+        // Too much is acted on before anything else.
+        if (guess?.mood == Mood.TOO_MUCH && guess.sure && g.plan != null && clear != GuideAction.Stop) {
+            request++
+            thinkingNow = false
+            g.transcript += GuideLine(false, heard)
+            g.feel(guess, now())?.let(::apply)
+            return
+        }
+        if (g.plan != null) user.learn(text)?.let { note -> Toast.makeText(this, getString(R.string.memory_learned, note.text), Toast.LENGTH_SHORT).show() }
+        // Without a question or its name, only clear wishes count, so talking to someone else changes nothing.
+        if (match != null || clear != null || g.pending != null || called != null) {
+            onAnswer(match ?: AskOption(text))
+            return
+        }
+        if (guess != null && !thinkingNow) g.feel(guess, now())?.let(::apply)
     }
 
     private fun onGesture(gesture: HeadGestures.Gesture) {
@@ -408,18 +565,21 @@ class GuideActivity : BaseActivity() {
         val g = guide ?: return
         for (i in shownLines until g.transcript.size) {
             val line = g.transcript[i]
-            content.addView(Bubbles.make(this, line.text, mine = !line.fromGuide))
+            content.addView(Bubbles.make(this, line.text, mine = !line.fromGuide, stats = stats[i].orEmpty()))
         }
         shownLines = g.transcript.size
+        keep(g)
         thinking.visibility = if (thinkingNow) View.VISIBLE else View.GONE
         bottom.removeAllViews()
         taskText = null
         taskBar = null
         hearing = null
+        if (!g.ended) g.analysis?.let(::analysis)
         if (g.ended) {
             bottom.button(getString(R.string.guide_again), R.drawable.ic_refresh, Kind.TONAL, top = 8) {
                 closeSenses()
                 guide = null
+                chat = null
                 setUp()
             }
             toEnd()
@@ -453,11 +613,41 @@ class GuideActivity : BaseActivity() {
         toEnd()
     }
 
+    /** What it noticed, what it does and why, in one line; more with a tap. */
+    private fun analysis(a: GuideAnalysis) {
+        val card = bottom.card(top = 6, padding = 10, onClick = {
+            val noticed = a.noticed.ifEmpty { listOf(getString(R.string.guide_noticed_nothing)) }.joinToString("\n") { "• $it" }
+            Dialogs.message(this, getString(R.string.guide_analysis), getString(R.string.guide_analysis_text, noticed, a.doing, a.why))
+        }) {
+            text(a.doing, M.attr.textAppearanceLabelLarge, lines = 1)
+            text(listOfNotNull(a.noticed.firstOrNull(), a.why).joinToString(" · "), M.attr.textAppearanceBodySmall, M.attr.colorOnSurfaceVariant, top = 1, lines = 2)
+        }
+        card.contentDescription = getString(R.string.guide_analysis) + ": " + a.doing + ". " + a.why
+    }
+
+    /** Keeps the talk, so it can be read and gone on with later. */
+    private fun keep(g: GuideSession) {
+        var c = chat ?: return
+        if (g.transcript.size == savedLines) return
+        for (i in savedLines until g.transcript.size) {
+            val line = g.transcript[i]
+            c = c.with(ChatLine(!line.fromGuide, line.text, stats[i].orEmpty()), System.currentTimeMillis())
+        }
+        savedLines = g.transcript.size
+        chat = c.copy(title = if (c.lines.count { it.mine } > 0 && !c.title.startsWith(getString(R.string.guide_title))) "${getString(R.string.guide_title)}: ${c.title}" else c.title)
+        chat?.let(user::saveChat)
+    }
+
     private fun toEnd() = scroll.post { scroll.smoothScrollTo(0, scroll.getChildAt(0).height) }
 
     private fun now() = SystemClock.elapsedRealtime()
 
-    private companion object {
-        const val MODEL_TIMEOUT_MS = 45_000L
+    companion object {
+        private const val MODEL_TIMEOUT_MS = 45_000L
+        /** The camera looks many times a second; a guess every now and then is enough. */
+        private const val LOOKS_PER_GUESS = 150
+        private const val EXTRA_CHAT = "chat"
+
+        fun continueChat(context: Context, id: String): Intent = Intent(context, GuideActivity::class.java).putExtra(EXTRA_CHAT, id)
     }
 }

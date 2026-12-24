@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.osscv.bleremote.R
 import com.osscv.bleremote.data.Brightness
 import com.osscv.bleremote.data.Look
+import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.ai.AiSetup
 import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.core.Command
@@ -106,6 +107,13 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
             row(R.drawable.ic_edit, getString(R.string.mode_names), if (custom.isEmpty()) getString(R.string.mode_names_default) else custom.joinToString(", ")) { chooseModeToRename() }
             row(R.drawable.ic_star, getString(R.string.favourite), Targets.label(context, prefs.favourite)) { chooseFavourite() }
             row(R.drawable.ic_auto_awesome, getString(R.string.ai_title), AiSetup.label(context) ?: getString(R.string.ai_none_title)) { startActivity(Intent(context, AiActivity::class.java)) }
+            row(R.drawable.ic_person, getString(R.string.persona_title), UserStore.get(context).persona.name) {
+                PersonaSheet.pick(this@SettingsActivity, prefs.personaId) {
+                    prefs.personaId = it.id
+                    render()
+                }
+            }
+            row(R.drawable.ic_home, getString(R.string.place_title), UserStore.get(context).place.let { "${it.name} · ${PlaceSheet.describe(context, it)}" }) { PlaceSheet.pick(this@SettingsActivity) { render() } }
             row(R.drawable.ic_voice, getString(R.string.voice_own), resources.getQuantityString(R.plurals.keywords, prefs.voiceKeywords.size, prefs.voiceKeywords.size)) {
                 prefs.liveSource = "voice"
                 startActivity(Intent(context, LiveActivity::class.java))
@@ -122,6 +130,10 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
                 Surfaces.update(context)
             }
             switchRow(R.drawable.ic_chart, getString(R.string.keep_records), getString(R.string.keep_records_text), prefs.keepRecords) { prefs.keepRecords = it }
+            divider()
+            row(R.drawable.ic_library, getString(R.string.data_title), getString(R.string.data_row)) { startActivity(Intent(context, DataActivity::class.java)) }
+            row(R.drawable.ic_lock, getString(R.string.privacy_title)) { LegalActivity.show(context, terms = false) }
+            row(R.drawable.ic_check, getString(R.string.terms_title)) { LegalActivity.show(context, terms = true) }
         }
     }
 

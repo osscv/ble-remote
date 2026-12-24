@@ -1,13 +1,14 @@
 package com.osscv.bleremote.data
 
 import android.content.Context
+import com.osscv.bleremote.core.DataKind
 import com.osscv.bleremote.core.Preset
 import com.osscv.bleremote.core.ProgramCodec
 import com.osscv.bleremote.core.ProgramSpec
 import java.util.UUID
 
 /** Saved programs, kept as JSON in SharedPreferences. */
-class ProgramStore(context: Context) {
+class ProgramStore(private val context: Context) {
 
     private val prefs = Prefs(context)
 
@@ -17,15 +18,20 @@ class ProgramStore(context: Context) {
 
     /** Inserts or replaces; returns the saved preset. */
     fun save(id: String?, spec: ProgramSpec): Preset {
-        val preset = Preset(id ?: UUID.randomUUID().toString(), spec)
+        val preset = Preset(id ?: UUID.randomUUID().toString(), spec, System.currentTimeMillis())
         val list = all().toMutableList()
         val index = list.indexOfFirst { it.id == preset.id }
         if (index >= 0) list[index] = preset else list += preset
-        prefs.presetsJson = ProgramCodec.encodePresets(list)
+        replace(list)
         return preset
     }
 
     fun delete(id: String) {
-        prefs.presetsJson = ProgramCodec.encodePresets(all().filterNot { it.id == id })
+        replace(all().filterNot { it.id == id })
+        UserStore.get(context).forget(DataKind.PROGRAMS, listOf(id))
+    }
+
+    fun replace(all: List<Preset>) {
+        prefs.presetsJson = ProgramCodec.encodePresets(all)
     }
 }

@@ -1,25 +1,40 @@
-@file:Suppress("DEPRECATION") // MediaPipe LLM Inference; its successor (LiteRT-LM) needs a newer Kotlin toolchain.
+@file:Suppress("DEPRECATION") // MediaPipe LLM Inference still runs the .task files.
 
 package com.osscv.bleremote.ai
 
 import android.content.Context
-import android.net.Uri
-import android.os.storage.StorageManager
-import android.provider.OpenableColumns
+import android.os.SystemClock
 import androidx.annotation.WorkerThread
-import com.osscv.bleremote.data.Prefs
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.ExperimentalApi
+import com.google.ai.edge.litertlm.ExperimentalFlags
+import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
 import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
+import com.osscv.bleremote.core.AiPlace
+import com.osscv.bleremote.core.InstalledModel
+import com.osscv.bleremote.core.ModelFormat
+import com.osscv.bleremote.core.ModelText
+import java.io.Closeable
 import java.io.File
+import kotlin.random.Random
 
 /**
- * Runs a language model file entirely on the phone (MediaPipe LLM Inference). The file is
- * downloaded in Settings or imported by the user; prompts and answers never leave the
- * phone. All calls are blocking and must run off the main thread.
+ * Runs a language model file entirely on the phone. The file is downloaded or imported by
+ * the person (see [ModelFiles]); prompts and answers never leave the phone. All calls are
+ * blocking and must run off the main thread.
  */
-class LocalAi(private val context: Context) : Brain {
+class LocalAi(private val context: Context, val model: InstalledModel) : Brain {
 
-    private var engine: LlmInference? = null
+    override val name: String get() = model.title
+    override val place: AiPlace get() = AiPlace.PHONE
+    /** The .task files hold little more than a thousand tokens, question and answer together. */
+    override val small: Boolean get() = ModelFormat.of(model.file) == ModelFormat.TASK && !model.thinks
 
     /** How the model picks words: higher temperature and wider choices give less predictable answers. */
     data class Sampling(
@@ -48,97 +63,127 @@ class LocalAi(private val context: Context) : Brain {
         }
     }
 
+    /** One of the two engines that run model files. */
+    private interface Runner : Closeable {
+        fun generate(prompt: String, sampling: Sampling): Answer
+    }
+
+    private var runner: Runner? = null
+
     @WorkerThread
-    override fun generate(prompt: String, sampling: Sampling): String {
-        val llm = engine ?: load().also { engine = it }
-        val options = LlmInferenceSession.LlmInferenceSessionOptions.builder()
-            .setTemperature(sampling.temperature)
-            .setTopK(sampling.topK)
-            .setTopP(sampling.topP)
-            .setRandomSeed(sampling.seed ?: kotlin.random.Random.nextInt())
-            .build()
-        LlmInferenceSession.createFromOptions(llm, options).use { session ->
-            session.addQueryChunk(prompt)
-            return session.generateResponse()
-        }
+    override fun generate(prompt: String, sampling: Sampling): Answer {
+        val engine = runner ?: load().also { runner = it }
+        val answer = engine.generate(prompt, sampling)
+        return answer.copy(text = ModelText.answer(answer.text))
     }
 
     /** Loads the model to check that it works. Throws with a reason if it does not. */
     @WorkerThread
     fun verify() {
-        if (engine == null) engine = load()
+        if (runner == null) runner = load()
     }
 
-    private fun load(): LlmInference {
-        val file = modelFile(context)
+    private fun load(): Runner {
+        val file = ModelFiles.file(context, model)
         check(file.exists()) { "No model file" }
-        val options = LlmInference.LlmInferenceOptions.builder()
-            .setModelPath(file.absolutePath)
-            .setMaxTokens(MAX_TOKENS)
-            .build()
-        return LlmInference.createFromOptions(context, options)
+        return try {
+            when (ModelFormat.of(model.file)) {
+                ModelFormat.LITERTLM -> LiteRtRunner(context, file, model.thinks)
+                else -> TaskRunner(context, file, model.thinks)
+            }
+        } catch (e: LinkageError) {
+            throw IllegalStateException("This kind of model does not run on this phone", e)
+        }
     }
 
     override fun close() {
-        engine?.close()
-        engine = null
+        runner?.close()
+        runner = null
     }
 
-    companion object {
-        private const val MAX_TOKENS = 1024
+    /** MediaPipe, for .task files. */
+    private class TaskRunner(context: Context, file: File, thinks: Boolean) : Runner {
+        private val llm: LlmInference = LlmInference.createFromOptions(
+            context,
+            LlmInference.LlmInferenceOptions.builder()
+                .setModelPath(file.absolutePath)
+                .setMaxTokens(if (thinks) THINKING_TOKENS else TASK_TOKENS)
+                .build(),
+        )
 
-        /** Where the imported model lives: private, excluded from backups. */
-        fun modelFile(context: Context) = File(context.noBackupFilesDir, "assistant-model.task")
+        override fun generate(prompt: String, sampling: Sampling): Answer {
+            val options = LlmInferenceSession.LlmInferenceSessionOptions.builder()
+                .setTemperature(sampling.temperature)
+                .setTopK(sampling.topK)
+                .setTopP(sampling.topP)
+                .setRandomSeed(sampling.seed ?: Random.nextInt())
+                .build()
+            return LlmInferenceSession.createFromOptions(llm, options).use { session ->
+                val tokensIn = session.sizeInTokens(prompt)
+                session.addQueryChunk(prompt)
+                val started = SystemClock.elapsedRealtime()
+                val text = session.generateResponse()
+                Answer(text, tokensIn, session.sizeInTokens(text), SystemClock.elapsedRealtime() - started)
+            }
+        }
 
-        fun isInstalled(context: Context) = modelFile(context).exists() && Prefs(context).aiModelName != null
+        override fun close() = llm.close()
+    }
 
-        /** Copies a model the user picked into private storage. Reports progress in bytes. */
-        @WorkerThread
-        fun import(context: Context, uri: Uri, onProgress: (Long, Long) -> Unit): String {
-            val resolver = context.contentResolver
-            var name = "model"
-            var size = -1L
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
-                if (c.moveToFirst()) {
-                    name = c.getString(0) ?: name
-                    size = if (c.isNull(1)) -1 else c.getLong(1)
+    /** LiteRT-LM, for .litertlm files. */
+    @OptIn(ExperimentalApi::class)
+    private class LiteRtRunner(context: Context, file: File, private val thinks: Boolean) : Runner {
+        private val engine = Engine(
+            EngineConfig(
+                modelPath = file.absolutePath,
+                backend = Backend.CPU(),
+                maxNumTokens = if (thinks) THINKING_TOKENS else CHAT_TOKENS,
+                cacheDir = context.cacheDir.absolutePath,
+            ),
+        ).also {
+            // Counts tokens and measures the speed of every answer.
+            ExperimentalFlags.enableBenchmark = true
+            it.initialize()
+        }
+
+        override fun generate(prompt: String, sampling: Sampling): Answer {
+            val config = ConversationConfig(
+                samplerConfig = SamplerConfig(
+                    topK = sampling.topK,
+                    topP = sampling.topP.toDouble(),
+                    temperature = sampling.temperature.toDouble(),
+                    seed = sampling.seed ?: Random.nextInt(),
+                ),
+                // Models that can do both answer at once instead of thinking aloud first.
+                extraContext = if (thinks) emptyMap() else mapOf("enable_thinking" to false),
+            )
+            return engine.createConversation(config).use { conversation ->
+                // Two parts on purpose: a single one is handed to the model's template as plain
+                // text, which some models' templates silently drop, so they never see the prompt.
+                val started = SystemClock.elapsedRealtime()
+                val text = conversation.sendMessage(
+                    Contents.of(Content.Text(prompt), Content.Text(" ")),
+                    maxOutputToken = if (thinks) MAX_THOUGHTS else MAX_ANSWER,
+                ).toString()
+                val millis = SystemClock.elapsedRealtime() - started
+                val measured = runCatching { conversation.getBenchmarkInfo() }.getOrNull()?.takeIf { it.lastDecodeTokenCount > 0 }
+                if (measured == null) {
+                    Answer.estimated(prompt, text, millis)
+                } else {
+                    Answer(text, measured.lastPrefillTokenCount, measured.lastDecodeTokenCount, millis, measured.lastDecodeTokensPerSecond.toFloat())
                 }
             }
-            val target = modelFile(context)
-            val temp = File(target.parentFile, target.name + ".part")
-            resolver.openInputStream(uri).use { input ->
-                checkNotNull(input) { "Cannot open the file" }
-                temp.outputStream().use { output ->
-                    val buffer = ByteArray(1 shl 20)
-                    var copied = 0L
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        output.write(buffer, 0, n)
-                        copied += n
-                        onProgress(copied, size)
-                    }
-                }
-            }
-            target.delete()
-            check(temp.renameTo(target)) { "Cannot store the model" }
-            return name
         }
 
-        /** Bytes the app may still use for the model, including cache space the system can free. */
-        fun freeBytes(context: Context): Long {
-            val dir = context.noBackupFilesDir
-            return try {
-                val storage = context.getSystemService(StorageManager::class.java)
-                storage.getAllocatableBytes(storage.getUuidForPath(dir))
-            } catch (_: Exception) {
-                dir.usableSpace
-            }
-        }
+        override fun close() = engine.close()
+    }
 
-        fun remove(context: Context) {
-            modelFile(context).delete()
-            Prefs(context).aiModelName = null
-        }
+    private companion object {
+        /** Prompt and answer together; the .task files are built for 1,280. */
+        const val TASK_TOKENS = 1_024
+        const val CHAT_TOKENS = 2_048
+        const val THINKING_TOKENS = 4_096
+        const val MAX_ANSWER = 500
+        const val MAX_THOUGHTS = 2_000
     }
 }

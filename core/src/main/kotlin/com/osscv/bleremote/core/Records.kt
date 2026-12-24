@@ -46,6 +46,10 @@ data class SessionRecord(
     val note: String = "",
     /** Added by hand: a training without this app, so nothing was measured. */
     val byHand: Boolean = false,
+    /** Where it was, if the person had set a place. */
+    val place: String = "",
+    /** When the notes were last changed, epoch ms; 0 = never. */
+    val changedAt: Long = 0,
 ) {
     /** Whether the person wrote anything about it yet. */
     val noted: Boolean get() = feeling > 0 || labels.isNotEmpty() || note.isNotEmpty()

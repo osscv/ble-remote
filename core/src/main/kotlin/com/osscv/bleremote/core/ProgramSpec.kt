@@ -503,4 +503,4 @@ data class Timeline(
 
 /** A saved program. */
 @Serializable
-data class Preset(val id: String, val spec: ProgramSpec)
+data class Preset(val id: String, val spec: ProgramSpec, /** Epoch ms; 0 = before this was kept. */ val changedAt: Long = 0)

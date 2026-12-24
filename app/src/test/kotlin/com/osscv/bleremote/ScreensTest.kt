@@ -152,6 +152,9 @@ class ScreensTest {
         val screens = listOf<Class<out BaseActivity>>(
             LiveActivity::class.java, GuideActivity::class.java, VideoActivity::class.java, GamesActivity::class.java,
             AutomaticActivity::class.java, ConnectActivity::class.java, AiActivity::class.java, SettingsActivity::class.java,
+            com.osscv.bleremote.ui.MemoryActivity::class.java, com.osscv.bleremote.ui.UsageActivity::class.java,
+            com.osscv.bleremote.ui.DataActivity::class.java, com.osscv.bleremote.ui.WaveActivity::class.java,
+            com.osscv.bleremote.ui.LegalActivity::class.java,
         )
         for (screen in screens) {
             val controller = Robolectric.buildActivity(screen).setup()
@@ -170,9 +173,12 @@ class ScreensTest {
         com.osscv.bleremote.ui.ShareSheet.show(activity) {}
         com.osscv.bleremote.ui.Sheets.timer(activity) {}
         com.osscv.bleremote.ui.Sheets.newProgram(activity) {}
-        com.osscv.bleremote.ui.Sheets.models(activity) {}
+        com.osscv.bleremote.ui.PersonaSheet.pick(activity, "") {}
+        com.osscv.bleremote.ui.PersonaSheet.edit(activity, null) {}
+        com.osscv.bleremote.ui.PlaceSheet.pick(activity) {}
+        com.osscv.bleremote.ui.ChatsSheet.show(activity, "", {}, {}, {})
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-        assertTrue(org.robolectric.shadows.ShadowDialog.getShownDialogs().size >= 5)
+        assertTrue(org.robolectric.shadows.ShadowDialog.getShownDialogs().size >= 8)
     }
 
     @Test

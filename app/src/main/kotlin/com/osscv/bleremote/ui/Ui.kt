@@ -218,6 +218,16 @@ fun Context.makeButton(label: CharSequence, @DrawableRes icon: Int = 0, kind: Ki
     }
 }
 
+/** A round button with only an icon. */
+fun Context.iconButton(@DrawableRes icon: Int, label: CharSequence, onClick: () -> Unit): MaterialButton =
+    MaterialButton(this, null, M.attr.materialIconButtonStyle).apply {
+        setIconResource(icon)
+        contentDescription = label
+        tooltipText = label
+        iconTint = android.content.res.ColorStateList.valueOf(color(androidx.appcompat.R.attr.colorPrimary))
+        setOnClickListener { onClick() }
+    }
+
 fun LinearLayout.button(label: CharSequence, @DrawableRes icon: Int = 0, kind: Kind = Kind.FILLED, top: Int = 12, onClick: () -> Unit): MaterialButton =
     context.makeButton(label, icon, kind, onClick).also { b ->
         b.minimumHeight = context.dp(52)

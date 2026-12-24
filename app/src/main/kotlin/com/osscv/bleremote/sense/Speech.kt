@@ -26,6 +26,8 @@ class SpeechListener(
     /** 0..100 loudness while listening. */
     private val onLoudness: (Int) -> Unit = {},
     private val onState: (listening: Boolean) -> Unit = {},
+    /** Commands are English words; free text can be in any language. */
+    private val language: String = "en-US",
 ) : RecognitionListener {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -62,7 +64,7 @@ class SpeechListener(
         r.startListening(
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName),
@@ -145,6 +147,8 @@ class Speaker(context: Context, private val onSpeaking: (Boolean) -> Unit) {
     private val handler = Handler(Looper.getMainLooper())
     private var ready = false
     private var waiting: String? = null
+    private var rate = 1f
+    private var pitch = 1f
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status -> handler.post { onReady(status) } }
 
     private fun onReady(status: Int) {
@@ -158,6 +162,7 @@ class Speaker(context: Context, private val onSpeaking: (Boolean) -> Unit) {
             override fun onError(utteranceId: String?) = handler.post { onSpeaking(false) }.let {}
         })
         ready = true
+        tone(rate, pitch)
         waiting?.let(::say)
         waiting = null
     }
@@ -168,6 +173,16 @@ class Speaker(context: Context, private val onSpeaking: (Boolean) -> Unit) {
             return
         }
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "line")
+    }
+
+    /** How it speaks: 1 is normal for both. */
+    fun tone(rate: Float, pitch: Float) {
+        this.rate = rate
+        this.pitch = pitch
+        if (ready) {
+            tts.setSpeechRate(rate)
+            tts.setPitch(pitch)
+        }
     }
 
     fun quiet() {

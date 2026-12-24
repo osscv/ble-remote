@@ -105,6 +105,7 @@ object Dialogs {
         input.filters = arrayOf(InputFilter.LengthFilter(ModeNames.MAX_LENGTH))
         input.setText(current)
         input.setSelection(current.length)
+        VoiceInput.attach(layout, input)
         val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(context.getString(R.string.rename_mode_title, number))
             .setView(view)
@@ -139,15 +140,16 @@ object Dialogs {
     }
 
     /** Asks for a line of text. */
-    fun text(context: Context, title: String, current: String, hint: String, onDone: (String) -> Unit) {
+    fun text(context: Context, title: String, current: String, hint: String, max: Int = ProgramSpec.MAX_NAME, onDone: (String) -> Unit) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_number, null)
         val layout = view.findViewById<TextInputLayout>(R.id.number_layout)
         val input = view.findViewById<TextInputEditText>(R.id.number_input)
         layout.hint = hint
         input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        input.filters = arrayOf(InputFilter.LengthFilter(ProgramSpec.MAX_NAME))
+        input.filters = arrayOf(InputFilter.LengthFilter(max))
         input.setText(current)
         input.selectAll()
+        VoiceInput.attach(layout, input)
         val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(title)
             .setView(view)
@@ -168,6 +170,7 @@ object Dialogs {
         input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         input.filters = arrayOf(InputFilter.LengthFilter(MAX_ANSWER))
         input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+        VoiceInput.attach(layout, input)
         val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(question)
             .setView(view)

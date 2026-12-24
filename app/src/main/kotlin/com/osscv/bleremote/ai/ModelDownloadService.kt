@@ -15,6 +15,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.osscv.bleremote.R
+import com.osscv.bleremote.core.ModelCatalog
+import com.osscv.bleremote.core.ModelOption
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.ui.AiActivity
 import kotlinx.coroutines.CancellationException
@@ -114,12 +116,12 @@ class ModelDownloadService : Service() {
 
     private suspend fun run(option: ModelOption) {
         val prefs = Prefs(this)
-        val part = File(noBackupFilesDir, PART_NAME)
+        val part = ModelFiles.partFile(this)
         try {
             if (prefs.aiPartialId != option.id) part.delete()
             prefs.aiPartialId = option.id
             val needed = option.sizeBytes - part.length() + SPACE_MARGIN
-            check(LocalAi.freeBytes(this@ModelDownloadService) > needed) {
+            check(ModelFiles.freeBytes(this@ModelDownloadService) > needed) {
                 getString(R.string.ai_dl_no_space, (needed / 1_000_000).toInt())
             }
             val token = if (option.needsToken) prefs.hfToken?.takeIf { it.isNotBlank() } else null
@@ -131,23 +133,16 @@ class ModelDownloadService : Service() {
                 part.delete()
                 error(getString(R.string.ai_dl_bad_size))
             }
-            option.sha256?.let { expected ->
-                if (sha256(part) != expected) {
-                    part.delete()
-                    error(getString(R.string.ai_dl_bad_hash))
-                }
+            if (sha256(part) != option.sha256) {
+                part.delete()
+                error(getString(R.string.ai_dl_bad_hash))
             }
-            val target = LocalAi.modelFile(this)
-            target.delete()
-            check(part.renameTo(target)) { getString(R.string.ai_dl_cannot_store) }
             prefs.aiPartialId = null
             try {
-                LocalAi(this).use { it.verify() }
+                ModelFiles.install(this, part, option)
             } catch (e: Exception) {
-                target.delete()
                 throw IllegalStateException(getString(R.string.ai_dl_cannot_load, e.message ?: e.javaClass.simpleName))
             }
-            prefs.aiModelName = option.title
             report(ModelDownloads.State.Done(option))
             notifyResult(getString(R.string.ai_dl_done_title), getString(R.string.ai_dl_done_text, option.title))
         } catch (e: CancellationException) {
@@ -335,7 +330,6 @@ class ModelDownloadService : Service() {
         private const val CHANNEL_ID = "model_download"
         private const val ID = 2
         private const val RESULT_ID = 3
-        private const val PART_NAME = "assistant-model.task.part"
         private const val HF_HOST = "huggingface.co"
         private const val MAX_REDIRECTS = 8
         private const val CONNECT_TIMEOUT_MS = 20_000

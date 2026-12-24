@@ -1,9 +1,6 @@
 package com.osscv.bleremote.ui
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
@@ -13,8 +10,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.osscv.bleremote.R
@@ -29,6 +24,21 @@ import com.osscv.bleremote.core.AskOption
 import com.osscv.bleremote.core.AssistantAction
 import com.osscv.bleremote.core.AssistantAction.Companion.Routed
 import com.osscv.bleremote.core.AssistantAction.Screen
+import com.osscv.bleremote.core.AboutPerson
+import com.osscv.bleremote.core.AiPlace
+import com.osscv.bleremote.core.CalledName
+import com.osscv.bleremote.core.Chat
+import com.osscv.bleremote.core.ChatLine
+import com.osscv.bleremote.core.MemoryKind
+import com.osscv.bleremote.core.MemoryNote
+import com.osscv.bleremote.core.ModelJob
+import com.osscv.bleremote.core.Persona
+import com.osscv.bleremote.core.ProgramCodec
+import com.osscv.bleremote.core.SpokenChoice
+import com.osscv.bleremote.data.UserStore
+import com.osscv.bleremote.sense.Speaker
+import com.google.android.material.chip.Chip
+import java.util.UUID
 import com.osscv.bleremote.core.Clarifier
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.Durations
@@ -77,8 +87,11 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     private var assistant: Assistant? = null
     private var job: Job? = null
 
-    // The conversation, kept as text so it survives rotation.
-    private val lines = ArrayList<String>()
+    private val user = UserStore.get(activity)
+
+    /** The open conversation; saved with every line, so it can go on any time. */
+    private var talk = newTalk()
+    private val persona: Persona get() = user.persona(talk.persona)
 
     // What is being worked on.
     private var proposal: ProgramSpec? = null
@@ -89,7 +102,16 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     private val asked = mutableSetOf<String>()
     private var undo: (() -> Unit)? = null
 
-    private lateinit var chat: LinearLayout
+    /** A yes or no the assistant waits for, so it can be said as well as tapped. */
+    private var confirming: Pair<List<AskOption>, (AskOption) -> Unit>? = null
+
+    /** The last thing was said, not typed: answers are read aloud (if wanted) and questions can be answered by voice. */
+    private var byVoice = false
+    private var speaker: Speaker? = null
+    private val aloud = StringBuilder()
+
+    private lateinit var list: LinearLayout
+    private lateinit var top: LinearLayout
     private lateinit var scroll: NestedScrollView
     private lateinit var input: EditText
     private lateinit var mic: MaterialButton
@@ -97,9 +119,13 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     private lateinit var skipAi: MaterialButton
     private lateinit var welcome: LinearLayout
     private var speech: SpeechListener? = null
-    private val micPermission = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) listen() }
 
     val view: View = activity.column {
+        this@AssistantTab.top = LinearLayout(activity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(context.dp(16), 0, context.dp(8), context.dp(4))
+        }
+        add(this@AssistantTab.top)
         scroll = NestedScrollView(context).apply {
             clipToPadding = false
             isFillViewport = true
@@ -108,8 +134,8 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
                     gravity = Gravity.BOTTOM
                     welcome = activity.column()
                     add(welcome)
-                    chat = activity.column()
-                    add(chat)
+                    list = activity.column()
+                    add(list)
                 }.apply { setPadding(context.dp(16), context.dp(8), context.dp(16), context.dp(8)) },
             )
         }
@@ -123,10 +149,80 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     }
 
     init {
-        state?.getStringArrayList(STATE_LINES)?.forEach { line ->
-            if (line.startsWith("me:")) me(line.drop(3)) else say(line.drop(4))
-        }
+        val recent = user.chats.value.firstOrNull { !it.guided && System.currentTimeMillis() - it.changedAt < STILL_FRESH_MS }
+        openTalk(user.chat(state?.getString(STATE_CHAT)) ?: recent ?: talk)
+    }
+
+    // --- Conversations ---
+
+    private fun newTalk(): Chat {
+        val now = System.currentTimeMillis()
+        return Chat(UUID.randomUUID().toString(), createdAt = now, changedAt = now, persona = UserStore.get(activity).persona.id)
+    }
+
+    /** Shows [chat] as it was left, with its program ready to go on with. */
+    private fun openTalk(chat: Chat) {
+        job?.cancel()
+        busy(false)
+        stopListening()
+        talk = chat
+        question = null
+        confirming = null
+        facts = null
+        proposal = null
+        playingProposal = false
+        request = chat.request
+        list.removeAllViews()
+        chat.lines.forEach { list.addView(Bubbles.make(activity, it.text, it.mine, it.stats)) }
+        ProgramCodec.decode(chat.program)?.let(::showProgram)
+        header()
         refresh()
+        toEnd()
+    }
+
+    private fun startNew() {
+        openTalk(newTalk())
+        input.setText("")
+    }
+
+    /** Who one talks to, and the way to other chats. */
+    private fun header() {
+        top.removeAllViews()
+        val who = Chip(activity).apply {
+            text = persona.name
+            setChipIconResource(R.drawable.ic_person)
+            isChipIconVisible = true
+            setEnsureMinTouchTargetSize(true)
+            contentDescription = activity.getString(R.string.persona_talking_to, persona.name)
+            setOnClickListener { choosePersona() }
+        }
+        top.addView(who)
+        top.addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(iconButton(R.drawable.ic_list, R.string.chats_title) { showChats() })
+        top.addView(iconButton(R.drawable.ic_add, R.string.chats_new) { startNew() })
+    }
+
+    private fun choosePersona() = PersonaSheet.pick(activity, persona.id) { chosen ->
+        talk = talk.copy(persona = chosen.id)
+        prefs.personaId = chosen.id
+        if (talk.lines.isNotEmpty()) user.saveChat(talk)
+        header()
+        refresh()
+    }
+
+    private fun showChats() = ChatsSheet.show(
+        activity, talk.id,
+        onOpen = { chat -> if (chat.guided) activity.startActivity(GuideActivity.continueChat(activity, chat.id)) else openTalk(chat) },
+        onNew = ::startNew,
+        onChanged = { id -> if (id == talk.id) user.chat(id)?.let { talk = it } ?: openTalk(newTalk()) },
+    )
+
+    private fun line(text: String, mine: Boolean, stats: String = "") {
+        welcome.visibility = View.GONE
+        list.addView(Bubbles.make(activity, text, mine, stats))
+        talk = talk.with(ChatLine(mine, text, stats), System.currentTimeMillis()).copy(request = request, program = proposal?.let(ProgramCodec::encode))
+        user.saveChat(talk)
+        toEnd()
     }
 
     // --- Layout ---
@@ -166,20 +262,14 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
         return row
     }
 
-    private fun iconButton(icon: Int, label: Int, onClick: () -> Unit) =
-        MaterialButton(activity, null, M.attr.materialIconButtonStyle).apply {
-            setIconResource(icon)
-            contentDescription = activity.getString(label)
-            iconTint = ColorStateList.valueOf(color(androidx.appcompat.R.attr.colorPrimary))
-            setOnClickListener { onClick() }
-        }
+    private fun iconButton(icon: Int, label: Int, onClick: () -> Unit) = activity.iconButton(icon, activity.getString(label), onClick)
 
     fun refresh() {
         welcome.removeAllViews()
-        welcome.visibility = if (lines.isEmpty()) View.VISIBLE else View.GONE
-        if (lines.isNotEmpty()) return
+        welcome.visibility = if (talk.lines.isEmpty()) View.VISIBLE else View.GONE
+        if (talk.lines.isNotEmpty()) return
         welcome.addView(activity.badge(R.drawable.ic_auto_awesome, size = 56))
-        welcome.text(activity.getString(R.string.assistant_welcome), M.attr.textAppearanceHeadlineSmall, top = 14)
+        welcome.text(activity.getString(R.string.assistant_welcome_name, persona.name), M.attr.textAppearanceHeadlineSmall, top = 14)
         welcome.soft(activity.getString(R.string.assistant_welcome_text), top = 4)
         welcome.suggest(activity.resources.getStringArray(R.array.assistant_examples).toList(), top = 12)
         val label = AiSetup.label(activity)
@@ -207,18 +297,36 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
         input.post { activity.getSystemService(InputMethodManager::class.java).showSoftInput(input, 0) }
     }
 
-    fun save(out: Bundle) = out.putStringArrayList(STATE_LINES, ArrayList(lines.takeLast(40)))
+    fun save(out: Bundle) = out.putString(STATE_CHAT, talk.id)
 
     // --- Speaking and thinking ---
 
-    private fun me(text: String) = bubble(text, mine = true).also { lines += "me:$text" }
+    private fun me(text: String) = line(text, mine = true)
 
-    private fun say(text: String) = bubble(text, mine = false).also { lines += "say:$text" }
+    /** What the AI used for this answer, if it was asked, goes below it. */
+    private fun say(text: String) {
+        line(text, mine = false, stats = assistant?.takeStats().orEmpty())
+        aloud(text)
+    }
 
-    private fun bubble(text: String, mine: Boolean) {
-        welcome.visibility = View.GONE
-        chat.addView(Bubbles.make(activity, text, mine))
-        toEnd()
+    /** Reads answers out when the person is talking rather than typing; several in a row become one. */
+    private fun aloud(text: String) {
+        if (!byVoice) return
+        if (aloud.isEmpty()) view.post(::speakUp)
+        aloud.append(text).append(' ')
+    }
+
+    private fun speakUp() {
+        val text = aloud.toString().trim()
+        aloud.clear()
+        val waiting = question != null || confirming != null
+        if (!prefs.guideSpeaks || user.place.quiet) {
+            if (waiting) listen()
+            return
+        }
+        val options = question?.options ?: confirming?.first
+        val voice = speaker ?: Speaker(activity) { speaking -> if (!speaking && byVoice && (question != null || confirming != null)) listen() }.also { speaker = it }
+        voice.say(listOfNotNull(text, options?.let(SpokenChoice::readOut)).joinToString(" "))
     }
 
     private fun toEnd() = scroll.post { scroll.smoothScrollTo(0, scroll.getChildAt(0).height) }
@@ -226,14 +334,17 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     private fun ai(): Assistant = assistant ?: Assistant(activity.applicationContext).also { assistant = it }
 
     private fun warmUp() {
-        if (AiSetup.kind(activity) != AiSetup.Kind.ON_DEVICE) return
+        if (AiSetup.place(activity) != AiPlace.PHONE) return
         val a = ai()
-        activity.lifecycleScope.launch(Dispatchers.Default) { a.warmUp() }
+        activity.lifecycleScope.launch(Dispatchers.Default) { a.warmUp(ModelJob.UNDERSTAND) }
     }
 
     /** Frees the model's memory while the app is not in use. */
     fun release() {
         stopListening()
+        byVoice = false
+        speaker?.close()
+        speaker = null
         val a = assistant ?: return
         assistant = null
         Thread { a.close() }.start()
@@ -250,17 +361,13 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     }
 
     private fun toggleMic() {
-        if (speech != null) {
-            stopListening()
-        } else if (ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            listen()
-        } else {
-            micPermission.launch(Manifest.permission.RECORD_AUDIO)
-        }
+        speaker?.quiet()
+        if (speech != null) stopListening() else VoiceInput.withMicrophone(activity) { listen() }
     }
 
     private fun listen() {
-        speech = SpeechListener(activity, continuous = false, onText = { submit(it) }, onState = { on ->
+        if (speech != null) return
+        speech = SpeechListener(activity, continuous = false, onText = { submit(it, spoken = true) }, onState = { on ->
             mic.setIconResource(if (on) R.drawable.ic_stop else R.drawable.ic_mic)
             input.hint = activity.getString(if (on) R.string.assistant_listening else R.string.assistant_hint)
             if (!on) speech = null
@@ -278,23 +385,39 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
 
     private fun titles() = Scenes.all.map { it.title } + store.all().map { it.spec.name }
 
-    private fun submit(text: String) {
-        me(text)
+    private fun submit(typed: String, spoken: Boolean = false) {
+        byVoice = spoken
+        me(typed)
         job?.cancel()
         busy(false)
         val names = prefs.modeNames
+        // "Hey Nova, softer": the name is not part of the wish.
+        val text = CalledName.heard(typed, persona.name)?.ifEmpty { null } ?: typed
         val action = AssistantAction.read(text, names, titles())
         if (action == AssistantAction.Stop) {
             question = null
+            confirming = null
             perform(action)
             return
         }
+        confirming?.let { (options, pick) ->
+            confirming = null
+            SpokenChoice.pick(text, options)?.let { option ->
+                pick(option)
+                return
+            }
+        }
         // An open question takes the answer, whatever it is.
         question?.let { q ->
-            answer(AskOption(text), typed = true, q)
+            val picked = SpokenChoice.pick(text, q.options)
+            if (picked != null) answer(picked, typed = false, q) else answer(AskOption(text), typed = true, q)
             return
         }
         val current = proposal
+        if (current != null && GO.matches(text.trim().trimEnd('.', '!').lowercase())) {
+            start(current)
+            return
+        }
         if (current != null && (action == AssistantAction.More || action == AssistantAction.Less) && (playingProposal || !SessionStore.isActive)) {
             refine(current, listOf(if (action == AssistantAction.More) Refinement.Stronger else Refinement.Softer))
             return
@@ -310,7 +433,18 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
                 return
             }
         }
+        val note = user.learn(text)
+        if (note != null) {
+            remembered(note)
+            return
+        }
         describe(text)
+    }
+
+    /** Says what will be remembered, with a way to take it back. */
+    private fun remembered(note: MemoryNote) {
+        val what = if (note.kind == MemoryKind.ABOUT) note.text else "${note.kind.label.lowercase()} ${note.text}"
+        done(activity.getString(R.string.memory_learned, what)) { user.deleteNote(note.id) }
     }
 
     /** A new request: built as written, or after a few questions, or sorted out by the AI. */
@@ -334,7 +468,18 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
         busy(true)
         val a = ai()
         job = activity.lifecycleScope.launch {
-            val routed = withContext(Dispatchers.Default) { a.route(text, names, titles()) }
+            val who = persona
+            val may = AiSetup.mayKnow(activity)
+            val about = if (may) AboutPerson.prompt(user.memory.value, user.habits()) else null
+            val records = if (may && RecordStore.get(activity).value.isNotEmpty()) summary() else null
+            val before = talk.lines.dropLast(1)
+            val routed = withContext(Dispatchers.Default) {
+                when (val r = a.route(text, names, titles())) {
+                    // Just talking: let the chosen character answer, knowing what was said before.
+                    is Routed.Say -> Routed.Say(a.chat(who, about, records, before, text) ?: r.text)
+                    else -> r
+                }
+            }
             busy(false)
             when (routed) {
                 is Routed.Do -> confirm(routed.action)
@@ -346,15 +491,15 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
 
     private fun askNext() {
         val known = facts ?: return
-        val q = Clarifier.next(known, asked)
+        val q = Clarifier.next(known, asked)?.let { it.copy(options = it.options + AskOption(activity.getString(R.string.question_skip), Clarifier.SKIP)) }
         question = q
         if (q == null) {
             build(request ?: return, facts)
             return
         }
         say(q.text)
-        val group = chat.chips(top = 6)
-        Questions.bind(group, q.copy(options = q.options + AskOption(activity.getString(R.string.question_skip), Clarifier.SKIP)), onPick = { option ->
+        val group = list.chips(top = 6)
+        Questions.bind(group, q, onPick = { option ->
             if (question === q) {
                 Questions.setEnabled(group, false)
                 me(option.label)
@@ -423,24 +568,29 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     private fun propose(spec: ProgramSpec?, words: String) {
         if (spec == null) {
             say(activity.getString(R.string.assistant_lost))
-            chat.suggest(activity.resources.getStringArray(R.array.assistant_examples).toList())
+            list.suggest(activity.resources.getStringArray(R.array.assistant_examples).toList())
             toEnd()
             return
         }
         proposal = spec
         say(words)
-        chat.card(top = 6) {
+        showProgram(spec)
+    }
+
+    private fun start(spec: ProgramSpec) = gate.run(needsBluetooth = true) {
+        playingProposal = RemoteCommands.start(activity, spec)
+        proposal = spec
+    }
+
+    private fun showProgram(spec: ProgramSpec) {
+        proposal = spec
+        list.card(top = 6) {
             row(iconFor(spec), spec.name, activity.getString(R.string.scene_stats, SceneInfo.lengthLabel(spec), SceneInfo.strengthLabel(spec)))
             add(TimelineView(context).apply { setTimeline(spec.timeline()) }, top = 8, height = context.dp(64))
             soft(spec.describe(prefs.modeNames), top = 8, lines = 3)
             buttons(
                 context.makeButton(context.getString(R.string.save), kind = Kind.TONAL) { save(spec) },
-                context.makeButton(context.getString(R.string.start), R.drawable.ic_play) {
-                    gate.run(needsBluetooth = true) {
-                        playingProposal = RemoteCommands.start(activity, spec)
-                        proposal = spec
-                    }
-                },
+                context.makeButton(context.getString(R.string.start), R.drawable.ic_play) { start(spec) },
             )
         }
         val changes = listOf(
@@ -450,7 +600,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
         )
         val options = changes.map { AskOption(activity.getString(it.first)) } +
             (if (AiSetup.ready(activity) && request != null) listOf(AskOption(activity.getString(R.string.describe_another), "another")) else emptyList())
-        Questions.bind(chat.chips(), Ask("", "", options, allowOther = false), onPick = { option ->
+        Questions.bind(list.chips(), Ask("", "", options, allowOther = false), onPick = { option ->
             me(option.label)
             if (option.code == "another") build(request ?: return@bind, facts, varied = true)
             else refine(spec, listOf(changes.first { activity.getString(it.first) == option.label }.second))
@@ -476,12 +626,19 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
             perform(action)
             return
         }
-        say(activity.getString(R.string.assistant_confirm, describeAction(action)))
-        val group = chat.chips()
-        Questions.bind(group, Ask("", "", listOf(AskOption(activity.getString(R.string.assistant_yes), "y"), AskOption(activity.getString(R.string.assistant_no), "n")), allowOther = false), onPick = {
+        val options = listOf(AskOption(activity.getString(R.string.assistant_yes), "y"), AskOption(activity.getString(R.string.assistant_no), "n"))
+        lateinit var group: ChipGroup
+        fun pick(option: AskOption) {
+            confirming = null
             Questions.setEnabled(group, false)
+            if (option.code == "y") perform(action) else say(activity.getString(R.string.assistant_okay))
+        }
+        confirming = options to ::pick
+        say(activity.getString(R.string.assistant_confirm, describeAction(action)))
+        group = list.chips()
+        Questions.bind(group, Ask("", "", options, allowOther = false), onPick = {
             me(it.label)
-            if (it.code == "y") perform(action) else say(activity.getString(R.string.assistant_okay))
+            pick(it)
         }, onOther = {})
         toEnd()
     }
@@ -589,7 +746,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
             AssistantAction.Summary -> say(summary())
             AssistantAction.Help -> {
                 say(s(R.string.assistant_help))
-                chat.suggest(activity.resources.getStringArray(R.array.assistant_examples).toList())
+                list.suggest(activity.resources.getStringArray(R.array.assistant_examples).toList())
                 toEnd()
             }
         }
@@ -631,7 +788,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     private fun done(text: String, revert: () -> Unit) {
         say(text)
         undo = revert
-        val group = chat.chips()
+        val group = list.chips()
         Questions.bind(group, Ask("", "", listOf(AskOption(activity.getString(R.string.undo))), allowOther = false), onPick = {
             Questions.setEnabled(group, false)
             revert()
@@ -694,22 +851,37 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     }
 
     private companion object {
-        const val STATE_LINES = "assistant_lines"
+        const val STATE_CHAT = "assistant_chat"
+
+        /** A chat from the last few hours simply goes on when the app is opened again. */
+        const val STILL_FRESH_MS = 3 * 3_600_000L
+
+        /** Said about the program just shown. */
+        val GO = Regex("(?:yes|ok|okay|go|start|play|start it|play it|start that|play that|let's go|do it|sounds good)(?: please)?")
     }
 }
 
 /** Chat bubbles, shared by the assistant and the guide. */
 object Bubbles {
-    fun make(context: android.content.Context, text: String, mine: Boolean): TextView = TextView(context).apply {
-        this.text = text
-        setTextAppearance(context.style(M.attr.textAppearanceBodyLarge))
-        setBackgroundResource(if (mine) R.drawable.bubble_you else R.drawable.bubble_guide)
-        setTextColor(color(if (mine) M.attr.colorOnPrimary else M.attr.colorOnSurface))
-        setPadding(context.dp(14), context.dp(10), context.dp(14), context.dp(10))
-        maxWidth = (resources.displayMetrics.widthPixels * 0.8f).toInt()
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            gravity = if (mine) Gravity.END else Gravity.START
-            topMargin = context.dp(8)
+    /** [stats] is what the AI used for the answer, in small print below it. */
+    fun make(context: android.content.Context, text: String, mine: Boolean, stats: String = ""): View {
+        val side = if (mine) Gravity.END else Gravity.START
+        val bubble = TextView(context).apply {
+            this.text = text
+            setTextAppearance(context.style(M.attr.textAppearanceBodyLarge))
+            setBackgroundResource(if (mine) R.drawable.bubble_you else R.drawable.bubble_guide)
+            setTextColor(color(if (mine) M.attr.colorOnPrimary else M.attr.colorOnSurface))
+            setPadding(context.dp(14), context.dp(10), context.dp(14), context.dp(10))
+            maxWidth = (resources.displayMetrics.widthPixels * 0.8f).toInt()
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                gravity = side
+                topMargin = context.dp(8)
+            }
+        }
+        if (stats.isEmpty()) return bubble
+        return context.column {
+            addView(bubble)
+            text(stats, M.attr.textAppearanceLabelSmall, M.attr.colorOnSurfaceVariant, top = 3).setPadding(context.dp(14), 0, 0, 0)
         }
     }
 }

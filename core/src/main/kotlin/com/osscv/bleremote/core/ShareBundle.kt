@@ -20,7 +20,7 @@ data class SharedSettings(
     val stopOnScreenOff: Boolean = false,
 )
 
-/** Programs, mode names and (for a backup) settings, to give to someone or keep as a file. */
+/** Programs, waves, characters, chats, mode names and settings, to give to someone or keep as a file. */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ShareBundle(
@@ -31,6 +31,8 @@ data class ShareBundle(
     val settings: SharedSettings? = null,
     /** Only when the sender chose to include it. */
     val deviceId: String? = null,
+    val personas: List<Persona> = emptyList(),
+    val chats: List<Chat> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "ble-remote"
@@ -88,8 +90,10 @@ object ShareCodec {
                 )
             },
             deviceId = DeviceId.parse(bundle.deviceId)?.hex,
+            personas = bundle.personas.take(MAX_PERSONAS).map { it.tidy().copy(builtIn = false, changedAt = 0) },
+            chats = bundle.chats.take(MAX_CHATS).filter { it.lines.isNotEmpty() }.map(Chat::tidy),
         )
-        if (clean.programs.isEmpty() && clean.modeNames.isEmpty() && clean.settings == null) return null
+        if (clean.programs.isEmpty() && clean.modeNames.isEmpty() && clean.settings == null && clean.personas.isEmpty() && clean.chats.isEmpty()) return null
         return Imported(clean, bundle.programs.size - good.size)
     }
 
@@ -110,4 +114,6 @@ object ShareCodec {
     private const val PREFIX = "BLR1."
     private const val MAX_INPUT = 1_000_000
     private const val MAX_PROGRAMS = 200
+    private const val MAX_PERSONAS = 20
+    private const val MAX_CHATS = 5
 }

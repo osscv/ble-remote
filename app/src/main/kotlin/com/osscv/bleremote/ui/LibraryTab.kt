@@ -10,6 +10,7 @@ import android.widget.TextView
 import androidx.core.widget.NestedScrollView
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.Scene
 import com.osscv.bleremote.core.SceneCategory
 import com.osscv.bleremote.core.SceneInfo
@@ -18,6 +19,7 @@ import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.snackbar.Snackbar
@@ -196,7 +198,10 @@ class LibraryTab(private val activity: MainActivity, private val gate: CommandGa
                 activity.startActivity(Intent(activity, ProgramEditorActivity::class.java).putExtra(ProgramEditorActivity.EXTRA_PRESET_ID, preset.id))
             }
             card.setOnLongClickListener {
-                ShareSheet.shareProgram(activity, spec)
+                val items = listOfNotNull(R.string.share, R.string.program_draw.takeIf { spec is ProgramSpec.Custom })
+                MaterialAlertDialogBuilder(activity).setTitle(spec.name).setItems(items.map(activity::getString).toTypedArray()) { _, i ->
+                    if (items[i] == R.string.share) ShareSheet.shareProgram(activity, spec) else activity.startActivity(WaveActivity.intent(activity, preset.id))
+                }.show()
                 true
             }
             card.findViewById<MaterialButton>(R.id.program_start).apply {

@@ -17,4 +17,25 @@
         <item>Too strong</item>
         <item>Want again</item>
     </string-array>
+    <string-array name="persona_names">
+        <item>Ruby</item>
+        <item>Leo</item>
+        <item>Mika</item>
+        <item>Pepper</item>
+        <item>Jude</item>
+        <item>Honey</item>
+        <item>Captain</item>
+        <item>Coco</item>
+        <item>River</item>
+        <item>Biscuit</item>
+        <item>Vera</item>
+        <item>Ace</item>
+    </string-array>
+    <string-array name="legal_points">
+        <item>Nothing goes to the developer: no account, no tracking, no statistics.</item>
+        <item>What you make stays on this device unless you share, sync or connect something yourself.</item>
+        <item>You decide how you use the app and are responsible for it; the developer is not liable for what comes from it, as far as the law allows.</item>
+        <item>Stop when something hurts or feels wrong. Keep the device\'s own switch in reach.</item>
+        <item>The AI can be wrong. It is not medical advice.</item>
+    </string-array>
 </resources>

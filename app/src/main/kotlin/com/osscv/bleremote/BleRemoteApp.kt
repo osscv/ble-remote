@@ -3,11 +3,15 @@ package com.osscv.bleremote
 import android.app.Application
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.osscv.bleremote.control.RemoteController
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.data.Look
 import com.osscv.bleremote.data.Prefs
+import com.osscv.bleremote.data.Sync
 import com.osscv.bleremote.security.AppLock
 import com.osscv.bleremote.service.RunNotifications
 import com.osscv.bleremote.surfaces.Surfaces
@@ -37,6 +41,12 @@ class BleRemoteApp : Application() {
         RunNotifications.createChannel(this)
         AppLock.init()
 
+        // The person's own devices stay in step: when the app opens, and with what changed when it is left.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = sync()
+            override fun onStop(owner: LifecycleOwner) = sync()
+        })
+
         // Keep the widget and tile in step with the session (only on real changes, not ticks).
         appScope.launch {
             SessionStore.state
@@ -45,6 +55,10 @@ class BleRemoteApp : Application() {
                 .drop(1)
                 .collect { Surfaces.update(this@BleRemoteApp) }
         }
+    }
+
+    private fun sync() {
+        if (Sync.isOn(this)) appScope.launch { Sync.run(this@BleRemoteApp) }
     }
 
     private fun surfaceKey(phase: SessionPhase): Any = when (phase) {

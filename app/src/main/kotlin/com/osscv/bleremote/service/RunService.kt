@@ -27,6 +27,7 @@ import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.auto.AutoStart
 import com.osscv.bleremote.control.Targets
+import com.osscv.bleremote.core.capped
 import com.osscv.bleremote.core.AdvertisingFormat
 import com.osscv.bleremote.core.AutoTrigger
 import com.osscv.bleremote.core.Command
@@ -48,6 +49,7 @@ import com.osscv.bleremote.core.WaveEvent
 import com.osscv.bleremote.core.WaveStep
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.RecordStore
+import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.remoteController
 import com.osscv.bleremote.sense.PhoneBuzzer
 import com.osscv.bleremote.share.WifiShare
@@ -355,7 +357,7 @@ class RunService : Service() {
         meter = null
         if (!prefs.keepRecords) return
         val (done, given) = SessionStore.tasks
-        m.finish(now(), reason, UUID.randomUUID().toString(), done, given)?.let { RecordStore.get(this).add(it) }
+        m.finish(now(), reason, UUID.randomUUID().toString(), done, given)?.let { RecordStore.get(this).add(it.copy(place = UserStore.get(this).place.name)) }
     }
 
     private fun handleStop(reason: EndReason) {
@@ -380,8 +382,11 @@ class RunService : Service() {
         }
     }
 
-    private fun startSession(program: ProgramSpec, deviceId: DeviceId) {
+    private fun startSession(asked: ProgramSpec, deviceId: DeviceId) {
         sessionJob?.cancel()
+        // Whatever started it, the place the person chose sets the highest level.
+        val place = UserStore.get(this).place
+        val program = asked.capped(place.maxLevel)
         sessionDeviceId = deviceId
         // The wave keeps its history while switching programs within one session.
         if (!sessionOpen) waveHistory.clear()
@@ -395,7 +400,7 @@ class RunService : Service() {
         // so it cannot be extended by tapping another button.
         val currentLimit = limitAt
         if (currentLimit == null || currentLimit <= now()) {
-            val maxMinutes = prefs.maxSessionMinutes
+            val maxMinutes = place.limit(prefs.maxSessionMinutes)
             limitAt = if (maxMinutes > 0) now() + maxMinutes * 60_000L else null
         }
         SessionStore.setLimit(limitAt)
@@ -450,7 +455,7 @@ class RunService : Service() {
                 disarm()
                 limitAt = null
                 SessionStore.setLimit(null)
-                val minutes = prefs.maxSessionMinutes
+                val minutes = place.limit(prefs.maxSessionMinutes)
                 SessionStore.setNotice("Stopped automatically at the $minutes-minute session limit")
             }
             closeRecord(EndReason.FINISHED)

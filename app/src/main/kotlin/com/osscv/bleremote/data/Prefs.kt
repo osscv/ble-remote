@@ -3,16 +3,22 @@ package com.osscv.bleremote.data
 import android.content.Context
 import androidx.core.content.edit
 import com.osscv.bleremote.R
+import com.osscv.bleremote.core.AiPlace
 import com.osscv.bleremote.core.Alarm
 import com.osscv.bleremote.core.Alarms
 import com.osscv.bleremote.core.AutoTrigger
 import com.osscv.bleremote.core.CloudProvider
 import com.osscv.bleremote.core.Command
+import com.osscv.bleremote.core.ComputerServer
 import com.osscv.bleremote.core.DeviceId
 import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.ModeNames
+import com.osscv.bleremote.core.ModelJob
+import com.osscv.bleremote.core.Persona
+import com.osscv.bleremote.core.PlaceMode
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.RunPlan
+import com.osscv.bleremote.core.SessionBrief
 import com.osscv.bleremote.core.StartTarget
 import com.osscv.bleremote.core.VoiceCommands
 import com.osscv.bleremote.core.VoiceKeyword
@@ -53,7 +59,15 @@ class Prefs(private val context: Context) {
     fun modeName(mode: Int): String = sp.getString(KEY_MODE_NAME + mode, "").orEmpty()
 
     fun setModeName(mode: Int, name: String) =
-        sp.edit { putString(KEY_MODE_NAME + mode, name.trim().take(ModeNames.MAX_LENGTH)) }
+        sp.edit {
+            putString(KEY_MODE_NAME + mode, name.trim().take(ModeNames.MAX_LENGTH))
+            putLong(KEY_MODE_NAMES_AT, System.currentTimeMillis())
+        }
+
+    /** When a mode was last renamed, for syncing. */
+    var modeNamesAt: Long
+        get() = sp.getLong(KEY_MODE_NAMES_AT, 0)
+        set(value) = sp.edit { putLong(KEY_MODE_NAMES_AT, value) }
 
     val modeNames: ModeNames
         get() = ModeNames((1..Command.MODE_COUNT).associateWith { modeName(it) })
@@ -254,10 +268,20 @@ class Prefs(private val context: Context) {
 
     // --- On-device AI ---
 
-    /** Display name of the imported model file, or null when none is set up. */
-    var aiModelName: String?
+    /** The models on this phone, see ModelShelf. */
+    var aiModels: String?
+        get() = sp.getString(KEY_AI_MODELS, null)
+        set(value) = sp.edit { putString(KEY_AI_MODELS, value) }
+
+    /** Name of the only model earlier versions could hold; null once it was taken over. */
+    var oldAiModelName: String?
         get() = sp.getString(KEY_AI_MODEL, null)
         set(value) = sp.edit { putString(KEY_AI_MODEL, value) }
+
+    /** The model chosen for a job; null = the best one is picked. */
+    fun modelFor(job: ModelJob): String? = sp.getString(KEY_AI_JOB + job.name, null)
+
+    fun setModelFor(job: ModelJob, id: String?) = sp.edit { putString(KEY_AI_JOB + job.name, id) }
 
     /** Hugging Face access token for licence-gated models (stored only on this phone). */
     var hfToken: String?
@@ -269,10 +293,80 @@ class Prefs(private val context: Context) {
         get() = sp.getString(KEY_AI_PARTIAL, null)
         set(value) = sp.edit { putString(KEY_AI_PARTIAL, value) }
 
-    /** Use the service below instead of the on-device model. */
-    var aiUseCloud: Boolean
-        get() = sp.getBoolean(KEY_AI_CLOUD, false)
-        set(value) = sp.edit { putBoolean(KEY_AI_CLOUD, value) }
+    /** Where the AI runs: this phone, the person's computer, or a service with their own key. */
+    var aiPlace: AiPlace
+        get() = AiPlace.entries.firstOrNull { it.name == sp.getString(KEY_AI_PLACE, null) }
+            ?: if (sp.getBoolean(KEY_AI_CLOUD, false)) AiPlace.SERVICE else AiPlace.PHONE
+        set(value) = sp.edit { putString(KEY_AI_PLACE, value.name) }
+
+    var computerServer: ComputerServer
+        get() = ComputerServer.entries.firstOrNull { it.name == sp.getString(KEY_PC_SERVER, null) } ?: ComputerServer.OLLAMA
+        set(value) = sp.edit { putString(KEY_PC_SERVER, value.name) }
+
+    /** The computer's address as typed. */
+    var computerAddress: String?
+        get() = sp.getString(KEY_PC_ADDRESS, null)
+        set(value) = sp.edit { putString(KEY_PC_ADDRESS, value) }
+
+    var computerModel: String?
+        get() = sp.getString(KEY_PC_MODEL, null)
+        set(value) = sp.edit { putString(KEY_PC_MODEL, value) }
+
+    // --- Who the AI is and what it may know ---
+
+    /** The character for new chats and sessions. */
+    var personaId: String
+        get() = sp.getString(KEY_PERSONA, null) ?: Persona.BUILT_IN.first().id
+        set(value) = sp.edit { putString(KEY_PERSONA, value) }
+
+    var memoryOn: Boolean
+        get() = sp.getBoolean(KEY_MEMORY, true)
+        set(value) = sp.edit { putBoolean(KEY_MEMORY, value) }
+
+    /** Memory and habits may also go to a service on the internet, as part of a question. */
+    var memoryToService: Boolean
+        get() = sp.getBoolean(KEY_MEMORY_SERVICE, false)
+        set(value) = sp.edit { putBoolean(KEY_MEMORY_SERVICE, value) }
+
+    /** The plan for a guided session in the person's own words, as written last. */
+    var guidePlan: String
+        get() = sp.getString(KEY_GUIDE_PLAN, "").orEmpty()
+        set(value) = sp.edit { putString(KEY_GUIDE_PLAN, value.take(SessionBrief.MAX_WORDS)) }
+
+    var guideTasks: Boolean
+        get() = sp.getBoolean(KEY_GUIDE_TASKS, false)
+        set(value) = sp.edit { putBoolean(KEY_GUIDE_TASKS, value) }
+
+    /** The guide reads the mood from how things are said. */
+    var guideMood: Boolean
+        get() = sp.getBoolean(KEY_GUIDE_MOOD, true)
+        set(value) = sp.edit { putBoolean(KEY_GUIDE_MOOD, value) }
+
+    // --- Where the person is ---
+
+    var placeId: String
+        get() = sp.getString(KEY_PLACE, null) ?: PlaceMode.HOME.id
+        set(value) = sp.edit { putString(KEY_PLACE, value) }
+
+    // --- Backup and sync ---
+
+    /** A random name for this installation, so counts from two devices are told apart. */
+    val installId: String
+        get() = sp.getString(KEY_INSTALL, null) ?: java.util.UUID.randomUUID().toString().take(8).also { id -> sp.edit { putString(KEY_INSTALL, id) } }
+
+    /** The file all of the person's devices keep in step with; null = sync is off. */
+    var syncFile: String?
+        get() = sp.getString(KEY_SYNC_FILE, null)
+        set(value) = sp.edit { putString(KEY_SYNC_FILE, value) }
+
+    var syncedAt: Long
+        get() = sp.getLong(KEY_SYNCED_AT, 0)
+        set(value) = sp.edit { putLong(KEY_SYNCED_AT, value) }
+
+    /** The version of the terms the person agreed to; 0 = none yet. */
+    var termsAccepted: Int
+        get() = sp.getInt(KEY_TERMS, 0)
+        set(value) = sp.edit { putInt(KEY_TERMS, value) }
 
     var cloudProvider: CloudProvider?
         get() = CloudProvider.entries.firstOrNull { it.name == sp.getString(KEY_CLOUD_PROVIDER, null) }
@@ -386,6 +480,24 @@ class Prefs(private val context: Context) {
         private const val KEY_GEN_USE_AI = "generate_use_ai"
         private const val KEY_GUIDE_USE_AI = "guide_use_ai"
         private const val KEY_AI_MODEL = "ai_model_name"
+        private const val KEY_AI_MODELS = "ai_models"
+        private const val KEY_AI_JOB = "ai_model_for_"
+        private const val KEY_AI_PLACE = "ai_place"
+        private const val KEY_PC_SERVER = "computer_server"
+        private const val KEY_PC_ADDRESS = "computer_address"
+        private const val KEY_PC_MODEL = "computer_model"
+        private const val KEY_PERSONA = "persona"
+        private const val KEY_MEMORY = "memory_on"
+        private const val KEY_MEMORY_SERVICE = "memory_to_service"
+        private const val KEY_GUIDE_PLAN = "guide_plan"
+        private const val KEY_GUIDE_TASKS = "guide_tasks"
+        private const val KEY_GUIDE_MOOD = "guide_mood"
+        private const val KEY_PLACE = "place"
+        private const val KEY_INSTALL = "install_id"
+        private const val KEY_SYNC_FILE = "sync_file"
+        private const val KEY_SYNCED_AT = "synced_at"
+        private const val KEY_TERMS = "terms_accepted"
+        private const val KEY_MODE_NAMES_AT = "mode_names_at"
         private const val KEY_HF_TOKEN = "hf_token"
         private const val KEY_AI_PARTIAL = "ai_partial_id"
     }
