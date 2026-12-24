@@ -10,8 +10,6 @@ import com.osscv.bleremote.core.Chat
 import com.osscv.bleremote.core.Chats
 import com.osscv.bleremote.core.ShareBundle
 import com.osscv.bleremote.data.UserStore
-import com.osscv.bleremote.ui.PersonaSheet.field
-import com.osscv.bleremote.ui.PersonaSheet.show
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.R as M

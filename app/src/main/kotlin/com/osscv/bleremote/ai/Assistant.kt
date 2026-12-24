@@ -20,7 +20,10 @@ import com.osscv.bleremote.core.ProgramLength
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.ProgramText
 import com.osscv.bleremote.core.SceneGenerator
+import com.osscv.bleremote.core.Rule
+import com.osscv.bleremote.core.RuleBook
 import com.osscv.bleremote.core.SessionBrief
+import com.osscv.bleremote.core.Skill
 import com.osscv.bleremote.core.capped
 import com.osscv.bleremote.data.UserStore
 import java.io.Closeable
@@ -117,20 +120,21 @@ class Assistant(private val context: Context) : Closeable {
      */
     @WorkerThread
     @Synchronized
-    fun build(request: String, names: ModeNames, varied: Boolean = false, facts: Clarifier.Facts? = null): Result {
+    fun build(request: String, names: ModeNames, varied: Boolean = false, facts: Clarifier.Facts? = null, rules: List<Rule> = emptyList()): Result {
+        val limits = RuleBook.limits(rules)
         val name = ProgramText.titleFrom(request)
         val details = facts?.let(Clarifier::details)?.takeIf { it.isNotEmpty() }
         val prompt = if (details != null) "${request.trim().trimEnd('.')}. Details: $details" else request
-        val rules = { facts?.let { Clarifier.build(it, name) } ?: ProgramText.parse(request, names, name) }
+        val byRules = { (facts?.let { Clarifier.build(it, name) } ?: ProgramText.parse(request, names, name))?.let(limits::apply) }
         if (hasModel) {
             val aiError = try {
                 val sampling = if (varied) LocalAi.Sampling.VARIED else LocalAi.Sampling.PRECISE
-                val answer = ask(ModelJob.CREATE, sampling) { AssistantPrompt.build(prompt, names) }
+                val answer = ask(ModelJob.CREATE, sampling) { AssistantPrompt.build(prompt + limits.points(names).takeIf { it.isNotEmpty() }?.joinToString(", ", ". Important: ").orEmpty(), names) }
                 AssistantPrompt.parseAnswer(answer, names, name)?.let { spec ->
                     val length = facts?.lengthSeconds?.takeIf { it > 0 }
                     val fitted = if (length != null) ProgramLength.fit(spec, length) else spec
                     // A limit said in words holds, whatever the model made of it.
-                    return Result(SessionBrief.ceiling(request)?.let(fitted::capped) ?: fitted, Engine.AI)
+                    return Result(limits.apply(SessionBrief.ceiling(request)?.let(fitted::capped) ?: fitted), Engine.AI)
                 }
                 null
             } catch (e: Exception) {
@@ -138,18 +142,18 @@ class Assistant(private val context: Context) : Closeable {
             } catch (e: OutOfMemoryError) {
                 "Not enough memory for the model"
             }
-            return Result(rules(), Engine.AI_FELL_BACK, aiError)
+            return Result(byRules(), Engine.AI_FELL_BACK, aiError)
         }
-        return Result(rules(), Engine.RULES)
+        return Result(byRules(), Engine.RULES)
     }
 
     /** Plain talk with a character; null when there is no AI or it had nothing to say. */
     @WorkerThread
     @Synchronized
-    fun chat(who: Persona, about: String?, facts: String?, lines: List<ChatLine>, said: String): String? {
+    fun chat(who: Persona, about: String?, facts: String?, lines: List<ChatLine>, said: String, skills: List<Skill> = emptyList(), rules: List<Rule> = emptyList()): String? {
         if (!hasModel) return null
         return try {
-            ChatPrompt.clean(ask(ModelJob.TALK, LocalAi.Sampling.CONVERSATIONAL) { short -> ChatPrompt.build(who, about, facts, lines, said, short) }, who)
+            ChatPrompt.clean(ask(ModelJob.TALK, LocalAi.Sampling.CONVERSATIONAL) { short -> ChatPrompt.build(who, about, facts, lines, said, short, skills, rules) }, who)
         } catch (_: Exception) {
             null
         } catch (_: OutOfMemoryError) {

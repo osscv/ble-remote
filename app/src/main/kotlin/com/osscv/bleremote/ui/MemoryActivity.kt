@@ -8,8 +8,6 @@ import com.osscv.bleremote.core.Memories
 import com.osscv.bleremote.core.MemoryKind
 import com.osscv.bleremote.core.MemoryNote
 import com.osscv.bleremote.data.UserStore
-import com.osscv.bleremote.ui.PersonaSheet.field
-import com.osscv.bleremote.ui.PersonaSheet.show
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.util.UUID
 import com.google.android.material.R as M

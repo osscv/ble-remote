@@ -310,7 +310,7 @@ class GuideSession(
     /** Opens the conversation. Nothing plays until the start is agreed. */
     fun begin(): Turn {
         val s = style ?: return turn(say = "Hi! I'll guide this session. Answer by tapping, or type your own.", ask = LENGTH, plan = null, checkInAt = null)
-        if (s.tasks && senses.isNotEmpty()) setTasks(GuideAction.Tasks(on = true, reward = s.taskReward))
+        if (s.tasks && !s.limits.noTasks && senses.isNotEmpty()) setTasks(GuideAction.Tasks(on = true, reward = s.taskReward))
         val hello = words(GuideMoment.HELLO, "", s.callName?.let { ", $it" } ?: "") + " I'm ${s.persona.name}."
         s.brief?.mood?.let { mood = it }
         return if (s.brief != null) propose(hello) else turn(hello, FEEL, null, null)
@@ -343,7 +343,7 @@ class GuideSession(
         return "My idea: $time, starting with $how$top. $who"
     }
 
-    private fun steersByItself() = style?.let { it.brief?.steers ?: it.persona.steers } == true
+    private fun steersByItself() = style?.let { !it.limits.ask && (it.brief?.steers ?: it.persona.steers) } == true
 
     /** Answers before the start; null when it is not one of these. */
     private fun open(action: GuideAction, nowMs: Long): Turn? {
@@ -388,7 +388,7 @@ class GuideSession(
             }
             GuideAction.Go, GuideAction.Keep -> {
                 val idea = opening ?: return null
-                lengthMs = idea.minutes * 60_000L
+                agree(idea.minutes)
                 ceiling = idea.ceiling
                 if (steersByItself()) steering = Steering(idea, GuideOpening.avoided(s), random)
                 startedAtMs = nowMs
@@ -548,7 +548,7 @@ class GuideSession(
             open(action, nowMs)?.let { return it }
             return when (action) {
                 is GuideAction.Length -> {
-                    lengthMs = action.minutes * 60_000L
+                    agree(action.minutes)
                     turn(
                         say = if (action.minutes == 0) "Until you stop it, then." else "${Durations.short(action.minutes * 60)} it is.",
                         ask = if (senses.isEmpty() || style != null) START else TASKS,
@@ -561,7 +561,7 @@ class GuideSession(
                     turn(say = if (action.on) "Good, I'll have some for you." else "No tasks, then.", ask = START, plan = null, checkInAt = null)
                 }
                 is GuideAction.Start, is GuideAction.Level, GuideAction.Surprise -> {
-                    if (lengthMs == null) lengthMs = 0L
+                    if (lengthMs == null) agree(0)
                     val start = when (action) {
                         is GuideAction.Start -> action
                         is GuideAction.Level -> GuideAction.Start(action.level)
@@ -689,13 +689,13 @@ class GuideSession(
                 }
             }
             is GuideAction.Length -> {
-                lengthMs = action.minutes * 60_000L
+                agree(action.minutes)
                 endAsked = false
                 turn(if (action.minutes == 0) "No time limit, then." else "Okay, ${Durations.short(action.minutes * 60)} in total.", null, null, nowMs + interval)
             }
             is GuideAction.Extend -> {
                 val elapsed = elapsedMs(nowMs)
-                lengthMs = elapsed + action.minutes * 60_000L
+                agree(action.minutes, elapsed)
                 endAsked = false
                 val next = if (askId == "end" && resumeLevel > 0) p.copy(level = resumeLevel) else null
                 turn("${Durations.short(action.minutes * 60)} more.", null, next, nowMs + interval)
@@ -806,6 +806,12 @@ class GuideSession(
         return turn(words(GuideMoment.TASK_DONE, "You did it: ${Durations.short(finished.seconds)}!", Durations.short(finished.seconds)), pending, null, nowMs + interval)
     }
 
+    /** The agreed length, which a rule may cap; 0 = until stopped. */
+    private fun agree(minutes: Int, elapsed: Long = 0) {
+        val total = if (minutes == 0) 0 else minutes + (elapsed / 60_000).toInt()
+        lengthMs = (style?.limits?.minutes(total) ?: total) * 60_000L
+    }
+
     private fun setTasks(action: GuideAction.Tasks) {
         tasksOn = action.on
         taskReward = action.reward
@@ -900,6 +906,8 @@ class GuideSession(
         mood = mood?.takeIf { style != null && (moodAtMs == 0L || nowMs - moodAtMs < MOOD_FADES_MS) }?.label,
         ceiling = ceiling,
         steers = steering != null,
+        skills = style?.let { s -> SkillPicker.pick(s.skills, (transcript.filter { !it.fromGuide }.takeLast(4).map { it.text } + listOfNotNull(s.brief?.words, mood?.label)).joinToString(" ")) }.orEmpty(),
+        rules = style?.rules.orEmpty(),
     )
 
     private fun finish(say: String): Turn {
@@ -992,6 +1000,8 @@ object GuidePrompt {
         val mood: String? = null,
         val ceiling: Int = Command.MODE_COUNT,
         val steers: Boolean = false,
+        val skills: List<Skill> = emptyList(),
+        val rules: List<Rule> = emptyList(),
     )
 
     data class Reply(
@@ -1012,6 +1022,8 @@ object GuidePrompt {
         state.persona?.let { appendLine(it.take(room)) }
         if (state.ceiling < Command.MODE_COUNT) appendLine("Never go above level ${state.ceiling}; the person set this limit.")
         if (state.steers) appendLine("The person lets you lead: you may change level (one step), pattern and speed by yourself.")
+        RuleBook.prompt(state.rules, short)?.let(::appendLine)
+        SkillPicker.prompt(state.skills, short)?.let(::appendLine)
         state.about?.let { appendLine("About the person: ${it.take(room)}") }
         state.wishes?.let { appendLine("Their plan for today: \"${it.take(room)}\"") }
         state.mood?.let { appendLine("They seem $it.") }

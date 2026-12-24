@@ -24,6 +24,7 @@ class DayBars(
     /** Read out and shown when touched, e.g. "Mon 3 March: 1.2k tokens". */
     private val details: List<String>,
     private val format: (Float) -> String,
+    private val onIndex: (Int) -> Unit = {},
     private val onPick: (String) -> Unit = {},
 ) : View(context) {
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -85,6 +86,7 @@ class DayBars(
                 val i = (event.x / width * values.size).toInt().coerceIn(values.indices)
                 if (i != picked) {
                     picked = i
+                    onIndex(i)
                     onPick(details[i])
                     invalidate()
                 }

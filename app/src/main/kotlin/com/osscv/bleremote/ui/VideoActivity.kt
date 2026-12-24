@@ -15,26 +15,27 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.R as M
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.slider.Slider
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.core.AudioMapper
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.LevelTrack
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.SeqStep
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.SoundStyle
 import com.osscv.bleremote.data.ProgramStore
 import com.osscv.bleremote.sense.SoundFile
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.slider.Slider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.google.android.material.R as M
 
 /**
  * Plays a video or song and turns its sound into levels, in sync. The file is read ahead
@@ -270,7 +271,7 @@ class VideoActivity : ScreenActivity(R.string.video_title) {
         gate.run(needsBluetooth = true) {
             if (!SessionStore.gate.mayContinue(session)) {
                 sent = 0
-                session = RemoteCommands.open(this, ProgramSpec.Live(0, title))
+                session = RemoteCommands.open(this, ProgramSpec.Live(0, title), Origin.VIDEO)
                 if (session == 0L) return@run
             }
             p.start()

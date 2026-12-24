@@ -12,11 +12,18 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.R as M
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.osscv.bleremote.R
 import com.osscv.bleremote.ai.AiSetup
 import com.osscv.bleremote.ai.Assistant
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.core.AboutPerson
+import com.osscv.bleremote.core.AiPlace
 import com.osscv.bleremote.core.Alarm
 import com.osscv.bleremote.core.Alarms
 import com.osscv.bleremote.core.Ask
@@ -24,55 +31,50 @@ import com.osscv.bleremote.core.AskOption
 import com.osscv.bleremote.core.AssistantAction
 import com.osscv.bleremote.core.AssistantAction.Companion.Routed
 import com.osscv.bleremote.core.AssistantAction.Screen
-import com.osscv.bleremote.core.AboutPerson
-import com.osscv.bleremote.core.AiPlace
 import com.osscv.bleremote.core.CalledName
 import com.osscv.bleremote.core.Chat
 import com.osscv.bleremote.core.ChatLine
-import com.osscv.bleremote.core.MemoryKind
-import com.osscv.bleremote.core.MemoryNote
-import com.osscv.bleremote.core.ModelJob
-import com.osscv.bleremote.core.Persona
-import com.osscv.bleremote.core.ProgramCodec
-import com.osscv.bleremote.core.SpokenChoice
-import com.osscv.bleremote.data.UserStore
-import com.osscv.bleremote.sense.Speaker
-import com.google.android.material.chip.Chip
-import java.util.UUID
 import com.osscv.bleremote.core.Clarifier
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.Durations
+import com.osscv.bleremote.core.MemoryKind
+import com.osscv.bleremote.core.MemoryNote
+import com.osscv.bleremote.core.ModelJob
+import com.osscv.bleremote.core.Origin
+import com.osscv.bleremote.core.Persona
+import com.osscv.bleremote.core.ProgramCodec
 import com.osscv.bleremote.core.ProgramLength
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.RecordStats
 import com.osscv.bleremote.core.Refinement
 import com.osscv.bleremote.core.SceneInfo
+import com.osscv.bleremote.core.RuleBook
 import com.osscv.bleremote.core.Scenes
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
+import com.osscv.bleremote.core.SpokenChoice
 import com.osscv.bleremote.core.StartTarget
 import com.osscv.bleremote.core.withName
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
 import com.osscv.bleremote.data.RecordStore
+import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.schedule.Scheduler
+import com.osscv.bleremote.sense.Speaker
 import com.osscv.bleremote.sense.SpeechListener
 import com.osscv.bleremote.surfaces.Surfaces
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.ChipGroup
-import com.google.android.material.progressindicator.LinearProgressIndicator
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.random.Random
-import com.google.android.material.R as M
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * One conversation for everything: describe a program and refine it ("a bit softer, 20
@@ -476,7 +478,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
             val routed = withContext(Dispatchers.Default) {
                 when (val r = a.route(text, names, titles())) {
                     // Just talking: let the chosen character answer, knowing what was said before.
-                    is Routed.Say -> Routed.Say(a.chat(who, about, records, before, text) ?: r.text)
+                    is Routed.Say -> Routed.Say(a.chat(who, about, records, before, text, user.skills.value, rules()) ?: r.text)
                     else -> r
                 }
             }
@@ -488,6 +490,8 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
             }
         }
     }
+
+    private fun rules() = user.rulesFor(talk.id, talk.persona)
 
     private fun askNext() {
         val known = facts ?: return
@@ -522,13 +526,13 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
         if (!AiSetup.ready(activity)) {
             val spec = known?.let { Clarifier.build(it, com.osscv.bleremote.core.ProgramText.titleFrom(text)) }
                 ?: com.osscv.bleremote.core.ProgramText.parse(text, names)
-            propose(spec, activity.getString(R.string.assistant_here))
+            propose(spec?.let(RuleBook.limits(rules())::apply), activity.getString(R.string.assistant_here))
             return
         }
         busy(true)
         val a = ai()
         job = activity.lifecycleScope.launch {
-            val result = withContext(Dispatchers.Default) { a.build(text, names, varied, known) }
+            val result = withContext(Dispatchers.Default) { a.build(text, names, varied, known, rules()) }
             busy(false)
             propose(
                 result.spec,
@@ -562,7 +566,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     private fun refine(spec: ProgramSpec, changes: List<Refinement>) {
         val next = Refinement.apply(spec, changes)
         propose(next, activity.getString(if (next == spec) R.string.assistant_same else R.string.assistant_changed))
-        if (playingProposal && SessionStore.isActive) RemoteCommands.start(activity, next)
+        if (playingProposal && SessionStore.isActive) RemoteCommands.start(activity, next, Origin.AI)
     }
 
     private fun propose(spec: ProgramSpec?, words: String) {
@@ -578,7 +582,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     }
 
     private fun start(spec: ProgramSpec) = gate.run(needsBluetooth = true) {
-        playingProposal = RemoteCommands.start(activity, spec)
+        playingProposal = RemoteCommands.start(activity, spec, Origin.AI)
         proposal = spec
     }
 
@@ -674,7 +678,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
             }
             AssistantAction.Pause -> if (SessionStore.phase is SessionPhase.Active) {
                 pausedLevel = (SessionStore.phase as SessionPhase.Active).command.mode
-                RemoteCommands.start(activity, ProgramSpec.Live(0, s(R.string.state_paused)))
+                RemoteCommands.start(activity, ProgramSpec.Live(0, s(R.string.state_paused)), Origin.AI)
                 say(s(R.string.assistant_paused))
             } else {
                 say(s(R.string.assistant_nothing))
@@ -698,9 +702,9 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
                     say(s(R.string.assistant_lost))
                     return
                 }
-                val fitted = action.minutes?.let { ProgramLength.fit(spec, it * 60).withName(ProgramLength.nameWith(spec.name, it * 60)) } ?: spec
+                val fitted = action.minutes?.let { ProgramLength.fit(spec, it * 60).withName(ProgramLength.nameWith(spec.name, it * 60)) } ?.let(RuleBook.limits(rules())::apply) ?: RuleBook.limits(rules()).apply(spec)
                 gate.run(needsBluetooth = true) {
-                    if (RemoteCommands.start(activity, fitted)) {
+                    if (RemoteCommands.start(activity, fitted, Origin.AI)) {
                         proposal = fitted
                         request = null
                         playingProposal = true
@@ -715,7 +719,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
                 job = activity.lifecycleScope.launch {
                     val result = withContext(Dispatchers.Default) {
                         a.scene(action.style, action.minutes, prefs.generateVariety, Random.nextLong(), useAi = prefs.generateUseAi, names = names)
-                    }
+                    }.let { it.copy(spec = it.spec?.let(RuleBook.limits(rules())::apply)) }
                     busy(false)
                     propose(result.spec, s(R.string.assistant_here))
                 }
@@ -758,7 +762,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
         val plan = prefs.runPlan
         val program = ProgramSpec.Timer(Command.mode(action.level).code, action.minutes ?: plan.runMinutes, if (action.minutes == null) plan.pauseMinutes else 0)
         playingProposal = false
-        if (RemoteCommands.start(activity, program)) say(activity.getString(R.string.assistant_playing, prefs.modeNames.mode(action.level)))
+        if (RemoteCommands.start(activity, program, Origin.AI)) say(activity.getString(R.string.assistant_playing, prefs.modeNames.mode(action.level)))
     }
 
     private fun schedule(a: AssistantAction.Schedule) {

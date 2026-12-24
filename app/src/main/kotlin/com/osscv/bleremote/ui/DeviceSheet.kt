@@ -4,22 +4,23 @@ import android.content.Intent
 import android.text.format.DateUtils
 import android.widget.LinearLayout
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.R as M
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osscv.bleremote.R
 import com.osscv.bleremote.ble.LinkedDevice
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.core.DeviceKind
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.SeqStep
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.hasBluetooth
 import com.osscv.bleremote.remoteController
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
-import com.google.android.material.R as M
 
 /**
  * Where it plays, and what can honestly be said about the device. A connectable device
@@ -167,7 +168,7 @@ object DeviceSheet {
                         onChange()
                     },
                     if (state.link == LinkedDevice.Link.CONNECTED) {
-                        context.makeButton(context.getString(R.string.check_short), R.drawable.ic_play, Kind.TONAL) { gate.run(needsBluetooth = true) { RemoteCommands.start(activity, pattern(activity)) } }
+                        context.makeButton(context.getString(R.string.check_short), R.drawable.ic_play, Kind.TONAL) { gate.run(needsBluetooth = true) { RemoteCommands.start(activity, pattern(activity), Origin.OTHER) } }
                     } else {
                         context.makeButton(context.getString(R.string.linked_connect), R.drawable.ic_refresh, Kind.TONAL) { gate.run(needsBluetooth = true) { device.address?.let { device.connect(it, device.name) } } }
                     },
@@ -197,7 +198,7 @@ object DeviceSheet {
     /** Plays a short, recognisable pattern and asks whether anything happened. */
     private fun check(activity: BaseActivity, onDone: () -> Unit) {
         val prefs = Prefs(activity)
-        if (!RemoteCommands.start(activity, pattern(activity))) return
+        if (!RemoteCommands.start(activity, pattern(activity), Origin.OTHER)) return
         MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.check_question)
             .setMessage(R.string.check_question_text)

@@ -2,16 +2,17 @@ package com.osscv.bleremote.ui
 
 import android.os.Bundle
 import android.widget.TextView
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.slider.Slider
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.core.Channel
 import com.osscv.bleremote.core.Command
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.SessionPhase
-import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.slider.Slider
 import java.util.Locale
 
 /**
@@ -101,7 +102,7 @@ class TestActivity : BaseActivity() {
     /** Runs [command] until STOP (the session limit still applies). */
     private fun send(command: Command) {
         gate.run(needsBluetooth = true) {
-            RemoteCommands.start(this, ProgramSpec.Timer(command.code))
+            RemoteCommands.start(this, ProgramSpec.Timer(command.code), Origin.OTHER)
         }
         levelSlider.confirmTap()
     }

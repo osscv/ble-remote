@@ -202,7 +202,7 @@ data class ReportCard(val title: String, val grades: List<Grade>, val remark: St
 
         private fun remark(m: Manner, good: Boolean, tooMuch: Boolean) = when (m) {
             Manner.WARM -> if (tooMuch) "I enjoy every minute with you. Take a rest day too, for me?" else if (good) "I'm proud of you. You listen to yourself, and it shows." else "Every start is a good one. I'm glad you're here."
-            Manner.PLAYFUL -> if (tooMuch) "Even I need a nap after this month. Your turn!" else if (good) "Top of the class! No gum under the table, please." else "Talks a lot, does little. I like you anyway."
+            Manner.PLAYFUL -> if (tooMuch) "Even I need a nap after all of this. Your turn!" else if (good) "Top of the class! No gum under the table, please." else "Talks a lot, does little. I like you anyway."
             Manner.CALM -> if (tooMuch) "Rest is part of it. Let some days be quiet." else if (good) "Calm, curious and kind to yourself. Keep that." else "No hurry. It will come."
             Manner.COACH -> if (tooMuch) "Recovery is training too. Two rest days next week." else if (good) "Strong work. Same again, and keep noting how it felt." else "The basics are there. Pick one day and show up."
         }

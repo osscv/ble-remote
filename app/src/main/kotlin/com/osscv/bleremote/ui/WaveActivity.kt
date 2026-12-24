@@ -7,19 +7,19 @@ import android.os.SystemClock
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
+import com.google.android.material.R as M
+import com.google.android.material.button.MaterialButton
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.core.DrawnWave
 import com.osscv.bleremote.core.Durations
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.ProgramCodec
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.data.ProgramStore
 import com.osscv.bleremote.surfaces.Surfaces
-import com.osscv.bleremote.ui.PersonaSheet.field
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.R as M
 
 /** Drawing a wave by hand, or changing a saved one, to play, keep and share it. */
 class WaveActivity : ScreenActivity(R.string.wave_title) {
@@ -110,7 +110,7 @@ class WaveActivity : ScreenActivity(R.string.wave_title) {
         pad?.wave = new
         refreshButtons()
         // While it plays, the new drawing is used from its beginning.
-        if (playing && !new.empty) RemoteCommands.start(this, program()).also { started = SystemClock.elapsedRealtime() }
+        if (playing && !new.empty) RemoteCommands.start(this, program(), Origin.PROGRAM).also { started = SystemClock.elapsedRealtime() }
     }
 
     private fun refreshButtons() {
@@ -135,7 +135,7 @@ class WaveActivity : ScreenActivity(R.string.wave_title) {
         }
         if (!ready()) return
         gate.run(needsBluetooth = true) {
-            playing = RemoteCommands.start(this, program())
+            playing = RemoteCommands.start(this, program(), Origin.PROGRAM)
             started = SystemClock.elapsedRealtime()
             refreshButtons()
             tick()

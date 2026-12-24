@@ -302,6 +302,55 @@ class CompanionTest {
         assertEquals(2, g.plan!!.level)
     }
 
+    @Test
+    fun rulesHoldTheWholeSessionWhateverIsAsked() {
+        val rules = listOf(Rule("1", "Never above 5"), Rule("2", "At most 20 minutes"), Rule("3", "No pulses"))
+        for (seed in 1..20) {
+            val g = guide(GuideStyle(persona = Persona.BUILT_IN[0], brief = SessionBrief.read("60 min, start at 4, never above 9, build up, you decide"), rules = rules), seed)
+            g.begin()
+            assertTrue(g.opening!!.ceiling <= 5)
+            assertEquals(20, g.opening!!.minutes)
+            val plans = run(g, 40) { it % 60_000 == 0L }
+            assertTrue(plans.isNotEmpty())
+            for ((_, p) in plans) {
+                assertTrue("${p.level}", p.level <= 5)
+                assertTrue(p.pattern != GuidePattern.PULSES)
+            }
+            assertTrue("over after the time in the rule", g.ended || plans.last().first <= 20 * 60_000L)
+        }
+        // "Ask first" keeps it from steering by itself, also when the plan says otherwise.
+        val asks = guide(GuideStyle(persona = Persona.BUILT_IN[0], brief = SessionBrief.read("20 min, never above 6, you decide"), rules = listOf(Rule("4", "Always ask first"))))
+        asks.begin()
+        asks.act(GuideAction.Go, "plan", 0)
+        assertFalse(asks.steers)
+    }
+
+    @Test
+    fun rulesCapFinishedProgramsInLevelAndLength() {
+        val limits = RuleBook.limits(listOf(Rule("1", "Never above 4"), Rule("2", "At most 10 minutes")))
+        for (scene in Scenes.all) {
+            val held = limits.apply(scene.spec)
+            assertTrue(scene.title, held.timeline().segments.maxOf { it.mode } <= 4)
+            assertTrue(scene.title, ProgramLength.seconds(held)!! <= 10 * 60)
+        }
+        assertEquals(10, limits.minutes(0))
+        assertEquals(5, limits.minutes(5))
+        val short = ProgramSpec.Timer(Command.mode(2).code, 5, 0)
+        assertEquals("nothing to change", short, limits.apply(short))
+        assertEquals(30, RuleLimits().minutes(30))
+    }
+
+    @Test
+    fun rulesAndFittingSkillsReachTheModel() {
+        val rules = listOf(Rule("1", "Call me captain"))
+        val prompt = ChatPrompt.build(Persona.BUILT_IN[0], null, null, emptyList(), "I am so tired today", skills = Skill.BUILT_IN, rules = rules)
+        assertTrue(prompt.contains("Call me captain"))
+        assertTrue(prompt.contains("[Winding down]"))
+        assertFalse(prompt.contains("[Trainer]"))
+        val plain = ChatPrompt.build(Persona.BUILT_IN[0], null, null, emptyList(), "Hello there")
+        assertFalse(plain.contains("Rules from the person"))
+    }
+
     /** Runs a whole session with someone who taps "I'm fine" now and then. */
     private fun run(g: GuideSession, minutes: Int, sign: (Long) -> Boolean): List<Pair<Long, GuidePlan>> {
         val plans = mutableListOf<Pair<Long, GuidePlan>>()

@@ -7,12 +7,16 @@ import android.content.Intent
 import android.os.Build
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.control.Situation
 import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.core.Alarm
 import com.osscv.bleremote.core.Alarms
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.StartTarget
+import com.osscv.bleremote.core.Starter
 import com.osscv.bleremote.data.Prefs
+import com.osscv.bleremote.service.RunNotifications
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -50,7 +54,7 @@ object Scheduler {
     private fun arm(context: Context, alarm: Alarm) {
         val operation = pendingIntent(context, alarm.id)
         manager(context).cancel(operation)
-        if (!alarm.enabled) return
+        if (!alarm.enabled || alarm.isOver(ZonedDateTime.now())) return
         val at = alarm.next(ZonedDateTime.now()).toInstant().toEpochMilli()
         Prefs(context).setAlarmDue(alarm.id, at)
         if (canScheduleExact(context)) {
@@ -70,11 +74,19 @@ object Scheduler {
         val prefs = Prefs(context)
         val alarm = prefs.alarms.firstOrNull { it.id == intent.getIntExtra(EXTRA_ID, 0) }?.takeIf { it.enabled } ?: return
         put(context, if (alarm.repeats) alarm else alarm.copy(enabled = false))
+        val name = alarm.label.ifBlank { context.getString(R.string.alarm_title) }
+        if (alarm.remind) {
+            RunNotifications.remind(context, alarm, name)
+            return
+        }
+        Situation.blocks(context, Starter.AUTOMATIC)?.let {
+            prefs.scheduleNotice = context.getString(R.string.alarm_prevented, timeText(System.currentTimeMillis()), it)
+            return
+        }
         // Wakes with the phone's own vibration as well when asked, without changing the setting for good.
         RemoteCommands.playOnceOn = if (alarm.phoneToo && prefs.playOn == PlayOn.DEVICE) PlayOn.BOTH else null
         val target = StartTarget.decode(alarm.target)?.let { Targets.resolve(context, it) }
-        val name = alarm.label.ifBlank { context.getString(R.string.alarm_title) }
-        if (target == null || !RemoteCommands.start(context, alarm.program(target, name))) {
+        if (target == null || !RemoteCommands.start(context, alarm.program(target, name), Origin.AUTOMATIC)) {
             RemoteCommands.playOnceOn = null
             prefs.scheduleNotice = context.getString(R.string.alarm_failed, timeText(System.currentTimeMillis()))
         }

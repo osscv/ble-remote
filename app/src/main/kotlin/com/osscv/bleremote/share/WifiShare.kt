@@ -12,6 +12,7 @@ import android.os.SystemClock
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.control.Situation
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.LanAccess
 import com.osscv.bleremote.core.LanGuest
@@ -20,22 +21,24 @@ import com.osscv.bleremote.core.LanItem
 import com.osscv.bleremote.core.LanServer
 import com.osscv.bleremote.core.LanState
 import com.osscv.bleremote.core.NowPlaying
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.SceneInfo
 import com.osscv.bleremote.core.Scenes
 import com.osscv.bleremote.core.SessionPhase
+import com.osscv.bleremote.core.Starter
 import com.osscv.bleremote.core.capped
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Lets people on the same Wi-Fi control this phone from their browser, using a PIN. The
@@ -196,7 +199,7 @@ class WifiShare(context: Context, private val onIdle: () -> Unit) : LanHost {
             else -> null
         } ?: return app.getString(R.string.guest_gone)
         return onMain {
-            refusal() ?: if (RemoteCommands.start(app, spec.capped(prefs.shareMaxLevel))) null else app.getString(R.string.guest_failed)
+            refusal() ?: if (RemoteCommands.start(app, spec.capped(prefs.shareMaxLevel), Origin.GUEST)) null else app.getString(R.string.guest_failed)
         }
     }
 
@@ -210,7 +213,7 @@ class WifiShare(context: Context, private val onIdle: () -> Unit) : LanHost {
                 RemoteCommands.update(app, program, guestSession) -> null
                 capped == 0 && !SessionStore.isActive -> null
                 else -> {
-                    guestSession = RemoteCommands.open(app, program)
+                    guestSession = RemoteCommands.open(app, program, Origin.GUEST)
                     if (guestSession != 0L) null else app.getString(R.string.guest_failed)
                 }
             }
@@ -222,7 +225,7 @@ class WifiShare(context: Context, private val onIdle: () -> Unit) : LanHost {
         if (RemoteCommands.stop(app, byGuest = true)) null else app.getString(R.string.guest_failed)
     }
 
-    private fun refusal(): String? = if (held) app.getString(R.string.guest_held) else null
+    private fun refusal(): String? = if (held) app.getString(R.string.guest_held) else Situation.blocks(app, Starter.GUEST)
 
     /** Sessions are handled on the main thread; waits briefly for the result. */
     private fun onMain(action: () -> String?): String? {

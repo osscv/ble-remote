@@ -107,4 +107,12 @@
     <color name="scene_play">#17131F</color>
     <color name="ring_days">#F2694B</color>
     <color name="ring_tasks">#5E9A3C</color>
+    <color name="look_notes">#F2B84B</color>
+    <color name="look_clock">#3A4A6B</color>
+    <color name="look_weather">#4C9BE8</color>
+    <color name="look_music">#D6547A</color>
+    <color name="look_fitness">#2E9E75</color>
+    <color name="look_tools">#5F6B7A</color>
+    <color name="look_planner">#7A5AF0</color>
+    <color name="look_books">#A0522D</color>
 </resources>

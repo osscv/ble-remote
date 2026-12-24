@@ -7,8 +7,6 @@ import com.osscv.bleremote.core.Durations
 import com.osscv.bleremote.core.PlaceMode
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.UserStore
-import com.osscv.bleremote.ui.PersonaSheet.field
-import com.osscv.bleremote.ui.PersonaSheet.show
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.util.UUID
 import com.google.android.material.R as M
@@ -50,7 +48,7 @@ object PlaceSheet {
         }
     }
 
-    private fun edit(activity: BaseActivity, place: PlaceMode?, onChanged: () -> Unit) {
+    fun edit(activity: BaseActivity, place: PlaceMode?, onChanged: () -> Unit) {
         val store = UserStore.get(activity)
         var draft = place ?: PlaceMode(UUID.randomUUID().toString(), "", maxLevel = 5)
         val dialog = BottomSheetDialog(activity)
@@ -68,7 +66,7 @@ object PlaceSheet {
             button(context.getString(R.string.save), R.drawable.ic_check, top = 14) {
                 val done = draft.copy(name = name.text.toString()).tidy()
                 store.savePlace(done)
-                Prefs(activity).placeId = done.id
+                if (place == null) Prefs(activity).placeId = done.id
                 dialog.dismiss()
                 onChanged()
             }

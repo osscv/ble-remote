@@ -13,12 +13,17 @@ import com.osscv.bleremote.core.ComputerServer
 import com.osscv.bleremote.core.DeviceId
 import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.ModeNames
+import com.osscv.bleremote.core.GuardSettings
+import com.osscv.bleremote.core.PlayStyle
 import com.osscv.bleremote.core.Points
+import com.osscv.bleremote.core.Taste
+import com.osscv.bleremote.sense.LocationUse
 import com.osscv.bleremote.core.PointSetting
 import com.osscv.bleremote.core.Point
 import com.osscv.bleremote.core.ModelJob
 import com.osscv.bleremote.core.Persona
 import com.osscv.bleremote.core.PlaceMode
+import com.osscv.bleremote.core.OwnWheel
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.RunPlan
 import com.osscv.bleremote.core.SessionBrief
@@ -244,6 +249,78 @@ class Prefs(private val context: Context) {
         get() = sp.getString(KEY_BRIGHTNESS, null)?.let { name -> Brightness.entries.firstOrNull { it.name == name } } ?: Brightness.SYSTEM
         set(value) = sp.edit { putString(KEY_BRIGHTNESS, value.name) }
 
+    // --- What stops it, and being discreet ---
+
+    var guard: GuardSettings
+        get() = GuardSettings.decode(sp.getString(KEY_GUARD, null))
+        set(value) = sp.edit { putString(KEY_GUARD, GuardSettings.encode(value)) }
+
+    /** When something stops it that way, the app is closed as well. */
+    var guardCloses: Boolean
+        get() = sp.getBoolean(KEY_GUARD_CLOSES, false)
+        set(value) = sp.edit { putBoolean(KEY_GUARD_CLOSES, value) }
+
+    /** Until then (epoch ms) nothing starts by itself or by others; set by "Emergency off". */
+    var quietUntil: Long
+        get() = sp.getLong(KEY_QUIET_UNTIL, 0)
+        set(value) = sp.edit { putLong(KEY_QUIET_UNTIL, value) }
+
+    /** The app does not show among the recent apps. */
+    var hideFromRecents: Boolean
+        get() = sp.getBoolean(KEY_HIDE_RECENTS, false)
+        set(value) = sp.edit { putBoolean(KEY_HIDE_RECENTS, value) }
+
+    /** The person's own name for the app, used inside it. */
+    var ownAppName: String?
+        get() = sp.getString(KEY_OWN_NAME, null)
+        set(value) = sp.edit { putString(KEY_OWN_NAME, value) }
+
+    // --- Where it is used ---
+
+    var locationUse: LocationUse
+        get() = LocationUse.entries.firstOrNull { it.name == sp.getString(KEY_LOCATION_USE, null) } ?: LocationUse.OFF
+        set(value) = sp.edit { putString(KEY_LOCATION_USE, value.name) }
+
+    /** Switches the place by itself when the app is opened there. */
+    var placeByLocation: Boolean
+        get() = sp.getBoolean(KEY_PLACE_BY_LOCATION, false)
+        set(value) = sp.edit { putBoolean(KEY_PLACE_BY_LOCATION, value) }
+
+    /** Times taken from the phone's calendar for plans and suggestions. */
+    var useCalendar: Boolean
+        get() = sp.getBoolean(KEY_USE_CALENDAR, false)
+        set(value) = sp.edit { putBoolean(KEY_USE_CALENDAR, value) }
+
+    // --- Autopilot ---
+
+    var pilotStyle: PlayStyle
+        get() = PlayStyle.entries.firstOrNull { it.name == sp.getString(KEY_PILOT_STYLE, null) } ?: PlayStyle.WAVES
+        set(value) = sp.edit { putString(KEY_PILOT_STYLE, value.name) }
+
+    /** 0 = until STOP. */
+    var pilotMinutes: Int
+        get() = sp.getInt(KEY_PILOT_MINUTES, 15).coerceIn(0, RunPlan.MAX_MINUTES)
+        set(value) = sp.edit { putInt(KEY_PILOT_MINUTES, value) }
+
+    var pilotMax: Int
+        get() = sp.getInt(KEY_PILOT_MAX, 7).coerceIn(1, Command.MODE_COUNT)
+        set(value) = sp.edit { putInt(KEY_PILOT_MAX, value) }
+
+    /** What the autopilot learned. */
+    var taste: Taste
+        get() = sp.getString(KEY_TASTE, null)?.let { runCatching { kotlinx.serialization.json.Json.decodeFromString(Taste.serializer(), it) }.getOrNull() } ?: Taste()
+        set(value) = sp.edit { putString(KEY_TASTE, kotlinx.serialization.json.Json.encodeToString(Taste.serializer(), value)) }
+
+    /** Wheels the person made. */
+    var wheels: List<OwnWheel>
+        get() = OwnWheel.decode(sp.getString(KEY_WHEELS, null))
+        set(value) = sp.edit { putString(KEY_WHEELS, OwnWheel.encode(value)) }
+
+    /** How many seconds a wheel spins. */
+    var wheelSeconds: Int
+        get() = sp.getInt(KEY_WHEEL_SECONDS, 4).coerceIn(1, 10)
+        set(value) = sp.edit { putInt(KEY_WHEEL_SECONDS, value) }
+
     // --- Environment ---
 
     var shakeToStop: Boolean
@@ -446,6 +523,20 @@ class Prefs(private val context: Context) {
         set(value) = sp.edit { putString(KEY_PRESETS, value) }
 
     companion object {
+        private const val KEY_GUARD = "guard"
+        private const val KEY_GUARD_CLOSES = "guard_closes"
+        private const val KEY_QUIET_UNTIL = "quiet_until"
+        private const val KEY_HIDE_RECENTS = "hide_recents"
+        private const val KEY_OWN_NAME = "own_app_name"
+        private const val KEY_LOCATION_USE = "location_use"
+        private const val KEY_PLACE_BY_LOCATION = "place_by_location"
+        private const val KEY_USE_CALENDAR = "use_calendar"
+        private const val KEY_PILOT_STYLE = "pilot_style"
+        private const val KEY_PILOT_MINUTES = "pilot_minutes"
+        private const val KEY_PILOT_MAX = "pilot_max"
+        private const val KEY_TASTE = "taste"
+        private const val KEY_WHEELS = "wheels"
+        private const val KEY_WHEEL_SECONDS = "wheel_seconds"
         const val DEFAULT_MAX_SESSION = 60
 
         /** A mode stops by itself after this many minutes unless the timer says otherwise. */

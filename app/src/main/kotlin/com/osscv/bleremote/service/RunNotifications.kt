@@ -11,11 +11,14 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.osscv.bleremote.R
+import com.osscv.bleremote.core.Alarm
 import com.osscv.bleremote.core.NowPlaying
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.StatusFormatter
 import com.osscv.bleremote.data.Prefs
+import com.osscv.bleremote.surfaces.ActionActivity
+import com.osscv.bleremote.surfaces.Disguise
 import com.osscv.bleremote.ui.MainActivity
 
 object RunNotifications {
@@ -34,6 +37,33 @@ object RunNotifications {
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
+
+    /** A plan the person made for now: one tap starts it. Without the permission it waits as a note in the app. */
+    fun remind(context: Context, alarm: Alarm, name: String) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(REMINDERS, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        val discreet = Prefs(context).discreetNotifications
+        val open = PendingIntent.getActivity(
+            context, 2, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val start = PendingIntent.getActivity(
+            context, 1_000 + alarm.id, ActionActivity.intent(context, ActionActivity.ACTION_PLAN).putExtra(ActionActivity.EXTRA_ID, alarm.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val note = NotificationCompat.Builder(context, REMINDERS)
+            .setSmallIcon(R.drawable.ic_stat_remote)
+            .setContentTitle(if (discreet) Disguise.name(context) else name)
+            .setContentText(context.getString(R.string.reminder_text))
+            .setVisibility(if (discreet) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .addAction(R.drawable.ic_play, context.getString(R.string.reminder_start), start)
+            .build()
+        runCatching { manager.notify(1_000 + alarm.id, note) }
+    }
+
+    private const val REMINDERS = "reminders"
 
     /**
      * [programEndsAtMs]: when the whole program ends, if known; the clock then counts down

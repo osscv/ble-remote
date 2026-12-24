@@ -6,24 +6,32 @@ import android.view.View
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import androidx.core.widget.NestedScrollView
+import com.google.android.material.R as M
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.snackbar.Snackbar
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.core.Channel
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.Durations
+import com.osscv.bleremote.core.Moment
+import com.osscv.bleremote.core.Origin
+import com.osscv.bleremote.core.Planner
+import com.osscv.bleremote.core.ProgramLength
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionRecord
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.StatusFormatter
+import com.osscv.bleremote.core.Suggestions
+import com.osscv.bleremote.data.PhoneCalendar
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.RecordStore
+import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.hasBluetooth
 import com.osscv.bleremote.surfaces.Surfaces
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.R as M
 
 /** The nine modes with their timer, and the other ways to control it. */
 class HomeTab(private val activity: BaseActivity, private val gate: CommandGate) {
@@ -33,6 +41,7 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
     private lateinit var timer: MaterialButton
     private lateinit var intro: View
     private lateinit var checkIn: LinearLayout
+    private lateinit var ideas: LinearLayout
     private var playing = false
 
     val view: View = NestedScrollView(activity).apply {
@@ -71,8 +80,12 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
         // The buttons have a small margin of their own; line the outer ones up with everything else.
         (grid.layoutParams as LinearLayout.LayoutParams).apply { marginStart = -context.dp(4); marginEnd = -context.dp(4) }
         modeGrid = ModeGrid(grid, ::onModeTapped, ::renameMode)
+        ideas = context.column()
+        add(ideas)
         header(context.getString(R.string.more_ways), top = 18)
         tiles(
+            Tile(R.drawable.ic_pilot, context.getString(R.string.pilot_title), context.getString(R.string.tile_pilot), Hue.BLUE) { open(AutopilotActivity::class.java) },
+            Tile(R.drawable.ic_wheel, context.getString(R.string.wheel_title), context.getString(R.string.tile_wheel), Hue.SAND) { open(WheelActivity::class.java) },
             Tile(R.drawable.ic_touch, context.getString(R.string.live_title), context.getString(R.string.tile_live), Hue.FEATURE) { open(LiveActivity::class.java) },
             Tile(R.drawable.ic_auto_awesome, context.getString(R.string.guide_title), context.getString(R.string.tile_guide), Hue.LILAC) { open(GuideActivity::class.java) },
             Tile(R.drawable.ic_movie, context.getString(R.string.video_title), context.getString(R.string.tile_video), Hue.AMBER) { open(VideoActivity::class.java) },
@@ -88,6 +101,31 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
         modeGrid.setNames(prefs.modeNames)
         timer.text = StatusFormatter.timerSummary(prefs.runPlan)
         intro.visibility = if (prefs.introDismissed) View.GONE else View.VISIBLE
+        suggest()
+    }
+
+    /** What would fit right now, with the reason. Only suggests; a tap plays it. */
+    private fun suggest() {
+        ideas.removeAllViews()
+        val records = RecordStore.get(activity).value
+        // Without any history there is nothing to go by yet.
+        if (playing || !prefs.memoryOn || records.isEmpty()) return
+        val store = UserStore.get(activity)
+        val now = java.time.ZonedDateTime.now()
+        val ms = now.toInstant().toEpochMilli()
+        val free = if (prefs.useCalendar) Planner.untilNext(PhoneCalendar.busy(activity, ms, ms + 3 * 60 * 60_000L), ms) else null
+        val battery = activity.getSystemService(android.os.BatteryManager::class.java)?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 1..100 }
+        val fits = Suggestions.now(Moment(now, records, store.habits(), store.place, free, battery = battery), most = 2)
+        if (fits.isEmpty()) return
+        ideas.header(activity.getString(R.string.now_title), top = 18)
+        ideas.card(top = 2, padding = 12) {
+            for (s in fits) {
+                val program = Targets.resolve(context, s.target) ?: continue
+                row(R.drawable.ic_auto_awesome, s.title, "${s.why} · ${Durations.short(s.minutes * 60)}") {
+                    gate.run(needsBluetooth = true) { RemoteCommands.start(activity, ProgramLength.fit(program, s.minutes * 60), Origin.PROGRAM) }
+                }
+            }
+        }
     }
 
     /** Right after a session: how was it? One tap is enough, and it can be waved away. */
@@ -124,6 +162,7 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
         if (now != playing) {
             playing = now
             askAbout(RecordStore.get(activity).records.value)
+            suggest()
         }
         // Only plain modes light up a button; programs show in the player instead.
         val plain = (state.phase as? SessionPhase.Active)?.takeIf { it.title == null }?.command
@@ -135,7 +174,7 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
     private fun onModeTapped(mode: Int) {
         val plan = prefs.runPlan
         gate.run(needsBluetooth = true) {
-            RemoteCommands.start(activity, ProgramSpec.Timer(Command.mode(mode).code, plan.runMinutes, plan.pauseMinutes))
+            RemoteCommands.start(activity, ProgramSpec.Timer(Command.mode(mode).code, plan.runMinutes, plan.pauseMinutes), Origin.MODES)
         }
     }
 
@@ -154,7 +193,7 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
         val command = phase.command
         if (phase.title != null || command.channel != Channel.ALL || command.mode !in 1..Command.MODE_COUNT) return
         val plan = prefs.runPlan
-        RemoteCommands.start(activity, ProgramSpec.Timer(command.code, plan.runMinutes, plan.pauseMinutes))
+        RemoteCommands.start(activity, ProgramSpec.Timer(command.code, plan.runMinutes, plan.pauseMinutes), Origin.MODES)
         Snackbar.make(view, activity.getString(R.string.timer_applied, prefs.modeNames.label(command)), Snackbar.LENGTH_SHORT).show()
     }
 

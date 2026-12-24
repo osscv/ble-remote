@@ -1,5 +1,6 @@
 package com.osscv.bleremote.ui
 
+import android.app.ActivityManager
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
@@ -13,13 +14,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.core.DoublePress
+import com.osscv.bleremote.core.Interruption
 import com.osscv.bleremote.data.Look
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.security.AppLock
-import com.google.android.material.button.MaterialButton
 
 /**
  * Base for all screens: edge-to-edge insets, the app lock overlay (with a STOP button
@@ -33,6 +36,7 @@ abstract class BaseActivity : AppCompatActivity() {
     private lateinit var lockOverlay: View
     private lateinit var biometricPrompt: BiometricPrompt
     private var onAuthenticated: (() -> Unit)? = null
+    private val volumeKeys = DoublePress()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = Prefs(this)
@@ -75,6 +79,8 @@ abstract class BaseActivity : AppCompatActivity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
+        // Out of the recent apps, if the person wants that; what plays goes on.
+        runCatching { getSystemService(ActivityManager::class.java).appTasks.forEach { it.setExcludeFromRecents(prefs.hideFromRecents) } }
         refreshLock()
     }
 
@@ -84,6 +90,11 @@ abstract class BaseActivity : AppCompatActivity() {
             when (event.keyCode) {
                 // STOP never requires unlocking.
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_MEDIA_STOP -> if (onStopKey()) return true
+                KeyEvent.KEYCODE_VOLUME_DOWN -> if (SessionStore.isActive && prefs.guard.has(Interruption.KEYS) && volumeKeys.press(event.eventTime)) {
+                    RemoteCommands.stop(this)
+                    if (prefs.guardCloses) RemoteCommands.close(this)
+                    return true
+                }
                 in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (levelKeyAllowed() && onLevelKey(event.keyCode - KeyEvent.KEYCODE_0)) return true
                 in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> if (levelKeyAllowed() && onLevelKey(event.keyCode - KeyEvent.KEYCODE_NUMPAD_0)) return true
             }

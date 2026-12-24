@@ -14,12 +14,15 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import com.google.android.material.R as M
+import com.google.android.material.card.MaterialCardView
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.GameKind
 import com.osscv.bleremote.core.MovementMeter
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.ReactionGame
@@ -27,9 +30,7 @@ import com.osscv.bleremote.core.RhythmGame
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.SteadyGame
 import com.osscv.bleremote.sense.PhoneBuzzer
-import com.google.android.material.card.MaterialCardView
 import kotlin.random.Random
-import com.google.android.material.R as M
 
 /** Small games that work with the phone alone; in Steady hand the device can join in. */
 class GamesActivity : ScreenActivity(R.string.games_title) {
@@ -213,7 +214,7 @@ class GamesActivity : ScreenActivity(R.string.games_title) {
         }
         if (withDevice && prefs.playOn != PlayOn.PHONE) {
             gate.run(needsBluetooth = true) {
-                session = RemoteCommands.open(this, live(1))
+                session = RemoteCommands.open(this, live(1), Origin.GAME)
                 go()
             }
         } else {

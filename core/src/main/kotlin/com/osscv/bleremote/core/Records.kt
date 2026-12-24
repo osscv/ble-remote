@@ -19,6 +19,8 @@ enum class EndReason(val label: String) {
     LIMIT("Auto-stop"),
     SHAKE("Shake"),
     SCREEN_OFF("Screen off"),
+    PREVENTED("Auto-prevent"),
+    EMERGENCY("Emergency off"),
 }
 
 /** What a session was started with. */
@@ -77,6 +79,10 @@ data class SessionRecord(
 ) {
     /** Whether the person wrote anything about it yet. */
     val noted: Boolean get() = feeling > 0 || labels.isNotEmpty() || note.isNotEmpty()
+
+    val located: Boolean get() = spot != null || track.isNotEmpty()
+
+    fun withoutLocation() = if (located) copy(spot = null, track = "") else this
 
     /** The session as a program that can be played again, or null if there is nothing to replay. */
     fun toProgram(): ProgramSpec.Custom? =
@@ -213,7 +219,7 @@ object RecordCodec {
 
     /** For a spreadsheet: one row per session. */
     fun csv(records: List<SessionRecord>, zone: ZoneId): String = buildString {
-        appendLine("start,total_minutes,active_minutes,title,average_mode,highest_mode,ended_by,tasks_done,tasks_given,feeling,labels,note")
+        appendLine("start,total_minutes,active_minutes,title,average_mode,highest_mode,ended_by,tasks_done,tasks_given,feeling,labels,note,started_with,place,distance_m")
         val format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
         for (r in records) {
             appendLine(
@@ -230,6 +236,9 @@ object RecordCodec {
                     r.feeling.takeIf { it > 0 }?.toString().orEmpty(),
                     quoted(r.labels.joinToString("; ")),
                     quoted(r.note),
+                    r.origin.label,
+                    quoted(r.place),
+                    r.meters.toString(),
                 ).joinToString(","),
             )
         }

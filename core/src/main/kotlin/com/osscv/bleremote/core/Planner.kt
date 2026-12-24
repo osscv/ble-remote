@@ -14,6 +14,7 @@ data class FreeSlot(val start: ZonedDateTime, val end: ZonedDateTime) {
 object Planner {
     /** Leaves some air around events. */
     private const val AIR_MINUTES = 15L
+    private const val APART_SECONDS = 90 * 60
 
     fun free(busy: List<BusyTime>, day: LocalDate, zone: ZoneId, needed: Int, now: ZonedDateTime, from: Int = 7, to: Int = 23): List<FreeSlot> {
         val open = maxOf(day.atTime(from, 0).atZone(zone), if (now.toLocalDate() == day) roundUp(now) else day.atStartOfDay(zone))
@@ -46,7 +47,10 @@ object Planner {
         return free(busy, day, zone, needed, now).flatMap { s ->
             val last = s.end.minusMinutes(needed.toLong())
             generateSequence(s.start) { it.plusMinutes(30) }.takeWhile { it <= last }.toList() + listOf(wish).filter { it >= s.start && it <= last }
-        }.distinct().sortedBy { kotlin.math.abs(it.toEpochSecond() - wish.toEpochSecond()) }.take(3).sorted()
+        }.distinct().sortedBy { kotlin.math.abs(it.toEpochSecond() - wish.toEpochSecond()) }
+            // Real choices, not three times the same half hour.
+            .fold(emptyList<ZonedDateTime>()) { chosen, t -> if (chosen.size < 3 && chosen.all { kotlin.math.abs(it.toEpochSecond() - t.toEpochSecond()) >= APART_SECONDS }) chosen + t else chosen }
+            .sorted()
     }
 
     /** Minutes until the next event starts, within the next hours. */

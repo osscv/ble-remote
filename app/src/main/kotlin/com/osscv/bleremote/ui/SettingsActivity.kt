@@ -49,8 +49,25 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
         privacy()
         sharing()
         device()
-        val version = packageManager.getPackageInfo(packageName, 0).versionName
-        content.soft(getString(R.string.version_line, version), top = 20)
+        about()
+    }
+
+    private fun about() {
+        content.header(getString(R.string.about_title))
+        content.card(top = 2) {
+            text(getString(R.string.about_text))
+            soft(getString(R.string.about_use), top = 6)
+            row(R.drawable.ic_link, getString(R.string.about_repo), getString(R.string.about_repo_text), top = 8) { openLink(REPO) }
+            row(R.drawable.ic_check, getString(R.string.terms_title)) { LegalActivity.show(context, terms = true) }
+            row(R.drawable.ic_lock, getString(R.string.privacy_title)) { LegalActivity.show(context, terms = false) }
+        }
+        content.soft(getString(R.string.version_line, packageManager.getPackageInfo(packageName, 0).versionName), top = 12)
+    }
+
+    private fun openLink(url: String) = try {
+        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    } catch (_: android.content.ActivityNotFoundException) {
+        Dialogs.message(this, getString(R.string.about_repo), url)
     }
 
     private fun stopping() {
@@ -74,6 +91,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
             divider()
             switchRow(R.drawable.ic_phone, getString(R.string.shake_to_stop), getString(R.string.shake_to_stop_help), prefs.shakeToStop) { prefs.shakeToStop = it }
             switchRow(R.drawable.ic_lock, getString(R.string.stop_on_screen_off), getString(R.string.stop_on_screen_off_help), prefs.stopOnScreenOff) { prefs.stopOnScreenOff = it }
+            row(R.drawable.ic_shield, getString(R.string.guard_title), getString(R.string.guard_row)) { startActivity(Intent(context, GuardActivity::class.java)) }
         }
     }
 
@@ -113,7 +131,9 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
                     render()
                 }
             }
+            row(R.drawable.ic_skill, getString(R.string.skills_rules), getString(R.string.skills_row)) { startActivity(SkillsActivity.intent(context)) }
             row(R.drawable.ic_home, getString(R.string.place_title), UserStore.get(context).place.let { "${it.name} · ${PlaceSheet.describe(context, it)}" }) { PlaceSheet.pick(this@SettingsActivity) { render() } }
+            row(R.drawable.ic_place, getString(R.string.map_title), getString(R.string.map_row)) { MapActivity.open(context, null) }
             row(R.drawable.ic_voice, getString(R.string.voice_own), resources.getQuantityString(R.plurals.keywords, prefs.voiceKeywords.size, prefs.voiceKeywords.size)) {
                 prefs.liveSource = "voice"
                 startActivity(Intent(context, LiveActivity::class.java))
@@ -131,9 +151,8 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
             }
             switchRow(R.drawable.ic_chart, getString(R.string.keep_records), getString(R.string.keep_records_text), prefs.keepRecords) { prefs.keepRecords = it }
             divider()
+            row(R.drawable.ic_hide, getString(R.string.disguise_title), getString(R.string.disguise_row)) { startActivity(Intent(context, DisguiseActivity::class.java)) }
             row(R.drawable.ic_library, getString(R.string.data_title), getString(R.string.data_row)) { startActivity(Intent(context, DataActivity::class.java)) }
-            row(R.drawable.ic_lock, getString(R.string.privacy_title)) { LegalActivity.show(context, terms = false) }
-            row(R.drawable.ic_check, getString(R.string.terms_title)) { LegalActivity.show(context, terms = true) }
         }
     }
 
@@ -152,6 +171,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
         content.card(top = 2) {
             val status = DeviceSheet.status(this@SettingsActivity)
             row(status.icon, status.title, status.detail) { DeviceSheet.show(this@SettingsActivity, gate) { render() } }
+            row(R.drawable.ic_list, getString(R.string.devices_title), getString(R.string.devices_row)) { startActivity(Intent(context, DevicesActivity::class.java)) }
             row(R.drawable.ic_points, getString(R.string.points_title), getString(R.string.points_row)) { startActivity(Intent(context, PointsActivity::class.java)) }
             val layout = TextInputLayout(context, null, M.attr.textInputOutlinedStyle)
             layout.hint = getString(R.string.device_id)
@@ -239,6 +259,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
     companion object {
         const val EXTRA_SECTION = "section"
         const val SECTION_DEVICE = "device"
+        const val REPO = "https://github.com/osscv/ble-remote"
         private const val CUSTOM = -1
         private val HEX_ONLY = InputFilter { source, start, end, _, _, _ ->
             val kept = (start until end).map { source[it] }.filter { Character.digit(it, 16) >= 0 }

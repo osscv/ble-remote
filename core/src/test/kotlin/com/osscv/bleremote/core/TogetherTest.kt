@@ -149,11 +149,63 @@ class TogetherTest {
     }
 
     @Test
-    fun `wheels from text and for levels`() {
-        assertNull(Wheel.from("only one"))
-        assertEquals(listOf("one", "two"), Wheel.from("one\n\n two \none")!!.slices.map { it.label })
+    fun `wheels for levels`() {
         assertEquals(5, Wheel.levels(5).slices.size)
         assertEquals("a wheel of one field cannot be spun", 2, Wheel.levels(1).slices.size)
+    }
+
+    @Test
+    fun `an own wheel is written one field per line, with chances`() {
+        assertEquals(listOf(WheelField("Waves", 3), WheelField("Me"), WheelField("Level x9"), WheelField("Box", 2)), OwnWheel.fields("Waves x3\n\n Me ,Level x9\nBox ×2"))
+        assertEquals(Wheel.MAX, OwnWheel.fields((1..40).joinToString("\n")).size)
+        val wheel = OwnWheel("a", "A", OwnWheel.fields("one x3\ntwo")).wheel()!!
+        assertEquals(270f, wheel.arc(0).second, 0.01f)
+        assertNull("one field cannot be spun", OwnWheel("a", "A", OwnWheel.fields("one")).wheel())
+    }
+
+    @Test
+    fun `each field only once leaves the wheel until it is filled again`() {
+        var own = OwnWheel("a", "A", OwnWheel.fields("one\ntwo\nthree"), once = true)
+        own = own.drawn(1)
+        assertEquals(listOf("0", "2"), own.wheel()!!.slices.map { it.value })
+        // Removing a field before the one that is out keeps the right one out.
+        assertEquals(setOf(0), own.with(0, null).out)
+        assertEquals(emptySet<Int>(), own.with(1, null).out)
+        own = own.drawn(0)
+        assertNull(own.wheel())
+        assertEquals(3, own.refilled().wheel()!!.slices.size)
+        assertEquals("without the option nothing leaves", 3, own.copy(once = false).drawn(2).wheel()!!.slices.size)
+    }
+
+    @Test
+    fun `fields can be added, changed and capped`() {
+        val own = OwnWheel("a", "A", OwnWheel.fields("one\ntwo"))
+        assertEquals("three", own.with(2, WheelField("three")).fields[2].label)
+        assertEquals("new", own.with(0, WheelField("new")).fields[0].label)
+        val messy = WheelField("  long ".repeat(20), 99, "scene:nope", ProgramSpec.Live(1, "x"), 77, 9_999, 42).tidy()
+        assertEquals(WheelField.MAX_WEIGHT, messy.weight)
+        assertNull(messy.target)
+        assertNull(messy.program)
+        assertEquals(Command.MODE_COUNT, messy.level)
+        assertEquals(240, messy.minutes)
+        assertNull(messy.color)
+        assertTrue(messy.label.length <= WheelField.MAX_LABEL)
+        assertFalse(WheelField("only words").plays)
+        assertTrue(WheelField("strong", level = 3).plays)
+    }
+
+    @Test
+    fun `wheels are stored and shared, never set to start by themselves`() {
+        val program = ProgramSpec.Timer(3, 5, 0, "Mine")
+        val own = OwnWheel("a", "Friday", listOf(WheelField("Mine", 2, program = program), WheelField("Theirs", target = "preset:xyz"), WheelField("Kim", color = 2)), once = true, playNow = true, out = setOf(0))
+        assertEquals(listOf(own), OwnWheel.decode(OwnWheel.encode(listOf(own))))
+        assertEquals(emptyList<OwnWheel>(), OwnWheel.decode("not json"))
+        val got = ShareCodec.read(ShareCodec.toCode(ShareBundle(wheels = listOf(own))))!!.bundle.wheels.single()
+        assertEquals(program, got.fields[0].program)
+        assertNull("the other phone does not have that program", got.fields[1].target)
+        assertEquals(2, got.fields[2].color)
+        assertFalse(got.playNow)
+        assertEquals(emptySet<Int>(), got.out)
     }
 
     // --- Autopilot ---

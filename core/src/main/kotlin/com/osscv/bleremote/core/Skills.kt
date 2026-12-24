@@ -157,6 +157,17 @@ data class RuleLimits(
 ) {
     val any: Boolean get() = this != RuleLimits()
 
+    /** [wanted] minutes (0 = open end) within the limit. */
+    fun minutes(wanted: Int): Int = maxMinutes?.let { if (wanted == 0) it else minOf(wanted, it) } ?: wanted
+
+    /** A finished program, held to the level and length. */
+    fun apply(spec: ProgramSpec): ProgramSpec {
+        val soft = if (maxLevel < Command.MODE_COUNT) spec.capped(maxLevel) else spec
+        val most = maxMinutes?.times(60) ?: return soft
+        val length = ProgramLength.seconds(soft)
+        return if (length == null || length > most) ProgramLength.fit(soft, most) else soft
+    }
+
     fun points(names: ModeNames = ModeNames.DEFAULT): List<String> = listOfNotNull(
         maxLevel.takeIf { it < Command.MODE_COUNT }?.let { "never above ${names.mode(it)}" },
         maxMinutes?.let { "at most ${Durations.short(it * 60)}" },
@@ -194,4 +205,22 @@ object RuleBook {
         }
         return lines.joinToString("\n", prefix = "Rules from the person, always follow them:\n")
     }
+}
+
+/** The saved skills and rules. */
+object SkillShelf {
+    private const val MAX = 40
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    fun encode(skills: List<Skill>): String = json.encodeToString(skills)
+
+    /** Built-in ones keep the person's changes and never go missing. */
+    fun decode(text: String?): List<Skill> {
+        val saved = text?.let { runCatching { json.decodeFromString<List<Skill>>(it) }.getOrNull() }.orEmpty()
+        val builtIn = Skill.BUILT_IN.map { b -> saved.firstOrNull { it.id == b.id }?.copy(builtIn = true) ?: b }
+        return (builtIn + saved.filter { s -> builtIn.none { it.id == s.id } }.map { it.copy(builtIn = false) }).distinctBy { it.id }.take(MAX)
+    }
+
+    fun encodeRules(rules: List<Rule>): String = json.encodeToString(rules)
+    fun decodeRules(text: String?): List<Rule> = text?.let { runCatching { json.decodeFromString<List<Rule>>(it) }.getOrNull() }.orEmpty().take(Rule.MAX)
 }

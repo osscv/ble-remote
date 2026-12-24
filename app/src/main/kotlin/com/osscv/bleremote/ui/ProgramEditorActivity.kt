@@ -8,10 +8,19 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.slider.RangeSlider
+import com.google.android.material.textfield.TextInputEditText
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.Durations
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.ProgramLength
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.RampEnding
@@ -23,14 +32,6 @@ import com.osscv.bleremote.data.ProgramStore
 import com.osscv.bleremote.schedule.Scheduler
 import com.osscv.bleremote.surfaces.Surfaces
 import com.osscv.bleremote.ui.Dialogs.setTextOrHide
-import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.slider.RangeSlider
-import com.google.android.material.textfield.TextInputEditText
 import kotlin.math.abs
 
 /**
@@ -140,7 +141,7 @@ class ProgramEditorActivity : BaseActivity() {
             val spec = save() ?: return@setOnClickListener
             it.confirmTap()
             gate.run(needsBluetooth = true) {
-                RemoteCommands.start(this, spec)
+                RemoteCommands.start(this, spec, Origin.PROGRAM)
                 finish()
             }
         }

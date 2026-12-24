@@ -1,5 +1,6 @@
 package com.osscv.bleremote.service
 
+import android.app.ActivityManager
 import android.app.NotificationManager
 import android.app.Service
 import android.bluetooth.BluetoothAdapter
@@ -21,21 +22,25 @@ import android.os.Vibrator
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.osscv.bleremote.R
+import com.osscv.bleremote.auto.AutoStart
 import com.osscv.bleremote.ble.LegacyAdvertiser
 import com.osscv.bleremote.control.PointOutput
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
-import com.osscv.bleremote.auto.AutoStart
+import com.osscv.bleremote.control.Situation
 import com.osscv.bleremote.control.Targets
-import com.osscv.bleremote.core.capped
 import com.osscv.bleremote.core.AdvertisingFormat
 import com.osscv.bleremote.core.AutoTrigger
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.DeviceId
 import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.EndReason
+import com.osscv.bleremote.core.GeoPoint
 import com.osscv.bleremote.core.HoldTrigger
+import com.osscv.bleremote.core.Interruption
+import com.osscv.bleremote.core.KnownDevice
 import com.osscv.bleremote.core.LiveWave
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.ProgramCodec
 import com.osscv.bleremote.core.ProgramLength
@@ -43,15 +48,24 @@ import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.SessionMeter
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.ShakeDetector
+import com.osscv.bleremote.core.Starter
 import com.osscv.bleremote.core.Step
 import com.osscv.bleremote.core.StepCursor
 import com.osscv.bleremote.core.WaveEvent
 import com.osscv.bleremote.core.WaveStep
+import com.osscv.bleremote.core.capped
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.RecordStore
 import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.remoteController
+import com.osscv.bleremote.sense.LocationUse
+import com.osscv.bleremote.sense.WalkTracker
+import com.osscv.bleremote.sense.Whereabouts
 import com.osscv.bleremote.share.WifiShare
+import java.util.UUID
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -60,10 +74,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.UUID
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.random.Random
 
 /**
  * Foreground service that plays programs step by step, so timers keep working with the
@@ -102,6 +112,11 @@ class RunService : Service() {
 
     /** Measures the open session for its record. */
     private var meter: SessionMeter? = null
+    private var origin = Origin.OTHER
+    private var spot: GeoPoint? = null
+    private var walk: WalkTracker? = null
+    private val devicesUsed = linkedSetOf<String>()
+    private var guard: GuardWatch? = null
 
     /** Things that keep the service running without a session. */
     private var wifi: WifiShare? = null
@@ -144,6 +159,13 @@ class RunService : Service() {
             ACTION_START -> if (intent.hasExtra(EXTRA_CONTINUES)) handleUpdate(intent) else handleStart(intent)
             ACTION_SHARE -> handleShare()
             ACTION_UNSHARE -> stopSharing()
+            ACTION_EMERGENCY -> {
+                // Everybody out, nothing waiting, and STOP.
+                wifi?.close()
+                wifi = null
+                disarm()
+                handleStop(EndReason.EMERGENCY)
+            }
             ACTION_ARM -> handleArm()
             ACTION_DISARM -> {
                 disarm()
@@ -171,6 +193,7 @@ class RunService : Service() {
         points.close()
         isForeground = false
         closeRecord(EndReason.STOPPED)
+        stopLocating()
         gate.stopping()
         gate.closed()
         SessionStore.setLimit(null)
@@ -196,6 +219,10 @@ class RunService : Service() {
             return
         }
         val deviceId = DeviceId.parse(intent.getStringExtra(EXTRA_DEVICE_ID)) ?: prefs.deviceId
+        if (meter == null) {
+            origin = Origin.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_ORIGIN) } ?: Origin.OTHER
+            locating = prefs.locationUse != LocationUse.OFF && Whereabouts.allowed(this) && isAppOpen()
+        }
         // The notification is replaced by the first step right away.
         if (!goForeground(SessionPhase.Idle)) {
             stopSelf()
@@ -283,6 +310,11 @@ class RunService : Service() {
         if (change == HoldTrigger.Change.ON) {
             // Someone is already using it: leave that alone.
             if (sessionOpen) return
+            Situation.blocks(this, Starter.AUTOMATIC)?.let {
+                SessionStore.setNotice(it)
+                return
+            }
+            origin = Origin.AUTOMATIC
             val program = if (prefs.autoTrigger == AutoTrigger.WALKING && prefs.autoFollowPace) {
                 ProgramSpec.Live(Command.mode(1).code, getString(R.string.auto_walk_title))
             } else {
@@ -348,12 +380,57 @@ class RunService : Service() {
         meter = null
         if (!prefs.keepRecords) return
         val (done, given) = SessionStore.tasks
-        m.finish(now(), reason, UUID.randomUUID().toString(), done, given)?.let { RecordStore.get(this).add(it.copy(place = UserStore.get(this).place.name)) }
+        m.finish(now(), reason, UUID.randomUUID().toString(), done, given)?.let {
+            RecordStore.get(this).add(
+                it.copy(
+                    place = UserStore.get(this).place.name, origin = origin, devices = devicesUsed.toList(),
+                    spot = spot, track = walk?.track.orEmpty(), meters = walk?.metres ?: 0,
+                ),
+            )
+        }
+    }
+
+    /** What it plays on now, for the history of every device. */
+    private fun noteDevices(deviceId: DeviceId) {
+        val store = UserStore.get(this)
+        fun note(id: String, name: String?, kind: DeviceKind) {
+            if (!devicesUsed.add(id)) return
+            store.sawDevice(id, name ?: getString(R.string.device_usual), kind, name)
+        }
+        if (output != PlayOn.DEVICE) devicesUsed += KnownDevice.PHONE
+        if (!usesDevice()) return
+        if (prefs.deviceKind == DeviceKind.BROADCAST) note(KnownDevice.broadcast(deviceId), null, DeviceKind.BROADCAST)
+        else prefs.linkedAddress?.let { note(KnownDevice.linked(it), prefs.linkedName, DeviceKind.LINKED) }
+        prefs.secondAddress?.let { note(KnownDevice.linked(it), prefs.secondName, DeviceKind.LINKED) }
+    }
+
+    // --- Where it is used, only if the person switched that on ---
+
+    /** Decided when a session starts: Android only allows it for sessions started with the app open. */
+    private var locating = false
+
+    private fun isAppOpen() = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+
+    private fun startLocating() {
+        spot = null
+        walk?.stop()
+        walk = null
+        if (!locating) return
+        // Saved as roughly where (about 100 m) from the start on.
+        Whereabouts.once(this) { if (meter != null) spot = it?.rounded(3) }
+        if (prefs.locationUse == LocationUse.WALKS) walk = WalkTracker(this).also { it.start() }
+    }
+
+    private fun stopLocating() {
+        walk?.stop()
+        walk = null
+        locating = false
     }
 
     private fun handleStop(reason: EndReason) {
         gate.stopping()
         closeRecord(reason)
+        stopLocating()
         val foreground = goForeground(SessionPhase.Stopping(now() + AdvertisingFormat.STOP_DURATION_MS))
         sessionJob?.cancel()
         limitAt = null
@@ -404,10 +481,16 @@ class RunService : Service() {
             playHere = RemoteCommands.playOnceOn
             RemoteCommands.playOnceOn = null
         }
+        val freshSession = meter == null
         val measured = meter ?: SessionMeter(programStart, System.currentTimeMillis()).also {
             meter = it
             SessionStore.tasks = 0 to 0
         }
+        if (freshSession) {
+            devicesUsed.clear()
+            startLocating()
+        }
+        noteDevices(deviceId)
         measured.title(programStart, title ?: (program as? ProgramSpec.Timer)?.let { prefs.modeNames.label(Command(it.command)) }.orEmpty())
         SessionStore.setProgramTimes(programStart, ProgramLength.seconds(program)?.let { programStart + it * 1_000L })
         val steps = StepCursor(program.expand(Random.Default))
@@ -472,6 +555,7 @@ class RunService : Service() {
     }
 
     private fun finishSession() {
+        stopLocating()
         sessionJob = null
         sessionOpen = false
         cursor = null
@@ -569,6 +653,7 @@ class RunService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && auto != null && prefs.autoTrigger == AutoTrigger.NOISE) {
             type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && locating) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         val notification = RunNotifications.build(this, phase, waiting = waitingText())
         if (isForeground && type == foregroundType) {
             // Already there: asking again from the background could be refused.
@@ -581,6 +666,11 @@ class RunService : Service() {
             foregroundType = type
             true
         } catch (e: Exception) {
+            if (locating) {
+                // Remembering the place is never worth not playing (or not stopping).
+                locating = false
+                return goForeground(phase)
+            }
             SessionStore.setError(getString(R.string.error_service, e.message.orEmpty()))
             false
         }
@@ -629,16 +719,25 @@ class RunService : Service() {
         override fun onReceive(context: Context, intent: Intent) = stopBecause(R.string.notice_screen_off)
     }
 
-    private fun stopBecause(reason: Int) {
+    private fun stopBecause(reason: Int) =
+        stopBecause(getString(reason), if (reason == R.string.notice_shake) EndReason.SHAKE else EndReason.SCREEN_OFF)
+
+    private fun stopBecause(notice: String, end: EndReason) {
         if (!sessionOpen || SessionStore.phase is SessionPhase.Stopping) return
         wifi?.hold()
         disarm()
-        handleStop(if (reason == R.string.notice_shake) EndReason.SHAKE else EndReason.SCREEN_OFF)
+        handleStop(end)
         vibrate()
-        SessionStore.setNotice(getString(reason))
+        SessionStore.setNotice(notice)
+    }
+
+    private fun onInterrupted(what: Interruption) {
+        stopBecause(getString(R.string.notice_guard, what.reason), EndReason.PREVENTED)
+        if (prefs.guardCloses) RemoteCommands.close(this)
     }
 
     private fun registerEnvironment() {
+        if (guard == null) guard = GuardWatch(this, scope, prefs.guard, ::onInterrupted).also { it.start() }
         if (prefs.shakeToStop && !shakeRegistered) {
             val sensors = getSystemService(SensorManager::class.java)
             val accelerometer = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -658,6 +757,8 @@ class RunService : Service() {
     }
 
     private fun unregisterEnvironment() {
+        guard?.stop()
+        guard = null
         if (shakeRegistered) {
             getSystemService(SensorManager::class.java)?.unregisterListener(shakeListener)
             shakeRegistered = false
@@ -683,6 +784,8 @@ class RunService : Service() {
         const val ACTION_UNSHARE = "com.osscv.bleremote.action.UNSHARE"
         const val ACTION_ARM = "com.osscv.bleremote.action.ARM"
         const val ACTION_DISARM = "com.osscv.bleremote.action.DISARM"
+        const val ACTION_EMERGENCY = "com.osscv.bleremote.action.EMERGENCY"
+        const val EXTRA_ORIGIN = "origin"
         const val EXTRA_PROGRAM = "program"
         const val EXTRA_DEVICE_ID = "device_id"
 

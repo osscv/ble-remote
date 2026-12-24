@@ -132,8 +132,8 @@ class SessionTest {
         assertEquals(listOf(a, b), RecordCodec.decode(RecordCodec.encode(listOf(a, b))))
         val rows = RecordCodec.csv(listOf(a, b), zone).trim().lines()
         assertEquals(3, rows.size)
-        assertTrue(rows[1], rows[1].endsWith(",4,\"Finished; Mine\",\"Line one =two\""))
-        assertTrue(rows[2], rows[2].endsWith(",,\"mine\",\"'=1+1\""))
+        assertTrue(rows[1], rows[1].endsWith(",4,\"Finished; Mine\",\"Line one =two\",Other,\"\",0"))
+        assertTrue(rows[2], rows[2].endsWith(",,\"mine\",\"'=1+1\",Other,\"\",0"))
         // Entries from before there were notes still open.
         assertEquals(0, RecordCodec.decode("""[{"id":"x","startedAt":1,"totalSeconds":9,"activeSeconds":9,"title":"t","averageLevel":1.0,"peakLevel":2}]""")[0].feeling)
     }

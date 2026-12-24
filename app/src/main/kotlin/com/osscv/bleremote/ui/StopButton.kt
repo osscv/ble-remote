@@ -18,8 +18,11 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
-import com.osscv.bleremote.R
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.material.R as M
+import com.osscv.bleremote.R
+import com.osscv.bleremote.control.RemoteCommands
 
 /**
  * STOP. Always in the same place: calm while nothing plays, a large red pill with a softly
@@ -63,6 +66,13 @@ class StopButton @JvmOverloads constructor(context: Context, attrs: AttributeSet
 
     init {
         setWillNotDraw(false)
+        // Held down it is "Emergency off": see RemoteCommands.emergency.
+        setOnLongClickListener {
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            RemoteCommands.emergency(context)
+            true
+        }
+        ViewCompat.replaceAccessibilityAction(this, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK, context.getString(R.string.emergency_title), null)
         isClickable = true
         isFocusable = true
         contentDescription = context.getString(R.string.stop_description)

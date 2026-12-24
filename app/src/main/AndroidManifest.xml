@@ -50,12 +50,13 @@
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="s" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission
-        android:name="android.permission.ACCESS_FINE_LOCATION"
-        android:maxSdkVersion="30" />
-    <uses-permission
-        android:name="android.permission.ACCESS_COARSE_LOCATION"
-        android:maxSdkVersion="30" />
+    <!-- Up to Android 11 also needed to find connectable devices. Otherwise only for "Where it was", which is off until switched on. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
+    <!-- Only the times of events, for "Stop during events" and for planning. Off until switched on. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!-- Android 13+: runtime permission for the run notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -140,10 +141,10 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
+            <!-- "Additional settings in the app" on Android's App info page: opens the app when it has no icon. -->
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <!-- Open a shared file of programs; its content is shown before anything is added. -->
             <intent-filter>
@@ -152,6 +153,138 @@
                 <data android:mimeType="application/json" android:scheme="content" />
             </intent-filter>
         </activity>
+
+        <!-- The app's icon, and other names and icons to choose from instead (see Disguise). At most one is on. -->
+        <activity-alias
+            android:name=".look.Standard"
+            android:exported="true"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".look.Notes"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_notes"
+            android:label="@string/look_notes"
+            android:roundIcon="@mipmap/ic_look_notes"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".look.Clock"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_clock"
+            android:label="@string/look_clock"
+            android:roundIcon="@mipmap/ic_look_clock"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".look.Weather"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_weather"
+            android:label="@string/look_weather"
+            android:roundIcon="@mipmap/ic_look_weather"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".look.Music"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_music"
+            android:label="@string/look_music"
+            android:roundIcon="@mipmap/ic_look_music"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".look.Fitness"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_fitness"
+            android:label="@string/look_fitness"
+            android:roundIcon="@mipmap/ic_look_fitness"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".look.Tools"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_tools"
+            android:label="@string/look_tools"
+            android:roundIcon="@mipmap/ic_look_tools"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".look.Planner"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_planner"
+            android:label="@string/look_planner"
+            android:roundIcon="@mipmap/ic_look_planner"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".look.Books"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_books"
+            android:label="@string/look_books"
+            android:roundIcon="@mipmap/ic_look_books"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".ui.SettingsActivity"
@@ -250,6 +383,62 @@
             android:parentActivityName=".ui.MainActivity"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ui.GuardActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.DisguiseActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.ReportActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.FindActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.MapActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.DevicesActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.PlannerActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.WheelActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.AutopilotActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.SkillsActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
         <!--
             The camera and model libraries bring an uploader for usage statistics to their
             maker. Without this entry it has nowhere to send to and drops everything.
@@ -291,7 +480,7 @@
         <service
             android:name=".service.RunService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice|microphone" />
+            android:foregroundServiceType="connectedDevice|microphone|location" />
 
         <service
             android:name=".ai.ModelDownloadService"

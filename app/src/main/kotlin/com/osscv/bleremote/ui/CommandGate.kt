@@ -12,15 +12,17 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.osscv.bleremote.R
 import com.osscv.bleremote.ble.LinkedDevice
+import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.control.Situation
 import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.hasBluetooth
 import com.osscv.bleremote.remoteController
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.snackbar.Snackbar
 
 /**
  * Runs an action once the needed runtime permissions are granted (and Bluetooth is on,
@@ -54,7 +56,15 @@ class CommandGate(private val activity: ComponentActivity) {
             return
         }
         if (needsBluetooth && !checkBluetooth()) return
-        action()
+        // On a call or during an event: the person may, but is asked first.
+        val going = if (needsBluetooth && !SessionStore.isActive) Situation.question(activity) else null
+        if (going == null) return action()
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(activity.getString(R.string.guard_now, going.label))
+            .setMessage(R.string.guard_now_text)
+            .setPositiveButton(R.string.guard_anyway) { _, _ -> action() }
+            .setNegativeButton(R.string.not_now, null)
+            .show()
     }
 
     /** Asks for the permissions without running anything afterwards (banner button). */

@@ -188,7 +188,8 @@ class ReportTest {
         val events = listOf(busy("2026-05-04", 19, 21))
         val habits = Habits.NONE.copy(sessions = 9, minutes = 30, partOfDay = Habits.PartOfDay.EVENING)
         val times = Planner.suggest(events, day, zone, habits, at("2026-05-03"))
-        assertEquals(3, times.size)
+        assertTrue("${times.size}", times.size in 1..3)
+        for ((a, b) in times.zipWithNext()) assertTrue("real choices, not the same half hour", b.toEpochSecond() - a.toEpochSecond() >= 90 * 60)
         for (t in times) assertTrue(t.plusMinutes(30) <= at("2026-05-04", 18, 45) || t >= at("2026-05-04", 21, 15))
         assertTrue(times.any { it.hour >= 21 || it.hour >= 17 })
         assertEquals("20:00", Planner.suggest(emptyList(), day, zone, habits, at("2026-05-03")).minByOrNull { kotlin.math.abs(it.hour - 20) * 60 + it.minute }!!.toLocalTime().toString())
@@ -282,5 +283,23 @@ class ReportTest {
         assertTrue(r.spot == null && r.devices.isEmpty() && r.track.isEmpty())
         val full = year[4].copy(spot = home, track = Geo.encode(listOf(home)), meters = 5)
         assertEquals(full, RecordCodec.decode(RecordCodec.encode(listOf(full))).single())
+    }
+
+    @Test
+    fun `locations stay at home unless they are asked for, and syncing without them loses nothing`() {
+        val r = year[4].copy(spot = home, track = Geo.encode(listOf(home)))
+        val here = UserData(records = listOf(r), places = listOf(PlaceMode("work", "Work", spot = home)), devices = listOf(KnownDevice("bt:1", "Blue one", DeviceKind.LINKED)), skills = listOf(Skill("s", "S", "d", "i")), rules = listOf(Rule("r", "never above 4")))
+        val out = here.only(DataKind.usual)
+        assertTrue(out.records.single().let { !it.located && it.place == "Home" } && out.places.single().spot == null)
+        assertEquals(1, out.devices.size + out.skills.size + out.rules.size - 2)
+        assertEquals(here, here.only(DataKind.entries.toSet()))
+        assertEquals(r, UserData.merge(here, out).records.single())
+        assertEquals(r, UserData.merge(out, here).records.single())
+        val cleared = here.clear(setOf(DataKind.LOCATIONS), null, null, zone, r.startedAt + 5)
+        assertEquals(1, cleared.records.size)
+        assertEquals(0, cleared.count(DataKind.LOCATIONS))
+        assertEquals("cleared places do not come back", 0, UserData.merge(cleared, here).count(DataKind.LOCATIONS))
+        assertEquals(0, here.clear(DataKind.entries.toSet(), null, null, zone, r.startedAt + 5).let { d -> DataKind.entries.sumOf { d.count(it) } })
+        assertEquals(here, (DataFile.read(DataFile.write(here, "pw"), "pw") as DataFile.Opened.Data).data)
     }
 }

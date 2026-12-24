@@ -12,6 +12,7 @@ import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.control.points
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.DeviceKind
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.Point
 import com.osscv.bleremote.core.PointRule
@@ -161,7 +162,7 @@ class PointsActivity : ScreenActivity(R.string.points_title) {
     private fun tryPoint(p: Point) = gate.run(needsBluetooth = true) {
         val all = points(this, prefs)
         val levels = all.map { if (it == p) TRY_LEVEL else 0 }
-        val session = RemoteCommands.open(this, ProgramSpec.Live(Command.mode(TRY_LEVEL).code, Points.name(p, prefs.points), levels))
+        val session = RemoteCommands.open(this, ProgramSpec.Live(Command.mode(TRY_LEVEL).code, Points.name(p, prefs.points), levels), Origin.OTHER)
         content.postDelayed({ if (SessionStore.gate.mayContinue(session)) RemoteCommands.stop(this) }, TRY_MS)
     }
 

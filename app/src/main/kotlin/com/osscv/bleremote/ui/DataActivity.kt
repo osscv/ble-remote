@@ -16,7 +16,6 @@ import com.osscv.bleremote.core.UserData
 import com.osscv.bleremote.data.Sync
 import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.surfaces.Surfaces
-import com.osscv.bleremote.ui.PersonaSheet.show
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -103,7 +102,7 @@ class DataActivity : ScreenActivity(R.string.data_title) {
 
     private fun export() {
         val data = store.snapshot()
-        val chosen = DataKind.entries.toMutableSet()
+        val chosen = DataKind.usual.toMutableSet()
         val dialog = BottomSheetDialog(this)
         dialog.show(this) {
             text(getString(R.string.data_export), M.attr.textAppearanceHeadlineSmall)
@@ -166,7 +165,7 @@ class DataActivity : ScreenActivity(R.string.data_title) {
 
     /** Shows what is inside, then adds it to what is here. */
     private fun offer(data: UserData) {
-        val chosen = DataKind.entries.toMutableSet()
+        val chosen = DataKind.usual.toMutableSet()
         val dialog = BottomSheetDialog(this)
         dialog.show(this) {
             text(getString(R.string.data_import), M.attr.textAppearanceHeadlineSmall)

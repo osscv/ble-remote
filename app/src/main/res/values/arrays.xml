@@ -32,10 +32,33 @@
         <item>Ace</item>
     </string-array>
     <string-array name="legal_points">
-        <item>Nothing goes to the developer: no account, no tracking, no statistics.</item>
-        <item>What you make stays on this device unless you share, sync or connect something yourself.</item>
-        <item>You decide how you use the app and are responsible for it; the developer is not liable for what comes from it, as far as the law allows.</item>
-        <item>Stop when something hurts or feels wrong. Keep the device\'s own switch in reach.</item>
-        <item>The AI can be wrong. It is not medical advice.</item>
+        <item>By downloading and using this app you agree to the terms and the privacy policy.</item>
+        <item>It is a hobby project, made for fun and to learn how Bluetooth Low Energy works. It is not commercial and not made to get around anything.</item>
+        <item>For adults only. Follow the law, the local rules and the age limits where you are.</item>
+        <item>Only for yourself, or with an adult who freely agrees. Never force or pressure anyone.</item>
+        <item>You control the use yourself and are responsible for it; the developers are not, as far as the law allows.</item>
+        <item>Stop when something hurts or feels wrong. Keep the device\'s own switch in reach. The AI can be wrong and gives no medical advice.</item>
+        <item>Nothing goes to the developers: no account, no tracking, no statistics. What you make stays on this device unless you share, sync or connect something yourself.</item>
+    </string-array>
+    <string-array name="wheel_ideas">
+        <item>Yes or no|Yes,No,Maybe</item>
+        <item>Who\'s next|Me,You,Both of us</item>
+        <item>Small dares|Stay still for 30 seconds,Keep a straight face,Close your eyes for a minute,Hum a song,Stand on one leg,Free turn</item>
+        <item>Next step|One stronger,One softer,Pause a minute,Double the time,Swap who controls,Keep going</item>
+    </string-array>
+    <string-array name="wheel_colors">
+        <item>Lilac</item>
+        <item>Amber</item>
+        <item>Mint</item>
+        <item>Rose</item>
+        <item>Blue</item>
+        <item>Sand</item>
+    </string-array>
+    <string-array name="rule_ideas">
+        <item>Never above 5</item>
+        <item>At most 20 minutes</item>
+        <item>Always ask first</item>
+        <item>No pulses</item>
+        <item>Keep answers very short</item>
     </string-array>
 </resources>

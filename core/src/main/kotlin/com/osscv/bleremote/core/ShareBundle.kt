@@ -33,6 +33,7 @@ data class ShareBundle(
     val deviceId: String? = null,
     val personas: List<Persona> = emptyList(),
     val chats: List<Chat> = emptyList(),
+    val wheels: List<OwnWheel> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "ble-remote"
@@ -91,9 +92,10 @@ object ShareCodec {
             },
             deviceId = DeviceId.parse(bundle.deviceId)?.hex,
             personas = bundle.personas.take(MAX_PERSONAS).map { it.tidy().copy(builtIn = false, changedAt = 0) },
+            wheels = bundle.wheels.take(OwnWheel.MAX).map { w -> w.tidy().refilled().let { t -> t.copy(playNow = false, fields = t.fields.map { it.copy(target = it.target?.takeIf { x -> StartTarget.decode(x) !is StartTarget.Program }) }) } }.filter { it.fields.size >= 2 },
             chats = bundle.chats.take(MAX_CHATS).filter { it.lines.isNotEmpty() }.map(Chat::tidy),
         )
-        if (clean.programs.isEmpty() && clean.modeNames.isEmpty() && clean.settings == null && clean.personas.isEmpty() && clean.chats.isEmpty()) return null
+        if (clean.programs.isEmpty() && clean.modeNames.isEmpty() && clean.settings == null && clean.personas.isEmpty() && clean.chats.isEmpty() && clean.wheels.isEmpty()) return null
         return Imported(clean, bundle.programs.size - good.size)
     }
 

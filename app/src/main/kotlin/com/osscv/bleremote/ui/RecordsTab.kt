@@ -1,14 +1,22 @@
 package com.osscv.bleremote.ui
 
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import androidx.core.widget.NestedScrollView
+import com.google.android.material.R as M
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.core.DataKind
 import com.osscv.bleremote.core.Durations
+import com.osscv.bleremote.core.Origin
+import com.osscv.bleremote.core.RecordFilter
 import com.osscv.bleremote.core.RecordStats
 import com.osscv.bleremote.core.SessionRecord
 import com.osscv.bleremote.core.Timeline
@@ -16,12 +24,8 @@ import com.osscv.bleremote.core.TimelineSegment
 import com.osscv.bleremote.core.TrainingLabels
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
-import com.osscv.bleremote.core.DataKind
 import com.osscv.bleremote.data.RecordStore
 import com.osscv.bleremote.data.UserStore
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.snackbar.Snackbar
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -29,7 +33,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.roundToInt
-import com.google.android.material.R as M
 
 /** Past sessions: an overview with rings, totals and a calendar, and every session with its shape. */
 class RecordsTab(private val activity: MainActivity, private val gate: CommandGate) {
@@ -41,6 +44,7 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
     private var page = 0
     private var day: LocalDate? = null
     private var label: String? = null
+    private val sheet = SessionSheet(activity, gate)
     private val content = activity.column().apply { setPadding(activity.dp(16), 0, activity.dp(16), activity.dp(16)) }
     private val calendar = MonthCalendar(activity) {
         day = it
@@ -99,9 +103,16 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
         val stats = RecordStats.of(records, today, zone)
         content.card(top = 16) { rings(stats) }
         content.statLine(
-            Triple(minutes(stats.totalMinutes), R.string.records_total, R.drawable.ic_timer to Hue.LILAC),
+            Triple(minutesText(stats.totalMinutes), R.string.records_total, R.drawable.ic_timer to Hue.LILAC),
             Triple(activity.resources.getQuantityString(R.plurals.days, stats.streakDays, stats.streakDays), R.string.records_streak, R.drawable.ic_bolt to Hue.ROSE),
-            Triple(minutes(stats.longestMinutes), R.string.records_longest, R.drawable.ic_trophy to Hue.AMBER),
+            Triple(minutesText(stats.longestMinutes), R.string.records_longest, R.drawable.ic_trophy to Hue.AMBER),
+        )
+        content.tiles(
+            Tile(R.drawable.ic_chart, activity.getString(R.string.report_title), activity.getString(R.string.tile_report), Hue.LILAC) { activity.startActivity(Intent(activity, ReportActivity::class.java)) },
+            Tile(R.drawable.ic_search, activity.getString(R.string.find_title), activity.getString(R.string.tile_find), Hue.MINT) { FindActivity.open(activity, RecordFilter()) },
+            Tile(R.drawable.ic_place, activity.getString(R.string.map_title), activity.getString(R.string.tile_map), Hue.SAND) { MapActivity.open(activity, null) },
+            Tile(R.drawable.ic_calendar, activity.getString(R.string.planner_title), activity.getString(R.string.tile_planner), Hue.ROSE) { activity.startActivity(Intent(activity, PlannerActivity::class.java)) },
+            top = 14,
         )
         val chart = content.card(top = 12) {
             text(context.getString(R.string.activity_this_week), M.attr.textAppearanceTitleMedium, R.attr.onStage)
@@ -128,20 +139,10 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
             }
             add(top)
             for ((name, count) in counts) {
-                val line = context.column {
-                    val words = LinearLayout(context)
-                    words.addView(context.column { text(name) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                    words.addView(context.column { text(context.getString(R.string.log_times, count), M.attr.textAppearanceTitleSmall) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-                    add(words)
-                    add(ProgressLine(context).apply { color = this@column.color(androidx.appcompat.R.attr.colorPrimary); fraction = count.toFloat() / counts[0].second }, top = 6, height = context.dp(6))
-                }
-                line.minimumHeight = context.dp(48)
-                line.gravity = Gravity.CENTER_VERTICAL
-                line.setOnClickListener {
+                barRow(name, context.getString(R.string.log_times, count), count.toFloat() / counts[0].second) {
                     label = name
                     segments.select(1)
                 }
-                add(line, top = 4)
             }
         }
     }
@@ -150,7 +151,7 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
     private fun LinearLayout.rings(stats: RecordStats) {
         val goal = prefs.weeklyGoalMinutes
         val list = listOfNotNull(
-            Ring(context.getString(R.string.ring_goal), of(minutes(stats.weekMinutes), minutes(goal.toFloat())), stats.weekMinutes / goal.coerceAtLeast(1), color(androidx.appcompat.R.attr.colorPrimary)).takeIf { goal > 0 },
+            Ring(context.getString(R.string.ring_goal), of(minutesText(stats.weekMinutes), minutesText(goal.toFloat())), stats.weekMinutes / goal.coerceAtLeast(1), color(androidx.appcompat.R.attr.colorPrimary)).takeIf { goal > 0 },
             Ring(context.getString(R.string.ring_days), of(stats.weekDays.toString(), "7"), stats.weekDays / 7f, context.getColor(R.color.ring_days)),
             Ring(context.getString(R.string.ring_tasks), of(stats.weekTasksDone.toString(), stats.weekTasksGiven.toString()), stats.weekTasksDone.toFloat() / stats.weekTasksGiven.coerceAtLeast(1), context.getColor(R.color.ring_tasks)).takeIf { stats.weekTasksGiven > 0 },
         )
@@ -158,7 +159,7 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
         line.addView(RingsView(context, list), LinearLayout.LayoutParams(context.dp(124), context.dp(124)))
         line.addView(
             context.column {
-                text(minutes(stats.weekMinutes), M.attr.textAppearanceHeadlineSmall)
+                text(minutesText(stats.weekMinutes), M.attr.textAppearanceHeadlineSmall)
                 soft(context.getString(R.string.activity_this_week), top = 0)
                 for ((i, ring) in list.withIndex()) {
                     val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -216,7 +217,7 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
             } else {
                 list!!.divider()
             }
-            list!!.session(r)
+            list!!.sessionRow(r, zone) { sheet.show(r) }
         }
         if (records.size > shown) {
             content.button(activity.getString(R.string.show_more), kind = Kind.TEXT) {
@@ -233,96 +234,6 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
-    }
-
-    /** Small cards side by side: an icon, a number and what it counts. */
-    private fun LinearLayout.statLine(vararg items: Triple<String, Int, Pair<Int, Hue>>) {
-        val line = LinearLayout(context)
-        line.isBaselineAligned = false
-        items.forEachIndexed { i, (value, label, look) ->
-            val (icon, hue) = look
-            val card = context.makeCard(padding = 14) {
-                addView(context.badge(icon, size = 36).apply {
-                    (background as GradientDrawable).setColor(context.getColor(hue.fill))
-                    imageTintList = ColorStateList.valueOf(context.getColor(hue.ink))
-                })
-                text(value, M.attr.textAppearanceTitleMedium, top = 10, lines = 1)
-                text(context.getString(label), M.attr.textAppearanceBodySmall, M.attr.colorOnSurfaceVariant, lines = 2)
-            }
-            line.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = context.dp(10) })
-        }
-        add(line, top = 12)
-    }
-
-    private fun LinearLayout.session(r: SessionRecord) {
-        val wave = TimelineView(context).apply { setTimeline(shape(r)) }
-        val root = context.column(6) {
-            val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(r.startedAt).atZone(zone))
-            text(listOf(TrainingLog.face(r.feeling), r.title.ifBlank { context.getString(R.string.records_untitled) }).filter { it.isNotEmpty() }.joinToString("  "), M.attr.textAppearanceTitleSmall, lines = 1)
-            soft(listOfNotNull(time.takeIf { !r.byHand }, Durations.short(r.activeSeconds), if (r.byHand) context.getString(R.string.log_by_hand) else context.getString(R.string.records_average, r.averageLevel)).joinToString(" · "), top = 0)
-            if (r.labels.isNotEmpty()) text(r.labels.joinToString(" · "), M.attr.textAppearanceLabelMedium, androidx.appcompat.R.attr.colorPrimary, top = 4)
-            if (r.note.isNotEmpty()) soft(r.note, top = 2, lines = 2)
-            if (r.steps.isNotEmpty()) add(wave, top = 6, height = context.dp(28))
-        }
-        root.isClickable = true
-        root.setOnClickListener { details(r) }
-        add(root)
-    }
-
-    private fun shape(r: SessionRecord) = Timeline(r.steps.map { TimelineSegment(it.mode, it.seconds) }, Timeline.Ending.STOPS)
-
-    private fun details(r: SessionRecord) {
-        val dialog = BottomSheetDialog(activity)
-        val program = r.toProgram()
-        dialog.setContentView(
-            activity.column(24) {
-                text(r.title.ifBlank { context.getString(R.string.records_untitled) }, M.attr.textAppearanceHeadlineSmall)
-                soft(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(Instant.ofEpochMilli(r.startedAt).atZone(zone)))
-                if (r.steps.isNotEmpty()) add(TimelineView(context).apply { setTimeline(shape(r)) }, top = 16, height = context.dp(72))
-                val lines = listOfNotNull(
-                    context.getString(R.string.records_active) to Durations.short(r.activeSeconds),
-                    (context.getString(R.string.records_whole) to Durations.short(r.totalSeconds)).takeIf { r.totalSeconds > r.activeSeconds + 5 },
-                    (context.getString(R.string.records_average_label) to String.format(Locale.getDefault(), "%.1f", r.averageLevel)).takeIf { !r.byHand },
-                    (context.getString(R.string.records_peak) to prefs.modeNames.mode(r.peakLevel)).takeIf { !r.byHand },
-                    (context.getString(R.string.records_ended) to r.end.label).takeIf { !r.byHand },
-                    (context.getString(R.string.records_tasks) to "${r.tasksDone} / ${r.tasksGiven}").takeIf { r.tasksGiven > 0 },
-                )
-                for ((label, value) in lines) {
-                    val row = LinearLayout(context)
-                    row.addView(context.column { soft(label, top = 0) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                    row.addView(context.column { text(value) })
-                    row.getChildAt(1).layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                    add(row, top = 10)
-                }
-                if (r.noted) {
-                    text(listOf(TrainingLog.face(r.feeling), r.labels.joinToString(" · ")).filter { it.isNotEmpty() }.joinToString("  "), M.attr.textAppearanceTitleSmall, top = 16)
-                    if (r.note.isNotEmpty()) text(r.note, top = 4)
-                }
-                button(context.getString(if (r.noted) R.string.log_edit else R.string.log_note_it), R.drawable.ic_edit, Kind.TONAL, top = 18) {
-                    dialog.dismiss()
-                    TrainingLog.edit(activity, r)
-                }
-                if (program != null) {
-                    buttons(
-                        context.makeButton(context.getString(R.string.scene_save_program), kind = Kind.TONAL) {
-                            ProgramStore(activity).save(null, program)
-                            dialog.dismiss()
-                            Snackbar.make(view, context.getString(R.string.scene_saved, program.name), Snackbar.LENGTH_SHORT).show()
-                        },
-                        context.makeButton(context.getString(R.string.records_again), R.drawable.ic_play) {
-                            gate.run(needsBluetooth = true) { RemoteCommands.start(activity, program) }
-                            dialog.dismiss()
-                        },
-                        top = 20,
-                    )
-                }
-                button(context.getString(R.string.delete), R.drawable.ic_delete, Kind.TEXT, top = 4) {
-                    store.delete(r.id)
-                    dialog.dismiss()
-                }
-            },
-        )
-        dialog.show()
     }
 
     private fun askGoal() = Dialogs.number(
@@ -343,8 +254,6 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
         LocalDate.now(zone).minusDays(1) -> activity.getString(R.string.yesterday)
         else -> DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(d)
     }
-
-    private fun minutes(value: Float): String = Durations.short((value * 60).roundToInt().let { if (it >= 60) it / 60 * 60 else it })
 
     private companion object {
         const val PAGE = 30

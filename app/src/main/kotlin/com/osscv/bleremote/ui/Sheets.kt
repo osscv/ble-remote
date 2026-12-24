@@ -7,40 +7,41 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
-import com.osscv.bleremote.ai.Assistant
-import com.osscv.bleremote.ai.AiSetup
-import com.osscv.bleremote.core.GenStyle
-import com.osscv.bleremote.core.SceneGenerator
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
+import com.osscv.bleremote.R
+import com.osscv.bleremote.ai.AiSetup
+import com.osscv.bleremote.ai.Assistant
+import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.core.Durations
+import com.osscv.bleremote.core.GenStyle
+import com.osscv.bleremote.core.Origin
+import com.osscv.bleremote.core.Pace
+import com.osscv.bleremote.core.Preset
+import com.osscv.bleremote.core.ProgramLength
+import com.osscv.bleremote.core.ProgramSpec
+import com.osscv.bleremote.core.RunPlan
+import com.osscv.bleremote.core.Scene
+import com.osscv.bleremote.core.SceneGenerator
+import com.osscv.bleremote.core.SceneInfo
+import com.osscv.bleremote.core.SceneTuning
+import com.osscv.bleremote.core.StatusFormatter
+import com.osscv.bleremote.core.Strength
+import com.osscv.bleremote.core.withName
+import com.osscv.bleremote.data.Prefs
+import com.osscv.bleremote.data.ProgramStore
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.random.Random
-import com.osscv.bleremote.control.RemoteCommands
-import com.osscv.bleremote.core.Pace
-import com.osscv.bleremote.core.Preset
-import com.osscv.bleremote.core.ProgramLength
-import com.osscv.bleremote.core.ProgramSpec
-import com.osscv.bleremote.core.Scene
-import com.osscv.bleremote.core.SceneInfo
-import com.osscv.bleremote.core.SceneTuning
-import com.osscv.bleremote.core.Strength
-import com.osscv.bleremote.data.ProgramStore
-import com.google.android.material.button.MaterialButtonToggleGroup
-import com.osscv.bleremote.R
-import com.osscv.bleremote.core.Durations
-import com.osscv.bleremote.core.RunPlan
-import com.osscv.bleremote.core.StatusFormatter
-import com.osscv.bleremote.core.withName
-import com.osscv.bleremote.data.Prefs
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.ChipGroup
 
 /** Bottom sheets used on the main screen. */
 object Sheets {
@@ -185,7 +186,7 @@ object Sheets {
             it.confirmTap()
             val spec = current()
             gate.run(needsBluetooth = true) {
-                RemoteCommands.start(activity, spec)
+                RemoteCommands.start(activity, spec, Origin.PROGRAM)
                 dialog.dismiss()
             }
         }
@@ -325,7 +326,7 @@ object Sheets {
             val spec = current ?: return@setOnClickListener
             it.confirmTap()
             gate.run(needsBluetooth = true) {
-                RemoteCommands.start(activity, spec)
+                RemoteCommands.start(activity, spec, Origin.PROGRAM)
                 dialog.dismiss()
             }
         }

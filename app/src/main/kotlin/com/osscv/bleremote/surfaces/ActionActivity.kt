@@ -7,6 +7,9 @@ import android.os.Bundle
 import android.widget.Toast
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.control.Targets
+import com.osscv.bleremote.core.Origin
+import com.osscv.bleremote.core.StartTarget
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.remoteController
 import com.osscv.bleremote.ui.MainActivity
@@ -23,6 +26,7 @@ class ActionActivity : Activity() {
         when (intent?.action) {
             ACTION_STOP -> if (!RemoteCommands.stop(this)) openApp()
             ACTION_FAVOURITE -> startFavourite()
+            ACTION_PLAN -> startPlan(intent.getIntExtra(EXTRA_ID, 0))
         }
         finish()
     }
@@ -35,8 +39,15 @@ class ActionActivity : Activity() {
                 Toast.makeText(this, R.string.bt_off_title, Toast.LENGTH_SHORT).show()
                 openApp()
             }
-            !RemoteCommands.start(this, Prefs(this).favourite) -> openApp()
+            !RemoteCommands.start(this, Prefs(this).favourite, Origin.MODES) -> openApp()
         }
+    }
+
+    private fun startPlan(id: Int) {
+        getSystemService(android.app.NotificationManager::class.java).cancel(1_000 + id)
+        val alarm = Prefs(this).alarms.firstOrNull { it.id == id }
+        val program = alarm?.let { a -> StartTarget.decode(a.target)?.let { Targets.resolve(this, it) }?.let { a.program(it, a.label.ifBlank { getString(R.string.alarm_title) }) } }
+        if (program == null || !remoteController.hasPermission() || !RemoteCommands.start(this, program, Origin.AUTOMATIC)) openApp()
     }
 
     private fun openApp() {
@@ -45,6 +56,8 @@ class ActionActivity : Activity() {
 
     companion object {
         const val ACTION_STOP = "com.osscv.bleremote.action.TAP_STOP"
+        const val ACTION_PLAN = "com.osscv.bleremote.action.TAP_PLAN"
+        const val EXTRA_ID = "alarm"
         const val ACTION_FAVOURITE = "com.osscv.bleremote.action.TAP_FAVOURITE"
 
         fun intent(context: Context, action: String): Intent =

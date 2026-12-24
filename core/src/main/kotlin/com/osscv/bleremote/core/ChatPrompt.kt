@@ -4,12 +4,14 @@ package com.osscv.bleremote.core
 object ChatPrompt {
 
     /** [lines] is the conversation before [said]; [about] what may be known about the person; [facts] what the records show. */
-    fun build(who: Persona, about: String?, facts: String?, lines: List<ChatLine>, said: String, short: Boolean = false): String = buildString {
+    fun build(who: Persona, about: String?, facts: String?, lines: List<ChatLine>, said: String, short: Boolean = false, skills: List<Skill> = emptyList(), rules: List<Rule> = emptyList()): String = buildString {
         val room = if (short) 250 else 800
         appendLine(who.prompt().take(room))
         appendLine("You talk with a person inside an app that plays patterns with levels 1 (gentle) to ${Command.MODE_COUNT} (strong) on their remote.")
         appendLine("Stay in character. Answer in one to three short sentences, warm and natural, and often end with a small question.")
         appendLine("You cannot start or change anything yourself. If they want that, tell them to just say it, for example \"play mode 3\" or \"make me something calm\".")
+        RuleBook.prompt(rules, short)?.let(::appendLine)
+        SkillPicker.prompt(SkillPicker.pick(skills, said), short)?.let(::appendLine)
         about?.let { appendLine("About the person: ${it.take(room)}") }
         facts?.let { appendLine("Their records: ${it.take(room)}") }
         appendLine()

@@ -19,7 +19,13 @@ data class GuideStyle(
     val place: PlaceMode? = null,
     val tasks: Boolean = false,
     val taskReward: Boolean = false,
-)
+    /** Skills the guide may use, and the person's rules. */
+    val skills: List<Skill> = emptyList(),
+    val rules: List<Rule> = emptyList(),
+) {
+    /** What the rules come down to; kept by the session itself, not left to a model. */
+    val limits: RuleLimits by lazy { RuleBook.limits(rules) }
+}
 
 /** What the guide makes of the situation, for the card on screen. */
 data class GuideAnalysis(val noticed: List<String>, val doing: String, val why: String)
@@ -61,7 +67,7 @@ data class GuideOpening(val level: Int, val pattern: GuidePattern, val speed: Gu
                 level = start.coerceAtMost(ceiling),
                 pattern = chosen,
                 speed = brief?.speed ?: speed,
-                minutes = brief?.minutes ?: minutes,
+                minutes = style.limits.minutes(brief?.minutes ?: minutes),
                 ceiling = ceiling.coerceAtMost(limit),
                 arc = brief?.arc ?: if (calm) Arc.STEADY else if (mood == Mood.BORED) Arc.SURPRISE else Arc.BUILD,
             )
@@ -69,10 +75,10 @@ data class GuideOpening(val level: Int, val pattern: GuidePattern, val speed: Gu
 
         /** The lowest of all limits the person set. */
         fun limit(style: GuideStyle): Int =
-            minOf(style.persona.maxLevel, style.place?.maxLevel ?: Command.MODE_COUNT, style.brief?.maxLevel ?: Command.MODE_COUNT)
+            minOf(style.persona.maxLevel, style.place?.maxLevel ?: Command.MODE_COUNT, style.brief?.maxLevel ?: Command.MODE_COUNT, style.limits.maxLevel)
 
         fun avoided(style: GuideStyle): Set<GuidePattern> =
-            style.brief?.avoid.orEmpty() + style.notes.filter { it.kind == MemoryKind.DISLIKE }.flatMap { note ->
+            style.brief?.avoid.orEmpty() + style.limits.avoid + style.notes.filter { it.kind == MemoryKind.DISLIKE }.flatMap { note ->
                 GuidePattern.entries.filter { note.text.contains(it.label.trimEnd('s'), ignoreCase = true) }
             }
 

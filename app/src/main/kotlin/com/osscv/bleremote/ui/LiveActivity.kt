@@ -20,11 +20,17 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.R as M
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
-import com.osscv.bleremote.control.points
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.control.Targets
+import com.osscv.bleremote.control.points
 import com.osscv.bleremote.core.CadenceMeter
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.DrawnLoop
@@ -32,6 +38,7 @@ import com.osscv.bleremote.core.Durations
 import com.osscv.bleremote.core.LevelStabilizer
 import com.osscv.bleremote.core.LiveLevels
 import com.osscv.bleremote.core.LiveRecorder
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.Points
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.Scenes
@@ -44,14 +51,8 @@ import com.osscv.bleremote.feelsMovement
 import com.osscv.bleremote.hasTouch
 import com.osscv.bleremote.sense.LoudnessMeter
 import com.osscv.bleremote.sense.SpeechListener
-import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
-import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import com.google.android.material.R as M
 
 /**
  * Live control: the level follows a finger, a drawing, the phone's tilt, sound, walking
@@ -384,7 +385,7 @@ class LiveActivity : BaseActivity() {
         if (SessionStore.gate.mayContinue(session)) return
         gate.run(needsBluetooth = true) {
             sentLevel = LiveLevels.PAUSED
-            session = RemoteCommands.open(this, live(LiveLevels.PAUSED))
+            session = RemoteCommands.open(this, live(LiveLevels.PAUSED), Origin.LIVE)
             if (session == 0L) running = false
             // A level that came in while permissions were being asked for.
             pendingLevel?.let(::onLevel)
@@ -483,8 +484,8 @@ class LiveActivity : BaseActivity() {
             VoiceAction.More -> voiceLevel((current + 1).coerceIn(1, LiveLevels.MAX))
             VoiceAction.Less -> voiceLevel((current - 1).coerceAtLeast(1))
             is VoiceAction.Level -> voiceLevel(action.level)
-            is VoiceAction.Play -> Targets.resolve(this, action.target)?.let { session = RemoteCommands.open(this, it) }
-            is VoiceAction.Scene -> Scenes.byId(action.id)?.let { session = RemoteCommands.open(this, it.spec) }
+            is VoiceAction.Play -> Targets.resolve(this, action.target)?.let { session = RemoteCommands.open(this, it, Origin.LIVE) }
+            is VoiceAction.Scene -> Scenes.byId(action.id)?.let { session = RemoteCommands.open(this, it.spec, Origin.LIVE) }
         }
     }
 
@@ -496,7 +497,7 @@ class LiveActivity : BaseActivity() {
         if (SessionStore.gate.mayContinue(session)) {
             RemoteCommands.update(this, live(level), session)
         } else if (level > 0) {
-            session = RemoteCommands.open(this, live(level))
+            session = RemoteCommands.open(this, live(level), Origin.LIVE)
         }
     }
 

@@ -1,11 +1,13 @@
 package com.osscv.bleremote.control
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.osscv.bleremote.ble.LegacyAdvertiser
 import com.osscv.bleremote.core.DeviceId
 import com.osscv.bleremote.core.DeviceKind
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.ProgramCodec
 import com.osscv.bleremote.core.ProgramSpec
@@ -33,17 +35,17 @@ object RemoteCommands {
      * [deviceId] defaults to the one in Settings. Returns false if the service could not
      * be started. Sources that keep sending by themselves use [open] and [update].
      */
-    fun start(context: Context, program: ProgramSpec, deviceId: DeviceId? = null): Boolean =
-        open(context, program, deviceId) != 0L
+    fun start(context: Context, program: ProgramSpec, origin: Origin = Origin.OTHER, deviceId: DeviceId? = null): Boolean =
+        open(context, program, origin, deviceId) != 0L
 
     /** Like [start], but returns the session id that [update] needs (0 if it failed). */
-    fun open(context: Context, program: ProgramSpec, deviceId: DeviceId? = null): Long {
+    fun open(context: Context, program: ProgramSpec, origin: Origin = Origin.OTHER, deviceId: DeviceId? = null): Long {
         val problem = program.validate()
         if (problem != null) {
             SessionStore.setError(problem)
             return 0
         }
-        val intent = playIntent(context, program)
+        val intent = playIntent(context, program).putExtra(RunService.EXTRA_ORIGIN, origin.name)
         if (deviceId != null) intent.putExtra(RunService.EXTRA_DEVICE_ID, deviceId.hex)
         return if (launch(context, intent)) SessionStore.gate.open() else 0
     }
@@ -63,14 +65,32 @@ object RemoteCommands {
             .putExtra(RunService.EXTRA_PROGRAM, ProgramCodec.encode(program))
 
     /** Starts a mode (with the saved timer settings) or a saved program. */
-    fun start(context: Context, target: StartTarget): Boolean {
+    fun start(context: Context, target: StartTarget, origin: Origin = Origin.OTHER): Boolean {
         val program = Targets.resolve(context, target)
         if (program == null) {
             SessionStore.setError("That program no longer exists")
             return false
         }
-        return start(context, program)
+        return start(context, program, origin)
     }
+
+    /**
+     * For when it has to be quick: STOP, everybody else out, nothing starts by itself for an
+     * hour, and the app is closed and gone from the recent apps.
+     */
+    fun emergency(context: Context) {
+        SessionStore.gate.stopping()
+        Prefs(context).quietUntil = System.currentTimeMillis() + QUIET_AFTER_EMERGENCY_MS
+        deliver(context, Intent(context, RunService::class.java).setAction(RunService.ACTION_EMERGENCY))
+        close(context)
+    }
+
+    /** Closes every screen of the app; what the service does goes on. */
+    fun close(context: Context) {
+        runCatching { context.getSystemService(ActivityManager::class.java).appTasks.forEach { it.finishAndRemoveTask() } }
+    }
+
+    private const val QUIET_AFTER_EMERGENCY_MS = 60 * 60_000L
 
     /**
      * Ends any session: STOP is advertised for about 3 seconds, then advertising stops. It

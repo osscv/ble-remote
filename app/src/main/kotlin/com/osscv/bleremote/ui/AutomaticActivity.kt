@@ -87,7 +87,7 @@ class AutomaticActivity : ScreenActivity(R.string.auto_title) {
         val list = Scheduler.all(this).sortedWith(compareBy({ it.hour }, { it.minute }))
         content.header(getString(R.string.alarms), getString(R.string.alarm_add), R.drawable.ic_add, top = 4) {
             if (list.size >= Alarms.MAX) return@header
-            edit(Alarm(Alarms.newId(list), 7, 0, target = StartTarget.Mode(3).encode(), gentle = true, minutes = 15), isNew = true)
+            AlarmSheet.edit(this, gate, Alarm(Alarms.newId(list), 7, 0, target = StartTarget.Mode(3).encode(), gentle = true, minutes = 15), isNew = true, ::render)
         }
         prefs.scheduleNotice?.let { notice ->
             content.card(top = 4, fill = M.attr.colorErrorContainer, onClick = { prefs.scheduleNotice = null; render() }) {
@@ -119,7 +119,7 @@ class AutomaticActivity : ScreenActivity(R.string.auto_title) {
                 row.title.setTextAppearance(M.style.TextAppearance_Material3_HeadlineSmall)
                 row.title.alpha = if (alarm.enabled) 1f else 0.5f
                 row.root.isClickable = true
-                row.root.setOnClickListener { edit(alarm, isNew = false) }
+                row.root.setOnClickListener { AlarmSheet.edit(this@AutomaticActivity, gate, alarm, isNew = false, ::render) }
             }
         }
         Alarms.next(list, ZonedDateTime.now())?.let { (_, at) ->
@@ -140,6 +140,7 @@ class AutomaticActivity : ScreenActivity(R.string.auto_title) {
     ).joinToString(" · ")
 
     private fun dayText(alarm: Alarm): String = when {
+        alarm.day != null -> AlarmSheet.day(this, alarm.day!!)
         !alarm.repeats -> getString(R.string.alarm_once)
         alarm.days.isEmpty() || alarm.days.size == 7 -> getString(R.string.every_day)
         alarm.days == setOf(1, 2, 3, 4, 5) -> getString(R.string.weekdays)
@@ -149,97 +150,8 @@ class AutomaticActivity : ScreenActivity(R.string.auto_title) {
 
     private fun span(d: Duration): String = Durations.short((d.toMinutes().toInt() + 1) * 60)
 
-    private fun time(hour: Int, minute: Int): String =
-        DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a").format(LocalTime.of(hour, minute))
+    private fun time(hour: Int, minute: Int) = AlarmSheet.time(this, hour, minute)
 
-    /** Everything about one alarm: when, which days, what plays, for how long and how it starts. */
-    private fun edit(start: Alarm, isNew: Boolean) {
-        var alarm = start
-        val dialog = BottomSheetDialog(this)
-        val page = column(24)
-        fun build() {
-            page.removeAllViews()
-            val clock = page.text(time(alarm.hour, alarm.minute), M.attr.textAppearanceDisplaySmall)
-            clock.isClickable = true
-            clock.contentDescription = getString(R.string.schedule_pick_time)
-            clock.setOnClickListener {
-                val picker = MaterialTimePicker.Builder()
-                    .setTimeFormat(if (DateFormat.is24HourFormat(this)) TimeFormat.CLOCK_24H else TimeFormat.CLOCK_12H)
-                    .setHour(alarm.hour).setMinute(alarm.minute)
-                    .setTitleText(R.string.schedule_pick_time)
-                    .build()
-                picker.addOnPositiveButtonClickListener {
-                    alarm = alarm.copy(hour = picker.hour, minute = picker.minute)
-                    build()
-                }
-                picker.show(supportFragmentManager, "time")
-            }
-            page.soft(getString(R.string.alarm_tap_time), top = 0)
-
-            page.text(getString(R.string.alarm_days), M.attr.textAppearanceTitleMedium, top = 16)
-            val days = page.chips()
-            for (d in DayOfWeek.entries) {
-                val chip = layoutInflater.inflate(R.layout.item_choice_chip, days, false) as com.google.android.material.chip.Chip
-                chip.text = d.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-                chip.isChecked = alarm.repeats && (alarm.days.isEmpty() || d.value in alarm.days)
-                chip.setOnClickListener {
-                    val now = if (alarm.repeats && alarm.days.isEmpty()) (1..7).toSet() else if (alarm.repeats) alarm.days else emptySet()
-                    val next = if (d.value in now) now - d.value else now + d.value
-                    alarm = alarm.copy(days = next, repeats = next.isNotEmpty())
-                }
-                days.addView(chip)
-            }
-            page.soft(getString(R.string.alarm_days_help), top = 0)
-
-            val target = StartTarget.decode(alarm.target) ?: StartTarget.DEFAULT
-            page.card(top = 14, padding = 10) {
-                row(R.drawable.ic_play, getString(R.string.alarm_plays), Targets.label(context, target)) {
-                    pickTarget(target) { alarm = alarm.copy(target = it.encode()); build() }
-                }
-                divider()
-                row(R.drawable.ic_timer, getString(R.string.length_title), if (alarm.minutes == 0) getString(R.string.length_as_designed) else Durations.short(alarm.minutes * 60)) {
-                    Dialogs.number(context, getString(R.string.length_play_for), alarm.minutes, 0..240, getString(R.string.minutes_suffix)) { alarm = alarm.copy(minutes = it); build() }
-                }
-                divider()
-                row(R.drawable.ic_edit, getString(R.string.alarm_label), alarm.label.ifBlank { getString(R.string.alarm_label_none) }) {
-                    Dialogs.text(context, getString(R.string.alarm_label), alarm.label, getString(R.string.alarm_label)) { alarm = alarm.copy(label = it); build() }
-                }
-            }
-            if (target is StartTarget.Mode) {
-                page.switchRow(R.drawable.ic_trending_up, getString(R.string.alarm_gentle), getString(R.string.alarm_gentle_text), alarm.gentle, top = 8) { alarm = alarm.copy(gentle = it) }
-            }
-            page.switchRow(R.drawable.ic_phone, getString(R.string.alarm_phone), getString(R.string.alarm_phone_text), alarm.phoneToo) { alarm = alarm.copy(phoneToo = it) }
-            val save = makeButton(getString(R.string.save), R.drawable.ic_check) {
-                // The start happens in the background, so the Bluetooth permission is needed now.
-                gate.run(needsBluetooth = false) { change(alarm.copy(enabled = true)) }
-                dialog.dismiss()
-            }
-            val other = makeButton(getString(if (isNew) android.R.string.cancel else R.string.delete), kind = Kind.OUTLINED) {
-                if (!isNew) {
-                    Scheduler.remove(this, alarm.id)
-                    render()
-                }
-                dialog.dismiss()
-            }
-            page.buttons(other, save, top = 16)
-        }
-        build()
-        dialog.setContentView(androidx.core.widget.NestedScrollView(this).apply { addView(page) })
-        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        dialog.show()
-    }
-
-    private fun pickTarget(current: StartTarget, onPick: (StartTarget) -> Unit) {
-        val options = Targets.options(this)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.alarm_plays)
-            .setSingleChoiceItems(options.map { it.second }.toTypedArray(), options.indexOfFirst { it.first == current }) { dialog, which ->
-                onPick(options[which].first)
-                dialog.dismiss()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
 
     private fun openExactAlarmSettings() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -292,7 +204,7 @@ class AutomaticActivity : ScreenActivity(R.string.auto_title) {
             }
             if (kind == AutoTrigger.NOISE || !prefs.autoFollowPace) {
                 row(R.drawable.ic_play, getString(R.string.alarm_plays), Targets.label(context, prefs.autoTarget), top = 4) {
-                    pickTarget(prefs.autoTarget) { prefs.autoTarget = it; render() }
+                    AlarmSheet.pickTarget(this@AutomaticActivity, prefs.autoTarget) { prefs.autoTarget = it; render() }
                 }
             }
             text(getString(if (kind == AutoTrigger.NOISE) R.string.auto_quiet else R.string.auto_still), M.attr.textAppearanceTitleMedium, top = 14)

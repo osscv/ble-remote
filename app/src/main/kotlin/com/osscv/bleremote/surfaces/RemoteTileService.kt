@@ -9,6 +9,7 @@ import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.control.Targets
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.StatusFormatter
@@ -56,7 +57,7 @@ class RemoteTileService : TileService() {
             openFallback(ActionActivity.ACTION_FAVOURITE)
             return
         }
-        act(ActionActivity.ACTION_FAVOURITE) { RemoteCommands.start(this, Prefs(this).favourite) }
+        act(ActionActivity.ACTION_FAVOURITE) { RemoteCommands.start(this, Prefs(this).favourite, Origin.MODES) }
     }
 
     /** Tries [direct]; if the system refuses a background start, goes through [ActionActivity]. */
@@ -82,7 +83,7 @@ class RemoteTileService : TileService() {
         val prefs = Prefs(this)
         val active = state.phase !is SessionPhase.Idle
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = getString(R.string.app_name)
+        tile.label = Disguise.name(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = when {
                 active -> StatusFormatter.headline(state.phase, prefs.modeNames, prefs.discreetNotifications)

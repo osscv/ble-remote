@@ -38,7 +38,7 @@ class LegalActivity : ScreenActivity(R.string.privacy_title) {
 
     companion object {
         /** Goes up when the terms or the policy change in a way the person should see. */
-        const val VERSION = 1
+        const val VERSION = 2
         private const val EXTRA_TERMS = "terms"
 
         fun show(context: Context, terms: Boolean) = context.startActivity(Intent(context, LegalActivity::class.java).putExtra(EXTRA_TERMS, terms))

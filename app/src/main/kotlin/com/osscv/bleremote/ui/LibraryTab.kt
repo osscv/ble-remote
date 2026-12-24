@@ -8,8 +8,14 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.widget.NestedScrollView
+import com.google.android.material.R as M
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.Scene
 import com.osscv.bleremote.core.SceneCategory
@@ -19,11 +25,6 @@ import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
-import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.R as M
 
 /** Ready-made scenes and the person's own programs. */
 class LibraryTab(private val activity: MainActivity, private val gate: CommandGate) {
@@ -167,7 +168,7 @@ class LibraryTab(private val activity: MainActivity, private val gate: CommandGa
             contentDescription = activity.getString(R.string.start_program, scene.title)
             setOnClickListener {
                 it.confirmTap()
-                gate.run(needsBluetooth = true) { RemoteCommands.start(activity, scene.spec) }
+                gate.run(needsBluetooth = true) { RemoteCommands.start(activity, scene.spec, Origin.PROGRAM) }
             }
         }
         return card
@@ -208,7 +209,7 @@ class LibraryTab(private val activity: MainActivity, private val gate: CommandGa
                 contentDescription = activity.getString(R.string.start_program, spec.name)
                 setOnClickListener {
                     it.confirmTap()
-                    gate.run(needsBluetooth = true) { RemoteCommands.start(activity, spec) }
+                    gate.run(needsBluetooth = true) { RemoteCommands.start(activity, spec, Origin.PROGRAM) }
                 }
             }
             programs.addView(card)

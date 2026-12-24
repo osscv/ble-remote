@@ -28,6 +28,17 @@ enum class DataKind(val label: String, val dated: Boolean) {
     PERSONAS("Characters", false),
     PLACES("Places", false),
     NAMES("Mode names", false),
+    SKILLS("Skills and rules for the AI", false),
+    DEVICES("My devices", false),
+
+    /** The spots and ways inside the records; the records themselves stay. */
+    LOCATIONS("Where it was", true),
+    ;
+
+    companion object {
+        /** What leaves the phone unless the person asks for more. */
+        val usual: Set<DataKind> = entries.toSet() - LOCATIONS
+    }
 }
 
 /**
@@ -49,6 +60,9 @@ data class UserData(
     val places: List<PlaceMode> = emptyList(),
     val modeNames: Map<Int, String> = emptyMap(),
     val modeNamesAt: Long = 0,
+    val skills: List<Skill> = emptyList(),
+    val rules: List<Rule> = emptyList(),
+    val devices: List<KnownDevice> = emptyList(),
     /** Deleted things and when, so they do not come back from another device. */
     val deleted: Map<String, Long> = emptyMap(),
 ) {
@@ -61,19 +75,25 @@ data class UserData(
         DataKind.PERSONAS -> personas.count { !it.builtIn || it.changedAt > 0 }
         DataKind.PLACES -> places.count { !it.builtIn || it.changedAt > 0 }
         DataKind.NAMES -> modeNames.size
+        DataKind.SKILLS -> skills.count { !it.builtIn || it.changedAt > 0 } + rules.size
+        DataKind.DEVICES -> devices.size
+        DataKind.LOCATIONS -> records.count { it.located } + places.count { it.spot != null }
     }
 
     fun only(kinds: Set<DataKind>): UserData = UserData(
         savedAt = savedAt,
-        records = if (DataKind.RECORDS in kinds) records else emptyList(),
+        records = if (DataKind.RECORDS in kinds) records.map { if (DataKind.LOCATIONS in kinds) it else it.withoutLocation() } else emptyList(),
         chats = if (DataKind.CHATS in kinds) chats else emptyList(),
         memory = if (DataKind.MEMORY in kinds) memory else emptyList(),
         usage = if (DataKind.USAGE in kinds) usage else emptyList(),
         programs = if (DataKind.PROGRAMS in kinds) programs else emptyList(),
         personas = if (DataKind.PERSONAS in kinds) personas else emptyList(),
-        places = if (DataKind.PLACES in kinds) places else emptyList(),
+        places = if (DataKind.PLACES in kinds) places.map { if (DataKind.LOCATIONS in kinds) it else it.copy(spot = null) } else emptyList(),
         modeNames = if (DataKind.NAMES in kinds) modeNames else emptyMap(),
         modeNamesAt = if (DataKind.NAMES in kinds) modeNamesAt else 0,
+        skills = if (DataKind.SKILLS in kinds) skills else emptyList(),
+        rules = if (DataKind.SKILLS in kinds) rules else emptyList(),
+        devices = if (DataKind.DEVICES in kinds) devices else emptyList(),
         deleted = deleted.filterKeys { key -> kinds.any { key.startsWith(prefix(it)) } },
     )
 
@@ -90,13 +110,18 @@ data class UserData(
         fun <T> List<T>.keep(kind: DataKind, id: (T) -> String, matches: (T) -> Boolean): List<T> =
             if (kind !in kinds) this else filterNot { item -> matches(item).also { if (it) gone[prefix(kind) + id(item)] = now } }
         val next = copy(
-            records = records.keep(DataKind.RECORDS, { it.id }) { hit(day(it.startedAt)) },
+            records = records.keep(DataKind.RECORDS, { it.id }) { hit(day(it.startedAt)) }
+                .map { if (DataKind.LOCATIONS in kinds && it.located && hit(day(it.startedAt))) it.withoutLocation().copy(changedAt = now) else it },
             chats = chats.keep(DataKind.CHATS, { it.id }) { hit(day(it.changedAt)) },
             memory = memory.keep(DataKind.MEMORY, { it.id }) { hit(day(it.at)) },
             usage = usage.keep(DataKind.USAGE, { it.key }) { hit(LocalDate.parse(it.day)) },
             programs = programs.keep(DataKind.PROGRAMS, { it.id }) { all },
             personas = personas.keep(DataKind.PERSONAS, { it.id }) { all },
-            places = places.keep(DataKind.PLACES, { it.id }) { all },
+            places = places.keep(DataKind.PLACES, { it.id }) { all }
+                .map { if (DataKind.LOCATIONS in kinds && all && it.spot != null) it.copy(spot = null, changedAt = now) else it },
+            skills = skills.keep(DataKind.SKILLS, { it.id }) { all },
+            rules = rules.keep(DataKind.SKILLS, { it.id }) { all },
+            devices = devices.keep(DataKind.DEVICES, { it.id }) { all },
             modeNames = if (DataKind.NAMES in kinds && all) emptyMap() else modeNames,
             modeNamesAt = if (DataKind.NAMES in kinds && all) now else modeNamesAt,
         )
@@ -130,6 +155,9 @@ data class UserData(
                     programs = back(DataKind.PROGRAMS, backup.programs, { it.id }) { it.copy(changedAt = now) },
                     personas = back(DataKind.PERSONAS, backup.personas, { it.id }) { it.copy(changedAt = now) },
                     places = back(DataKind.PLACES, backup.places, { it.id }) { it.copy(changedAt = now) },
+                    skills = back(DataKind.SKILLS, backup.skills, { it.id }) { it.copy(changedAt = now) },
+                    rules = back(DataKind.SKILLS, backup.rules, { it.id }) { it.copy(changedAt = now) },
+                    devices = back(DataKind.DEVICES, backup.devices, { it.id }) { it.copy(changedAt = now) },
                     modeNamesAt = if (backup.modeNames.isNotEmpty() && here.modeNames.isEmpty()) now else backup.modeNamesAt,
                     deleted = emptyMap(),
                 ),
@@ -146,16 +174,23 @@ data class UserData(
             fun <T> join(kind: DataKind, x: List<T>, y: List<T>, id: (T) -> String, at: (T) -> Long, text: (T) -> String): List<T> =
                 (x + y).groupBy(id).map { (_, same) -> same.maxWith(compareBy(at).thenBy(text)) }
                     .filter { (deleted[prefix(kind) + id(it)] ?: -1) < at(it) }
+            val located = (a.records + b.records).filter { it.located }.associateBy { it.id }
             val names = listOf(a, b).maxWith(compareBy<UserData> { it.modeNamesAt }.thenBy { it.modeNames.size }.thenBy { it.modeNames.toString() })
             return UserData(
                 savedAt = maxOf(a.savedAt, b.savedAt),
-                records = join(DataKind.RECORDS, a.records, b.records, { it.id }, { maxOf(it.changedAt, it.startedAt) }, { it.toString() }).sortedWith(compareByDescending<SessionRecord> { it.startedAt }.thenBy { it.id }),
+                records = join(DataKind.RECORDS, a.records, b.records, { it.id }, { maxOf(it.changedAt, it.startedAt) }, { it.toString() })
+                    // A file made without locations does not take away the ones that are here.
+                    .map { r -> if (r.located) r else located[r.id]?.takeIf { it.changedAt >= r.changedAt }?.let { r.copy(spot = it.spot, track = it.track) } ?: r }
+                    .sortedWith(compareByDescending<SessionRecord> { it.startedAt }.thenBy { it.id }),
                 chats = join(DataKind.CHATS, a.chats, b.chats, { it.id }, { it.changedAt }, { it.toString() }).sortedWith(compareByDescending<Chat> { it.changedAt }.thenBy { it.id }),
                 memory = join(DataKind.MEMORY, a.memory, b.memory, { it.id }, { it.at }, { it.toString() }).sortedWith(compareByDescending<MemoryNote> { it.at }.thenBy { it.id }),
                 usage = join(DataKind.USAGE, a.usage, b.usage, { it.key }, { it.changedAt }, { it.toString() }).sortedWith(compareBy<UsageDay> { it.day }.thenBy { it.key }),
                 programs = join(DataKind.PROGRAMS, a.programs, b.programs, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
                 personas = join(DataKind.PERSONAS, a.personas, b.personas, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
                 places = join(DataKind.PLACES, a.places, b.places, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
+                skills = join(DataKind.SKILLS, a.skills, b.skills, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
+                rules = join(DataKind.SKILLS, a.rules, b.rules, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
+                devices = join(DataKind.DEVICES, a.devices, b.devices, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
                 modeNames = names.modeNames,
                 modeNamesAt = names.modeNamesAt,
                 deleted = deleted,
@@ -216,13 +251,16 @@ object DataFile {
         if (data == null || data.format != UserData.FORMAT) return Opened.NotOurs
         return Opened.Data(
             data.copy(
-                records = data.records.filter { it.totalSeconds >= 0 && it.activeSeconds >= 0 && it.peakLevel in 0..Command.MODE_COUNT }.map { it.copy(feeling = it.feeling.coerceIn(0, 5)) },
+                records = data.records.filter { it.totalSeconds >= 0 && it.activeSeconds >= 0 && it.peakLevel in 0..Command.MODE_COUNT }.map { it.copy(feeling = it.feeling.coerceIn(0, 5), spot = it.spot?.takeIf { p -> p.valid }) },
                 chats = data.chats.map(Chat::tidy),
                 memory = data.memory.filter { it.text.isNotBlank() }.map { it.copy(text = it.text.take(Memories.MAX_TEXT)) },
                 usage = data.usage.filter { runCatching { LocalDate.parse(it.day) }.isSuccess },
                 programs = data.programs.filter { it.spec !is ProgramSpec.Live && it.spec.title != null && it.spec.validate() == null },
                 personas = data.personas.map { it.tidy() },
                 places = data.places.map { it.tidy() },
+                skills = data.skills.map { it.tidy() }.filter { it.name.isNotBlank() },
+                rules = data.rules.map { it.copy(text = it.text.trim().take(Rule.MAX_TEXT)) }.filter { it.text.isNotEmpty() }.take(Rule.MAX),
+                devices = data.devices.map { it.copy(name = it.name.trim().take(KnownDevice.MAX_NAME)) }.filter { it.name.isNotEmpty() },
                 modeNames = data.modeNames.filterKeys { it in 1..Command.MODE_COUNT }.mapValues { it.value.trim().take(ModeNames.MAX_LENGTH) }.filterValues { it.isNotEmpty() },
             ),
         )

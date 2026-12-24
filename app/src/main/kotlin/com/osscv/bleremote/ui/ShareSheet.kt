@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.osscv.bleremote.R
 import com.osscv.bleremote.core.Command
+import com.osscv.bleremote.core.OwnWheel
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.RecordCodec
 import com.osscv.bleremote.core.SessionRecord
@@ -91,6 +92,8 @@ object ShareSheet {
     private fun sendFile(activity: Activity, bundle: ShareBundle, name: String) =
         sendText(activity, ShareCodec.toFile(bundle), "ble-remote-$name.json", "application/json")
 
+    fun shareText(activity: Activity, text: String, name: String, type: String) = sendText(activity, text, name, type)
+
     private fun sendText(activity: Activity, text: String, name: String, type: String) {
         val folder = File(activity.cacheDir, "shared").apply { mkdirs() }
         folder.listFiles()?.forEach { it.delete() }
@@ -99,6 +102,19 @@ object ShareSheet {
         send(
             activity,
             Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .also { it.clipData = ClipData.newRawUri(null, uri) },
+        )
+    }
+
+    fun sharePicture(activity: Activity, picture: android.graphics.Bitmap, name: String) {
+        val folder = File(activity.cacheDir, "shared").apply { mkdirs() }
+        folder.listFiles()?.forEach { it.delete() }
+        val file = File(folder, name)
+        file.outputStream().use { picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
+        send(
+            activity,
+            Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 .also { it.clipData = ClipData.newRawUri(null, uri) },
         )
     }
@@ -141,7 +157,8 @@ object ShareSheet {
         val chosen = bundle.programs.toMutableSet()
         var usePersonas = true
         var useChats = true
-        var useNames = bundle.programs.isEmpty() && bundle.personas.isEmpty() && bundle.chats.isEmpty()
+        var useWheels = true
+        var useNames = bundle.programs.isEmpty() && bundle.personas.isEmpty() && bundle.chats.isEmpty() && bundle.wheels.isEmpty()
         var useSettings = false
         var useDevice = false
         dialog.setContentView(
@@ -166,6 +183,7 @@ object ShareSheet {
                             box.setOnCheckedChangeListener { _, on -> set(on) }
                         }
                         extra(bundle.personas.isNotEmpty(), R.drawable.ic_person, R.string.import_personas, bundle.personas.joinToString("\n") { "${it.name}: ${PersonaSheet.describe(it)}" }, true) { usePersonas = it }
+                        extra(bundle.wheels.isNotEmpty(), R.drawable.ic_wheel, R.string.import_wheels, bundle.wheels.joinToString("\n") { w -> "${w.name}: ${w.fields.joinToString { it.label }}" }, true) { useWheels = it }
                         extra(bundle.chats.isNotEmpty(), R.drawable.ic_voice, R.string.import_chats, bundle.chats.joinToString("\n") { it.title }, true) { useChats = it }
                         extra(bundle.modeNames.isNotEmpty(), R.drawable.ic_edit, R.string.import_names, bundle.modeNames.toSortedMap().entries.joinToString(", ") { activity.getString(R.string.mode_named, it.key, it.value) }, useNames) { useNames = it }
                         extra(bundle.settings != null, R.drawable.ic_settings, R.string.import_settings, context.getString(R.string.import_settings_text), false) { useSettings = it }
@@ -178,6 +196,7 @@ object ShareSheet {
                             // New ids, so something of the person's own is never replaced.
                             val ids = if (usePersonas) bundle.personas.associate { it.id to UUID.randomUUID().toString() } else emptyMap()
                             if (usePersonas) bundle.personas.forEach { user.savePersona(it.copy(id = ids.getValue(it.id))) }
+                            if (useWheels) prefs.wheels = (bundle.wheels.map { it.copy(id = UUID.randomUUID().toString()) } + prefs.wheels).take(OwnWheel.MAX)
                             if (useChats) bundle.chats.forEach {
                                 user.saveChat(it.copy(id = UUID.randomUUID().toString(), persona = ids[it.persona] ?: it.persona, changedAt = System.currentTimeMillis()))
                             }

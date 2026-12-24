@@ -19,7 +19,11 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import androidx.core.widget.NestedScrollView
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.R as M
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
 import com.osscv.bleremote.R
 import com.osscv.bleremote.ai.AiSetup
 import com.osscv.bleremote.ai.Assistant
@@ -30,42 +34,38 @@ import com.osscv.bleremote.core.AskOption
 import com.osscv.bleremote.core.CalledName
 import com.osscv.bleremote.core.Chat
 import com.osscv.bleremote.core.ChatLine
+import com.osscv.bleremote.core.Glimpse
+import com.osscv.bleremote.core.GuideAction
 import com.osscv.bleremote.core.GuideAnalysis
+import com.osscv.bleremote.core.GuideLine
+import com.osscv.bleremote.core.GuidePlan
+import com.osscv.bleremote.core.GuideSession
 import com.osscv.bleremote.core.GuideStyle
 import com.osscv.bleremote.core.Habits
+import com.osscv.bleremote.core.HeadGestures
 import com.osscv.bleremote.core.Manner
 import com.osscv.bleremote.core.Memories
 import com.osscv.bleremote.core.Mood
 import com.osscv.bleremote.core.MoodReader
+import com.osscv.bleremote.core.MovementMeter
+import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.Persona
 import com.osscv.bleremote.core.PlaceMode
-import com.osscv.bleremote.core.SessionBrief
-import com.osscv.bleremote.core.SpokenChoice
-import com.osscv.bleremote.data.UserStore
-import com.osscv.bleremote.ui.PersonaSheet.field
-import androidx.core.widget.doAfterTextChanged
-import java.util.UUID
-import com.osscv.bleremote.core.Glimpse
-import com.osscv.bleremote.core.GuideAction
-import com.osscv.bleremote.core.GuideLine
-import com.osscv.bleremote.core.GuidePlan
-import com.osscv.bleremote.core.GuideSession
-import com.osscv.bleremote.core.HeadGestures
-import com.osscv.bleremote.core.MovementMeter
 import com.osscv.bleremote.core.Sense
+import com.osscv.bleremote.core.SessionBrief
 import com.osscv.bleremote.core.SessionState
+import com.osscv.bleremote.core.SpokenChoice
 import com.osscv.bleremote.core.TaskTracker
+import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.sense.FaceSense
 import com.osscv.bleremote.sense.LoudnessMeter
 import com.osscv.bleremote.sense.Speaker
 import com.osscv.bleremote.sense.SpeechListener
-import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import com.google.android.material.R as M
 
 /**
  * A guided session that talks, listens, looks and gives tasks. Everything the guide plays
@@ -289,6 +289,8 @@ class GuideActivity : BaseActivity() {
                 brief = words.takeIf { it.isNotEmpty() }?.let { SessionBrief.read(it, prefs.modeNames) },
                 place = place,
                 tasks = prefs.guideTasks,
+                skills = user.skills.value,
+                rules = user.rulesFor(chat?.id, persona.id),
             ),
         )
         g.senses = openSenses()
@@ -415,7 +417,7 @@ class GuideActivity : BaseActivity() {
     /** The first plan opens the session (it always follows the person's own answer); later ones only continue it. */
     private fun play(plan: GuidePlan): Boolean {
         if (session == 0L) {
-            session = RemoteCommands.open(this, plan.program())
+            session = RemoteCommands.open(this, plan.program(), Origin.AI)
             return session != 0L
         }
         return RemoteCommands.update(this, plan.program(), session)
