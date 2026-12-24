@@ -234,6 +234,11 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ui.PointsActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
             android:name=".ui.WaveActivity"
             android:exported="false"
             android:parentActivityName=".ui.MainActivity"

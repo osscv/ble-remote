@@ -152,6 +152,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
         content.card(top = 2) {
             val status = DeviceSheet.status(this@SettingsActivity)
             row(status.icon, status.title, status.detail) { DeviceSheet.show(this@SettingsActivity, gate) { render() } }
+            row(R.drawable.ic_points, getString(R.string.points_title), getString(R.string.points_row)) { startActivity(Intent(context, PointsActivity::class.java)) }
             val layout = TextInputLayout(context, null, M.attr.textInputOutlinedStyle)
             layout.hint = getString(R.string.device_id)
             layout.helperText = getString(R.string.device_id_helper)

@@ -3,7 +3,7 @@ package com.osscv.bleremote.core
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Where the person is, with what fits there. Picked by the person; the app never looks up a location. */
+/** Where the person is, with what fits there. Picked by the person, or by its [spot] if they gave it one. */
 @Serializable
 data class PlaceMode(
     val id: String,
@@ -16,6 +16,10 @@ data class PlaceMode(
     val quiet: Boolean = false,
     val builtIn: Boolean = false,
     val changedAt: Long = 0,
+    /** Where it is, if the person set that. */
+    val spot: GeoPoint? = null,
+    /** How far around [spot] still counts, in metres. */
+    val radius: Int = 200,
 ) {
     /** Minutes until a session ends, with the general setting [usual]: the shorter one counts. 0 = no limit. */
     fun limit(usual: Int): Int = listOf(usual, stopAfterMinutes).filter { it > 0 }.minOrNull() ?: 0
@@ -24,6 +28,7 @@ data class PlaceMode(
         name = name.filterNot { it.isISOControl() }.trim().take(MAX_NAME).ifEmpty { "Place" },
         maxLevel = maxLevel.coerceIn(1, Command.MODE_COUNT),
         stopAfterMinutes = stopAfterMinutes.coerceIn(0, RunPlan.MAX_MINUTES),
+        radius = radius.coerceIn(50, 5_000),
     )
 
     companion object {
@@ -31,6 +36,7 @@ data class PlaceMode(
         val HOME = PlaceMode("home", "Home", builtIn = true)
         val BUILT_IN = listOf(
             HOME,
+            PlaceMode("work", "Work", maxLevel = 3, stopAfterMinutes = 15, quiet = true, builtIn = true),
             PlaceMode("notalone", "Not alone", maxLevel = 5, quiet = true, builtIn = true),
             PlaceMode("outdoors", "Outdoors", maxLevel = 4, stopAfterMinutes = 30, quiet = true, builtIn = true),
             PlaceMode("travel", "Travelling", maxLevel = 3, stopAfterMinutes = 30, quiet = true, builtIn = true),
@@ -39,7 +45,13 @@ data class PlaceMode(
 }
 
 object Places {
-    private const val MAX = 12
+    /** The place the person is at, going by where they set them; the closest one counts. */
+    fun at(places: List<PlaceMode>, here: GeoPoint): PlaceMode? = places
+        .mapNotNull { p -> p.spot?.let { p to Geo.distance(it, here) } }
+        .filter { (p, d) -> d <= p.radius }
+        .minByOrNull { it.second }?.first
+
+    private const val MAX = 20
     private val json = Json { ignoreUnknownKeys = true }
 
     fun encode(places: List<PlaceMode>): String = json.encodeToString(places)

@@ -21,6 +21,21 @@ enum class EndReason(val label: String) {
     SCREEN_OFF("Screen off"),
 }
 
+/** What a session was started with. */
+@Serializable
+enum class Origin(val label: String) {
+    OTHER("Other"),
+    MODES("Modes"),
+    PROGRAM("Scenes and programs"),
+    LIVE("Live control"),
+    AI("AI guide and assistant"),
+    AUTOPILOT("Autopilot"),
+    GAME("Games and wheel"),
+    VIDEO("Video and music"),
+    AUTOMATIC("Alarms and plans"),
+    GUEST("Someone else"),
+}
+
 /** One finished session, kept only on this phone. */
 @Serializable
 data class SessionRecord(
@@ -48,6 +63,15 @@ data class SessionRecord(
     val byHand: Boolean = false,
     /** Where it was, if the person had set a place. */
     val place: String = "",
+    /** Roughly where (about 100 m), only if the person switched that on. */
+    val spot: GeoPoint? = null,
+    /** The way walked meanwhile, as [Geo.encode] writes it, and its length. */
+    val track: String = "",
+    val meters: Int = 0,
+    /** What started it. */
+    val origin: Origin = Origin.OTHER,
+    /** Ids of the devices it played on (see [DeviceBook]). */
+    val devices: List<String> = emptyList(),
     /** When the notes were last changed, epoch ms; 0 = never. */
     val changedAt: Long = 0,
 ) {

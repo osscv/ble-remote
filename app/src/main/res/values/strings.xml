@@ -1028,4 +1028,31 @@
         <item quantity="one">The whole chat, %1$d line, is put into a file you send yourself. Whoever gets it can read it.</item>
         <item quantity="other">The whole chat, %1$d lines, is put into a file you send yourself. Whoever gets it can read it.</item>
     </plurals>
+
+    <!-- Several devices and points -->
+    <string name="points_title">Devices and points</string>
+    <string name="points_row">Two devices at once, separate control for each part</string>
+    <string name="points_intro">Play on two devices at once, and give each part its own level. STOP always stops all of them.</string>
+    <string name="points_phone_only">Choose Device or Both to use several points</string>
+    <string name="points_first">First device</string>
+    <string name="points_second">Second device</string>
+    <string name="points_add">Add a second device</string>
+    <string name="points_add_text">A connectable one that plays along</string>
+    <string name="points_split_channels">Control both channels separately</string>
+    <string name="points_split_channels_text">For devices that have two. The commands go out in turn, so changes take up to a second.</string>
+    <string name="points_split">Control both parts separately</string>
+    <string name="points_split_text">This device has a second part with its own level</string>
+    <string name="points_one_part">This device has one part the app can control.</string>
+    <string name="points_together">How they play together</string>
+    <string name="points_together_text">Whatever you start plays on all points. Choose what each one makes of it.</string>
+    <string name="points_live">Control one by one</string>
+    <string name="points_try">Try</string>
+    <string name="points_own">Fixed level: %1$s</string>
+    <string name="points_own_label">Fixed level</string>
+    <string name="points_max">Never above: %1$s</string>
+    <string name="points_max_label">Highest level of this point</string>
+    <string name="points_rename">Rename</string>
+    <string name="points_name">Name</string>
+    <string name="source_points">Points</string>
+    <string name="live_hint_points">Every point has its own pad. Use two fingers for two at once.</string>
 </resources>

@@ -40,6 +40,11 @@ class CommandGate(private val activity: ComponentActivity) {
     private val usesDevice: Boolean get() = prefs.playOn != PlayOn.PHONE
     private val broadcasts: Boolean get() = usesDevice && prefs.deviceKind == DeviceKind.BROADCAST
 
+    private val connects: Boolean get() = usesDevice && (!broadcasts || prefs.secondAddress != null || lookingForSecond)
+
+    /** Set while the person looks for a second device, which needs the permissions before there is one. */
+    var lookingForSecond = false
+
     private val root: View get() = activity.findViewById(android.R.id.content)
 
     fun run(needsBluetooth: Boolean, action: () -> Unit) {
@@ -92,7 +97,7 @@ class CommandGate(private val activity: ComponentActivity) {
         if (broadcasts && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !granted(Manifest.permission.BLUETOOTH_ADVERTISE)) {
             add(Manifest.permission.BLUETOOTH_ADVERTISE)
         }
-        if (usesDevice && !broadcasts) LinkedDevice.permissions().filterNot(::granted).forEach(::add)
+        if (connects) LinkedDevice.permissions().filterNot(::granted).forEach(::add)
         // Ask for notifications once; the app works without them.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !granted(Manifest.permission.POST_NOTIFICATIONS) &&
@@ -118,7 +123,7 @@ class CommandGate(private val activity: ComponentActivity) {
             }
         }
 
-        if (broadcasts && !activity.remoteController.hasPermission() || usesDevice && !broadcasts && !LinkedDevice.get(activity).allowed()) {
+        if (broadcasts && !activity.remoteController.hasPermission() || connects && !LinkedDevice.get(activity).allowed()) {
             Snackbar.make(root, R.string.permission_needed, Snackbar.LENGTH_LONG).show()
             return
         }

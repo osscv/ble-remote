@@ -1,6 +1,7 @@
 package com.osscv.bleremote.control
 
 import com.osscv.bleremote.core.LiveWave
+import com.osscv.bleremote.core.PointLevel
 import com.osscv.bleremote.core.SessionGate
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
@@ -27,7 +28,7 @@ object SessionStore {
     /** Sets the phase and, when given, the wave; going idle clears both with the program times. */
     fun setPhase(phase: SessionPhase, wave: LiveWave? = null) = mutableState.update {
         if (phase is SessionPhase.Idle) {
-            it.copy(phase = phase, wave = null, programStartedAtMs = null, programEndsAtMs = null)
+            it.copy(phase = phase, wave = null, programStartedAtMs = null, programEndsAtMs = null, points = emptyList())
         } else {
             it.copy(phase = phase, wave = wave ?: it.wave)
         }
@@ -35,6 +36,8 @@ object SessionStore {
 
     fun setProgramTimes(startedAtMs: Long?, endsAtMs: Long?) =
         mutableState.update { it.copy(programStartedAtMs = startedAtMs, programEndsAtMs = endsAtMs) }
+
+    fun setPoints(points: List<PointLevel>) = mutableState.update { if (it.points == points) it else it.copy(points = points) }
 
     fun setError(message: String?) = mutableState.update { it.copy(error = message) }
 

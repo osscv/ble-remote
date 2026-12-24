@@ -119,13 +119,19 @@ sealed interface ProgramSpec {
      */
     @Serializable
     @SerialName("live")
-    data class Live(val command: Int, override val name: String = "Live") : ProgramSpec {
+    data class Live(
+        val command: Int,
+        override val name: String = "Live",
+        /** A level for every point, when they are controlled one by one (see [Points]). */
+        val points: List<Int>? = null,
+    ) : ProgramSpec {
 
         override fun expand(random: Random): Sequence<Step> = sequenceOf(
             if (command == 0) Step.Pause(null, "paused") else Step.Send(Command(command), null),
         )
 
         override fun validate(): String? = when {
+            points != null && (points.size > Point.entries.size || points.any { it !in 0..Command.MODE_COUNT }) -> "Invalid level"
             command == 0 -> null
             command !in 0..0xFF -> "Invalid command"
             Command(command).isStop -> "A stop command cannot be run"

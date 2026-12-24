@@ -68,7 +68,7 @@ fun LinearLayout.text(
 
 internal fun Context.style(@AttrRes attr: Int): Int = resolve(attr)
 
-private fun Context.resolve(@AttrRes attr: Int): Int {
+fun Context.resolve(@AttrRes attr: Int): Int {
     val out = android.util.TypedValue()
     theme.resolveAttribute(attr, out, true)
     return out.resourceId
@@ -248,6 +248,18 @@ fun LinearLayout.chips(top: Int = 6): ChipGroup = ChipGroup(context).also {
     it.chipSpacingHorizontal = context.dp(8)
     it.chipSpacingVertical = 0
     add(it, top)
+}
+
+/** Chips that do something when tapped, without staying selected. */
+fun <T> LinearLayout.suggestions(options: List<Pair<String, T>>, top: Int = 6, onPick: (T) -> Unit): ChipGroup {
+    val group = chips(top)
+    for ((label, value) in options) {
+        val chip = LayoutInflater.from(context).inflate(R.layout.item_suggestion_chip, group, false) as Chip
+        chip.text = label
+        group.addView(chip)
+        chip.setOnClickListener { onPick(value) }
+    }
+    return group
 }
 
 /** Single-choice chips. */

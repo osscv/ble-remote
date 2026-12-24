@@ -22,7 +22,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.osscv.bleremote.R
 import com.osscv.bleremote.ble.LegacyAdvertiser
-import com.osscv.bleremote.ble.LinkedDevice
+import com.osscv.bleremote.control.PointOutput
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.auto.AutoStart
@@ -51,7 +51,6 @@ import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.RecordStore
 import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.remoteController
-import com.osscv.bleremote.sense.PhoneBuzzer
 import com.osscv.bleremote.share.WifiShare
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +94,11 @@ class RunService : Service() {
     private var lastWakeRefresh = 0L
 
     private val gate get() = SessionStore.gate
-    private val buzzer by lazy { PhoneBuzzer(this) }
+    private val points by lazy { PointOutput(this, prefs, scope) }
+
+    /** Levels for every point, when what plays sets them one by one; the highest level that may play now. */
+    private var direct: List<Int>? = null
+    private var highest = Command.MODE_COUNT
 
     /** Measures the open session for its record. */
     private var meter: SessionMeter? = null
@@ -116,7 +119,7 @@ class RunService : Service() {
                     val phase = SessionStore.phase
                     val id = sessionDeviceId
                     if (phase is SessionPhase.Active && id != null && broadcasts()) {
-                        controller.send(id, phase.command) // Resume the packet.
+                        points.resend(id) // Resume the packet.
                     } else {
                         SessionStore.setError(null)
                     }
@@ -165,7 +168,7 @@ class RunService : Service() {
         disarm()
         wifi?.close()
         wifi = null
-        buzzer.stop()
+        points.close()
         isForeground = false
         closeRecord(EndReason.STOPPED)
         gate.stopping()
@@ -317,32 +320,20 @@ class RunService : Service() {
     /** Set for one session by an alarm that also uses the phone. */
     private var playHere: PlayOn? = null
     private val output: PlayOn get() = playHere ?: prefs.playOn
-    private val linked by lazy { LinkedDevice.get(this) }
 
     private fun usesDevice() = output != PlayOn.PHONE
     private fun broadcasts() = usesDevice() && prefs.deviceKind == DeviceKind.BROADCAST
 
     private fun send(deviceId: DeviceId, command: Command) {
-        val level = LiveWave.levelOf(command)
-        if (usesDevice()) {
-            if (prefs.deviceKind == DeviceKind.LINKED) {
-                linked.resume()
-                linked.play(level)
-            } else {
-                controller.send(deviceId, command)
-            }
-        }
-        if (output != PlayOn.DEVICE) buzzer.level(level)
+        points.play(deviceId, command, output, highest, direct)
     }
 
     /**
-     * STOP goes to the phone's motor, to a connected device, and, whenever Bluetooth
+     * STOP goes to the phone's motor, to every connected device, and, whenever Bluetooth
      * allows, always out as a broadcast too, whatever the settings are now.
      */
     private fun sendStop(deviceId: DeviceId): Job {
-        buzzer.stop()
-        val reached = linked.stop()
-        if (prefs.deviceKind == DeviceKind.LINKED && usesDevice() && !reached && prefs.linkedAddress != null) {
+        if (!points.stop(output)) {
             // It is stopped as soon as it is connected again.
             SessionStore.setNotice(getString(R.string.notice_linked_stop))
         }
@@ -387,6 +378,8 @@ class RunService : Service() {
         // Whatever started it, the place the person chose sets the highest level.
         val place = UserStore.get(this).place
         val program = asked.capped(place.maxLevel)
+        highest = place.maxLevel
+        direct = (program as? ProgramSpec.Live)?.points
         sessionDeviceId = deviceId
         // The wave keeps its history while switching programs within one session.
         if (!sessionOpen) waveHistory.clear()

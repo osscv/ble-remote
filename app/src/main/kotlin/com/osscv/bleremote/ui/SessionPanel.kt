@@ -119,7 +119,8 @@ class SessionPanel(
         // While nothing plays there is nothing to say, unless something ended on its own.
         val notice = state.notice
         titleText.text = if (idle && notice != null) activity.getString(R.string.state_ended) else np.title
-        detailText.setTextOrHide(np.detail)
+        // With several points, what each of them does says more than the description.
+        detailText.setTextOrHide(if (np.kind == NowPlaying.Kind.RUNNING && state.points.isNotEmpty()) state.points.joinToString("  ·  ") { "${it.name} ${it.level}" } else np.detail)
         stateText.visibility = if (idle) View.GONE else View.VISIBLE
         header.visibility = if (idle && notice == null) View.GONE else View.VISIBLE
         clockText.visibility = View.VISIBLE

@@ -37,7 +37,7 @@ object DeviceSheet {
         fun s(id: Int, vararg args: Any) = activity.getString(id, *args)
         if (prefs.playOn == PlayOn.PHONE) return Status(s(R.string.status_phone), s(R.string.status_phone_text), R.drawable.ic_phone)
         if (!activity.hasBluetooth) return Status(s(R.string.no_bluetooth), s(R.string.no_bluetooth_short), R.drawable.ic_warning)
-        if (prefs.deviceKind == DeviceKind.LINKED) return linkedStatus(activity, prefs)
+        if (prefs.deviceKind == DeviceKind.LINKED) return linkedStatus(activity, LinkedDevice.get(activity))
         val confirmed = prefs.deviceConfirmedAt
         return when {
             !controller.hasPermission() -> Status(s(R.string.status_access), s(R.string.status_access_text), R.drawable.ic_warning)
@@ -55,12 +55,12 @@ object DeviceSheet {
         }
     }
 
-    private fun linkedStatus(activity: BaseActivity, prefs: Prefs): Status {
-        val state = LinkedDevice.get(activity).state.value
+    fun linkedStatus(activity: BaseActivity, device: LinkedDevice): Status {
+        val state = device.state.value
         fun s(id: Int, vararg args: Any) = activity.getString(id, *args)
-        val name = state.name ?: prefs.linkedName ?: s(R.string.linked_unnamed)
+        val name = state.name ?: device.name ?: s(R.string.linked_unnamed)
         return when {
-            prefs.linkedAddress == null -> Status(s(R.string.linked_none), s(R.string.linked_none_text), R.drawable.ic_warning)
+            device.address == null -> Status(s(R.string.linked_none), s(R.string.linked_none_text), R.drawable.ic_warning)
             !activity.remoteController.isBluetoothOn() -> Status(s(R.string.status_off), s(R.string.status_off_text), R.drawable.ic_warning)
             state.link == LinkedDevice.Link.CONNECTED -> Status(
                 name,
@@ -128,7 +128,8 @@ object DeviceSheet {
         }
         soft(context.getString(if (prefs.deviceKind == DeviceKind.LINKED) R.string.device_linked_help else R.string.device_broadcast_help))
         if (prefs.deviceKind == DeviceKind.LINKED) {
-            linked(activity, gate, showAll, onShowAll, onChange)
+            finder(activity, gate, LinkedDevice.get(activity), showAll, onShowAll, onChange)
+            more(activity, dialog)
             return
         }
         card(top = 16, fill = M.attr.colorSurfaceContainer) {
@@ -142,15 +143,21 @@ object DeviceSheet {
             dialog.dismiss()
             activity.startActivity(Intent(activity, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SECTION, SettingsActivity.SECTION_DEVICE))
         }
+        more(activity, dialog)
+    }
+
+    private fun LinearLayout.more(activity: BaseActivity, dialog: BottomSheetDialog) {
+        row(R.drawable.ic_points, context.getString(R.string.points_title), context.getString(R.string.points_row), top = 4) {
+            dialog.dismiss()
+            activity.startActivity(Intent(activity, PointsActivity::class.java))
+        }
     }
 
     /** Finding, connecting and the state of a connectable device. */
-    private fun LinearLayout.linked(activity: BaseActivity, gate: CommandGate, showAll: Boolean, onShowAll: () -> Unit, onChange: () -> Unit) {
-        val prefs = Prefs(activity)
-        val device = LinkedDevice.get(activity)
+    fun LinearLayout.finder(activity: BaseActivity, gate: CommandGate, device: LinkedDevice, showAll: Boolean, onShowAll: () -> Unit, onChange: () -> Unit) {
         val state = device.state.value
-        if (prefs.linkedAddress != null) {
-            val status = linkedStatus(activity, prefs)
+        if (device.address != null) {
+            val status = linkedStatus(activity, device)
             card(top = 16, padding = 12, fill = if (state.link == LinkedDevice.Link.CONNECTED) M.attr.colorPrimaryContainer else M.attr.colorSurfaceContainer) {
                 row(status.icon, status.title, status.detail)
                 buttons(
@@ -162,7 +169,7 @@ object DeviceSheet {
                     if (state.link == LinkedDevice.Link.CONNECTED) {
                         context.makeButton(context.getString(R.string.check_short), R.drawable.ic_play, Kind.TONAL) { gate.run(needsBluetooth = true) { RemoteCommands.start(activity, pattern(activity)) } }
                     } else {
-                        context.makeButton(context.getString(R.string.linked_connect), R.drawable.ic_refresh, Kind.TONAL) { gate.run(needsBluetooth = true) { device.connect(prefs.linkedAddress!!, prefs.linkedName) } }
+                        context.makeButton(context.getString(R.string.linked_connect), R.drawable.ic_refresh, Kind.TONAL) { gate.run(needsBluetooth = true) { device.address?.let { device.connect(it, device.name) } } }
                     },
                     top = 4,
                 )
@@ -171,7 +178,7 @@ object DeviceSheet {
         state.problem?.let { text(it, tint = androidx.appcompat.R.attr.colorError, top = 10) }
         button(
             context.getString(if (state.scanning) R.string.linked_searching else R.string.linked_search),
-            R.drawable.ic_stat_remote, if (prefs.linkedAddress == null) Kind.FILLED else Kind.TONAL, top = 12,
+            R.drawable.ic_stat_remote, if (device.address == null) Kind.FILLED else Kind.TONAL, top = 12,
         ) { if (state.scanning) device.stopScan() else gate.run(needsBluetooth = true) { device.startScan() } }
         val shown = if (showAll) state.found else state.found.filter { it.known }
         for (f in shown) {
@@ -181,7 +188,7 @@ object DeviceSheet {
         }
         val hidden = state.found.count { !it.known }
         if (hidden > 0) button(context.getString(if (showAll) R.string.linked_show_known else R.string.linked_show_all, hidden), kind = Kind.TEXT, top = 0) { onShowAll() }
-        if (state.scanning || state.found.isNotEmpty() || prefs.linkedAddress == null) soft(context.getString(R.string.linked_tip))
+        if (state.scanning || state.found.isNotEmpty() || device.address == null) soft(context.getString(R.string.linked_tip))
     }
 
     private fun pattern(activity: BaseActivity) =

@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
 /** One alarm: when it goes off, what it plays, how it starts and for how long. */
@@ -27,10 +28,19 @@ data class Alarm(
     val gentle: Boolean = false,
     /** Also vibrates the phone, so it wakes without a device. */
     val phoneToo: Boolean = false,
+    /** A plan for one day (ISO date) instead of the next time the clock shows this. */
+    val date: String? = null,
+    /** Only reminds the person, with a button to start. */
+    val remind: Boolean = false,
 ) {
+    val day: LocalDate? get() = date?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
     val weekdays: Set<DayOfWeek> get() = days.filter { it in 1..7 }.map { DayOfWeek.of(it) }.toSet()
 
-    fun next(now: ZonedDateTime): ZonedDateTime = ScheduleCalc.next(now, hour, minute, if (repeats) weekdays else emptySet())
+    /** A plan whose day has passed never goes off again. */
+    fun isOver(now: ZonedDateTime) = date != null && day?.atTime(hour, minute)?.atZone(now.zone)?.isAfter(now) != true
+
+    fun next(now: ZonedDateTime): ZonedDateTime = day?.atTime(hour, minute)?.atZone(now.zone) ?: ScheduleCalc.next(now, hour, minute, if (repeats) weekdays else emptySet())
 
     /** What to play, given the target as resolved now. */
     fun program(resolved: ProgramSpec, name: String): ProgramSpec {
@@ -41,11 +51,11 @@ data class Alarm(
         return if (minutes > 0) ProgramLength.fit(resolved, minutes * 60) else resolved
     }
 
-    fun isValid() = hour in 0..23 && minute in 0..59 && minutes in 0..RunPlan.MAX_MINUTES && StartTarget.decode(target) != null
+    fun isValid() = hour in 0..23 && minute in 0..59 && minutes in 0..RunPlan.MAX_MINUTES && (date == null || day != null) && StartTarget.decode(target) != null
 }
 
 object Alarms {
-    const val MAX = 20
+    const val MAX = 40
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val list = ListSerializer(Alarm.serializer())
 
@@ -59,5 +69,5 @@ object Alarms {
 
     /** The alarm that goes off first, with its time; null when none is on. */
     fun next(alarms: List<Alarm>, now: ZonedDateTime): Pair<Alarm, ZonedDateTime>? =
-        alarms.filter { it.enabled }.map { it to it.next(now) }.minByOrNull { it.second }
+        alarms.filter { it.enabled && !it.isOver(now) }.map { it to it.next(now) }.minByOrNull { it.second }
 }

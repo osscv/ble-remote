@@ -22,6 +22,7 @@ import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.control.points
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.core.CadenceMeter
@@ -31,6 +32,7 @@ import com.osscv.bleremote.core.Durations
 import com.osscv.bleremote.core.LevelStabilizer
 import com.osscv.bleremote.core.LiveLevels
 import com.osscv.bleremote.core.LiveRecorder
+import com.osscv.bleremote.core.Points
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.Scenes
 import com.osscv.bleremote.core.SessionPhase
@@ -66,6 +68,9 @@ class LiveActivity : BaseActivity() {
         SOUND(R.string.source_sound, R.drawable.ic_mic, R.string.live_hint_sound, true),
         WALK(R.string.source_walk, R.drawable.ic_walk, R.string.live_hint_walk, true),
         VOICE(R.string.source_voice, R.drawable.ic_voice, R.string.live_hint_voice, true),
+
+        /** A pad for every point, side by side. */
+        POINTS(R.string.source_points, R.drawable.ic_points, R.string.live_hint_points, false),
     }
 
     private val gate = CommandGate(this)
@@ -79,6 +84,11 @@ class LiveActivity : BaseActivity() {
     private var recordButton: MaterialButton? = null
     private var heard: TextView? = null
     private var source = Source.TOUCH
+
+    /** One pad and one level for every point; empty while there is just one. */
+    private lateinit var pads: LinearLayout
+    private var pointLevels = IntArray(0)
+    private var sentPoints: List<Int>? = null
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -181,6 +191,8 @@ class LiveActivity : BaseActivity() {
             }
         }
 
+        pads = LinearLayout(this)
+        findViewById<FrameLayout>(R.id.live_stage).addView(pads)
         sources = findViewById(R.id.live_source)
         val usable = Source.entries.filter {
             when (it) {
@@ -189,6 +201,7 @@ class LiveActivity : BaseActivity() {
                 Source.TILT, Source.WALK -> feelsMovement
                 Source.SOUND -> packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
                 Source.VOICE -> SpeechListener.available(this)
+                Source.POINTS -> points(this, prefs).size > 1
             }
         }
         val saved = usable.firstOrNull { it.name.equals(prefs.liveSource, true) } ?: Source.TOUCH
@@ -227,12 +240,48 @@ class LiveActivity : BaseActivity() {
         prefs.liveSource = next.name.lowercase()
         pad.interactive = next == Source.TOUCH
         pad.level = null
-        pad.visibility = if (next == Source.DRAW || next == Source.VOICE) View.GONE else View.VISIBLE
+        pad.visibility = if (next == Source.DRAW || next == Source.VOICE || next == Source.POINTS) View.GONE else View.VISIBLE
+        pads.visibility = if (next == Source.POINTS) View.VISIBLE else View.GONE
+        if (next == Source.POINTS) buildPads()
         draw.visibility = if (next == Source.DRAW) View.VISIBLE else View.GONE
         draw.clear()
         voicePanel.visibility = if (next == Source.VOICE) View.VISIBLE else View.GONE
         if (next == Source.VOICE) showVoice()
         buildControls()
+    }
+
+    private fun buildPads() {
+        pads.removeAllViews()
+        val all = points(this, prefs)
+        val settings = prefs.points
+        pointLevels = IntArray(all.size)
+        all.forEachIndexed { i, p ->
+            val column = column(0) {}
+            column.addView(android.widget.TextView(this).apply {
+                setTextAppearance(resolve(M.attr.textAppearanceTitleSmall))
+                text = Points.name(p, settings)
+                gravity = android.view.Gravity.CENTER
+                maxLines = 2
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+            val one = LevelPadView(this)
+            one.setNames(prefs.modeNames)
+            one.listener = object : LevelPadView.Listener {
+                override fun onPressed() = openIfNeeded()
+                override fun onLevelTouched(level: Int) = onPoint(i, level)
+                override fun onReleased() {
+                    if (!prefs.liveHoldToRun) return
+                    one.level = 0
+                    if (pointLevels.withIndex().all { (k, l) -> k == i || l == 0 }) stopLive() else onPoint(i, 0)
+                }
+            }
+            column.addView(one, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            pads.addView(column, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = dp(8) })
+        }
+    }
+
+    private fun onPoint(index: Int, level: Int) {
+        if (index in pointLevels.indices) pointLevels[index] = level
+        onLevel(pointLevels.maxOrNull() ?: 0)
     }
 
     private fun buildControls() {
@@ -245,7 +294,7 @@ class LiveActivity : BaseActivity() {
         }
         val record = makeButton(getString(R.string.live_record), R.drawable.ic_record, Kind.OUTLINED) { toggleRecording() }
         when {
-            source == Source.TOUCH -> {
+            source == Source.TOUCH || source == Source.POINTS -> {
                 val row = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
                 val hold = MaterialSwitch(this)
                 hold.setText(R.string.live_hold)
@@ -342,7 +391,7 @@ class LiveActivity : BaseActivity() {
         }
     }
 
-    private fun live(level: Int) = ProgramSpec.Live(if (level == LiveLevels.PAUSED) 0 else Command.mode(level).code, LIVE_TITLE)
+    private fun live(level: Int) = ProgramSpec.Live(if (level == LiveLevels.PAUSED) 0 else Command.mode(level).code, LIVE_TITLE, pointLevels.toList().takeIf { source == Source.POINTS && level > 0 })
 
     /** Ends the session if it is still ours, and silences every input. */
     private fun stopLive() {
@@ -366,6 +415,9 @@ class LiveActivity : BaseActivity() {
         speech = null
         draw.playheadMs = null
         pad.level = null
+        pointLevels.fill(0)
+        sentPoints = null
+        for (i in 0 until pads.childCount) ((pads.getChildAt(i) as LinearLayout).getChildAt(1) as LevelPadView).level = null
         recorder.record(now(), LiveLevels.PAUSED)
         renderStart()
     }
@@ -381,7 +433,7 @@ class LiveActivity : BaseActivity() {
     private fun onLevel(level: Int) {
         if (session == 0L) {
             // Waiting for a permission question to be answered; sensors never get here.
-            pendingLevel = level.takeIf { source == Source.TOUCH || source == Source.DRAW }
+            pendingLevel = level.takeIf { source == Source.TOUCH || source == Source.DRAW || source == Source.POINTS }
             return
         }
         pad.level = level
@@ -396,9 +448,15 @@ class LiveActivity : BaseActivity() {
     private fun flushLevel() {
         val level = pendingLevel ?: return
         pendingLevel = null
-        if (level == sentLevel) return
+        val program = live(level)
+        if (level == sentLevel && program.points == sentPoints) return
         lastSendAt = now()
-        if (RemoteCommands.update(this, live(level), session)) sentLevel = level else silence()
+        if (RemoteCommands.update(this, program, session)) {
+            sentLevel = level
+            sentPoints = program.points
+        } else {
+            silence()
+        }
     }
 
     // --- Voice ---
@@ -537,12 +595,14 @@ class LiveActivity : BaseActivity() {
 
     private fun now() = SystemClock.elapsedRealtime()
 
-    private companion object {
-        const val LIVE_TITLE = "Live"
-        const val SEND_INTERVAL_MS = 250L
-        const val TILT_HOLD_MS = 250L
-        const val SOUND_HOLD_MS = 400L
-        const val WALK_HOLD_MS = 900L
-        const val LOW_PASS = 0.15f
+    companion object {
+        /** For [Prefs.liveSource], to open with one pad per point. */
+        const val POINTS = "points"
+        private const val LIVE_TITLE = "Live"
+        private const val SEND_INTERVAL_MS = 250L
+        private const val TILT_HOLD_MS = 250L
+        private const val SOUND_HOLD_MS = 400L
+        private const val WALK_HOLD_MS = 900L
+        private const val LOW_PASS = 0.15f
     }
 }

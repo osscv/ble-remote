@@ -13,6 +13,9 @@ import com.osscv.bleremote.core.ComputerServer
 import com.osscv.bleremote.core.DeviceId
 import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.ModeNames
+import com.osscv.bleremote.core.Points
+import com.osscv.bleremote.core.PointSetting
+import com.osscv.bleremote.core.Point
 import com.osscv.bleremote.core.ModelJob
 import com.osscv.bleremote.core.Persona
 import com.osscv.bleremote.core.PlaceMode
@@ -111,6 +114,29 @@ class Prefs(private val context: Context) {
     var linkedName: String?
         get() = sp.getString(KEY_LINKED_NAME, null)
         set(value) = sp.edit { putString(KEY_LINKED_NAME, value) }
+
+    /** A second, connectable device that plays along, or null. */
+    var secondAddress: String?
+        get() = sp.getString(KEY_SECOND_ADDRESS, null)
+        set(value) = sp.edit { putString(KEY_SECOND_ADDRESS, value) }
+
+    var secondName: String?
+        get() = sp.getString(KEY_SECOND_NAME, null)
+        set(value) = sp.edit { putString(KEY_SECOND_NAME, value) }
+
+    /** The two channels of a broadcast device, or the two parts of a connected one, get their own level. */
+    var splitFirst: Boolean
+        get() = sp.getBoolean(KEY_SPLIT_FIRST, false)
+        set(value) = sp.edit { putBoolean(KEY_SPLIT_FIRST, value) }
+
+    var splitSecond: Boolean
+        get() = sp.getBoolean(KEY_SPLIT_SECOND, false)
+        set(value) = sp.edit { putBoolean(KEY_SPLIT_SECOND, value) }
+
+    /** What each point makes of the level that plays. */
+    var points: Map<Point, PointSetting>
+        get() = Points.decode(sp.getString(KEY_POINTS, null))
+        set(value) = sp.edit { putString(KEY_POINTS, Points.encode(value)) }
 
     /** Wall-clock time of the last "Check device" that worked, or 0. */
     var deviceConfirmedAt: Long
@@ -443,6 +469,11 @@ class Prefs(private val context: Context) {
         private const val KEY_DEVICE_KIND = "device_kind"
         private const val KEY_LINKED_ADDRESS = "linked_address"
         private const val KEY_LINKED_NAME = "linked_name"
+        private const val KEY_SECOND_ADDRESS = "second_address"
+        private const val KEY_SECOND_NAME = "second_name"
+        private const val KEY_SPLIT_FIRST = "split_first"
+        private const val KEY_SPLIT_SECOND = "split_second"
+        private const val KEY_POINTS = "points"
         private const val KEY_AI_CLOUD = "ai_use_cloud"
         private const val KEY_CLOUD_PROVIDER = "cloud_provider"
         private const val KEY_CLOUD_URL = "cloud_url"

@@ -166,5 +166,6 @@ fun ProgramSpec.capped(max: Int): ProgramSpec {
         is ProgramSpec.Limited -> copy(program = program.capped(top))
         is ProgramSpec.Timer -> Command(command).let { c -> c.mode?.takeIf { it > top }?.let { copy(command = Command.mode(top, c.channel!!).code) } ?: this }
         is ProgramSpec.Live -> Command(command).let { c -> c.mode?.takeIf { it > top }?.let { copy(command = Command.mode(top, c.channel!!).code) } ?: this }
+            .let { live -> live.points?.let { live.copy(points = it.map { l -> minOf(l, top) }) } ?: live }
     }
 }

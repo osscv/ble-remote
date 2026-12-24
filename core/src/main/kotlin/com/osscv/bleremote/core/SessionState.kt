@@ -43,4 +43,6 @@ data class SessionState(
     val programEndsAtMs: Long? = null,
     /** Recent and upcoming levels for the animated wave, or null when idle. */
     val wave: LiveWave? = null,
+    /** What every point is doing, when there is more than one. */
+    val points: List<PointLevel> = emptyList(),
 )

@@ -30,7 +30,25 @@ class LinkedDriver internal constructor(
     val notify: String? = null,
     /** Asked now and then; the answer is read by [LinkedReplies]. */
     val askBattery: LinkedPacket? = null,
+    /** For models with a second part that takes a level of its own: its highest value and how to set it. */
+    private val second: (model: String?) -> LinkedDriver.SecondPart? = { null },
 ) {
+    /** [alone]: how to set the first part without touching the second, when that differs from the usual way. */
+    internal class SecondPart(val max: Int, val level: (Int) -> List<LinkedPacket>, val alone: ((Int) -> List<LinkedPacket>)? = null)
+
+    /** True when [model], as the device itself reports it, has a second part the app can set. */
+    fun hasSecond(model: String?) = second(model) != null
+
+    /** Sets both parts. Without a second part, [b] is ignored. */
+    fun play(a: Int, b: Int, model: String?): List<LinkedPacket> {
+        val part = second(model) ?: return play(a)
+        fun value(level: Int, top: Int) = level.coerceIn(0, Command.MODE_COUNT).let { if (it == 0) 0 else scale(it, top) }
+        return (part.alone ?: level)(value(a, max)) + part.level(value(b, part.max))
+    }
+
+    fun stopPackets(model: String?): List<LinkedPacket> = stopPackets() + (second(model)?.level?.invoke(0) ?: emptyList())
+
+
     fun play(level: Int): List<LinkedPacket> {
         val l = level.coerceIn(0, Command.MODE_COUNT)
         if (l == 0) return stopPackets()
@@ -70,6 +88,14 @@ object LinkedDrivers {
         unique = true,
         notify = notify,
         askBattery = text(write, "Battery;"),
+        second = { model ->
+            when (model) {
+                "P" -> LinkedDriver.SecondPart(20, { v -> listOf(text(write, "Vibrate2:$v;")) }, alone = { v -> listOf(text(write, "Vibrate1:$v;")) })
+                "A", "C" -> LinkedDriver.SecondPart(20, { v -> listOf(text(write, "Rotate:$v;")) })
+                "B" -> LinkedDriver.SecondPart(5, { v -> listOf(text(write, "Air:Level:$v;")) })
+                else -> null
+            }
+        },
     )
 
     /** Its service id differs between models, so the driver is made to fit. */
