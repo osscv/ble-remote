@@ -1,20 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.button.MaterialButton xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<com.osscv.bleremote.ui.StopButton xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/stop_button"
     android:layout_width="match_parent"
-    android:layout_height="@dimen/stop_button_height"
+    android:layout_height="52dp"
     android:layout_marginHorizontal="16dp"
     android:layout_marginTop="8dp"
-    android:layout_marginBottom="16dp"
-    android:backgroundTint="@color/stop_red"
-    android:contentDescription="@string/stop_description"
-    android:text="@string/stop"
-    android:textColor="@color/white"
-    android:textSize="32sp"
-    android:textStyle="bold"
-    app:cornerRadius="20dp"
-    app:icon="@drawable/ic_stop"
-    app:iconGravity="textStart"
-    app:iconSize="32dp"
-    app:iconTint="@color/white" />
+    android:layout_marginBottom="12dp" />

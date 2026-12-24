@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Button styles as theme attributes, so buttons made in code get the full style. -->
+    <attr name="buttonFilled" format="reference" />
+    <attr name="buttonFilledIcon" format="reference" />
+    <attr name="buttonTonal" format="reference" />
+    <attr name="buttonTonalIcon" format="reference" />
+    <attr name="buttonOutlined" format="reference" />
+    <attr name="buttonOutlinedIcon" format="reference" />
+    <attr name="buttonText" format="reference" />
+    <attr name="buttonTextIcon" format="reference" />
+
+    <!-- The area behind the header, what lies on it, and the tab bar. -->
+    <attr name="stageStart" format="color" />
+    <attr name="stageEnd" format="color" />
+    <attr name="stageGlow" format="color" />
+    <attr name="onStage" format="color" />
+    <attr name="onStageSoft" format="color" />
+    <attr name="stageButton" format="color" />
+    <attr name="stagePill" format="color" />
+    <attr name="onStagePill" format="color" />
+    <attr name="onStagePillSoft" format="color" />
+    <attr name="player" format="color" />
+    <attr name="onPlayer" format="color" />
+    <attr name="nav" format="color" />
+    <attr name="onNav" format="color" />
+    <attr name="navActive" format="color" />
+    <attr name="onNavActive" format="color" />
+</resources>

@@ -1,0 +1,265 @@
+package com.osscv.bleremote
+
+import android.Manifest
+import android.app.Application
+import android.bluetooth.BluetoothManager
+import android.content.Intent
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.core.Command
+import com.osscv.bleremote.core.ProgramCodec
+import com.osscv.bleremote.core.ProgramSpec
+import com.osscv.bleremote.core.SeqStep
+import com.osscv.bleremote.core.SessionPhase
+import com.osscv.bleremote.data.Prefs
+import com.osscv.bleremote.service.RunService
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import java.time.Duration
+
+/** Drives the run engine with a simulated clock. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RunServiceTest {
+
+    private lateinit var app: Application
+    private lateinit var prefs: Prefs
+    private var service: ServiceController<RunService>? = null
+    private var startId = 0
+
+    @Before
+    fun setUp() {
+        app = ApplicationProvider.getApplicationContext()
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.POST_NOTIFICATIONS)
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        shadowOf(adapter).setEnabled(true)
+        shadowOf(adapter).setIsMultipleAdvertisementSupported(true)
+        prefs = Prefs(app)
+        prefs.maxSessionMinutes = 0
+        SessionStore.setPhase(SessionPhase.Idle)
+        SessionStore.setError(null)
+        SessionStore.setNotice(null)
+        SessionStore.setLimit(null)
+    }
+
+    private val history: List<Int> get() = app.remoteController.history
+
+    private fun advance(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+
+    private fun deliver(intent: Intent) {
+        val controller = service ?: Robolectric.buildService(RunService::class.java, intent).create().also { service = it }
+        controller.withIntent(intent).startCommand(0, ++startId)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** A person's start, as RemoteCommands does it. Returns the session id. */
+    private fun start(spec: ProgramSpec): Long {
+        deliver(
+            Intent(app, RunService::class.java)
+                .setAction(RunService.ACTION_START)
+                .putExtra(RunService.EXTRA_PROGRAM, ProgramCodec.encode(spec)),
+        )
+        return SessionStore.gate.open()
+    }
+
+    /** What a sensor, the guide or a guest sends: it may only continue the session it belongs to. */
+    private fun update(spec: ProgramSpec, id: Long) = deliver(
+        Intent(app, RunService::class.java)
+            .setAction(RunService.ACTION_START)
+            .putExtra(RunService.EXTRA_PROGRAM, ProgramCodec.encode(spec))
+            .putExtra(RunService.EXTRA_CONTINUES, id),
+    )
+
+    private fun stop() = deliver(Intent(app, RunService::class.java).setAction(RunService.ACTION_STOP))
+
+    private fun activeCode(): Int? = (SessionStore.phase as? SessionPhase.Active)?.command?.code
+
+    @Test
+    fun customProgram_runsEachStepThenStops() {
+        start(ProgramSpec.Custom("Chain", listOf(SeqStep(1, 120), SeqStep(3, 60), SeqStep(0, 10), SeqStep(6, 30))))
+        assertEquals(1, activeCode())
+        assertEquals("Chain", (SessionStore.phase as SessionPhase.Active).title)
+
+        advance(121)
+        assertEquals(3, activeCode())
+
+        advance(60)
+        assertTrue(SessionStore.phase is SessionPhase.Paused)
+        assertEquals(0, history.last()) // A pause sends STOP.
+
+        advance(10)
+        assertEquals(6, activeCode())
+
+        advance(30)
+        assertTrue(SessionStore.phase is SessionPhase.Stopping)
+        assertTrue(app.remoteController.isAdvertising)
+
+        advance(4)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertEquals(listOf(1, 3, 0, 6, 0), history)
+        assertFalse(app.remoteController.isAdvertising)
+        assertTrue(shadowOf(service!!.get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun timer_runOnceThenStop() {
+        start(ProgramSpec.Timer(Command.mode(2).code, runMinutes = 1))
+        val phase = SessionStore.phase as SessionPhase.Active
+        assertEquals(2, phase.command.code)
+        assertNotNull(phase.endsAtMs)
+
+        advance(59)
+        assertEquals(2, activeCode())
+        advance(2)
+        assertTrue(SessionStore.phase is SessionPhase.Stopping)
+        advance(4)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertEquals(listOf(2, 0), history)
+    }
+
+    @Test
+    fun stopRequest_sendsStopForThreeSecondsThenGoesIdle() {
+        start(ProgramSpec.Timer(Command.mode(5).code))
+        assertEquals(5, activeCode())
+
+        stop()
+        assertTrue(SessionStore.phase is SessionPhase.Stopping)
+        assertEquals(0, history.last())
+
+        advance(2)
+        assertTrue(app.remoteController.isAdvertising)
+        advance(2)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertFalse(app.remoteController.isAdvertising)
+    }
+
+    @Test
+    fun sessionLimit_stopsUnlimitedRun() {
+        prefs.maxSessionMinutes = 1
+        start(ProgramSpec.Timer(Command.mode(4).code))
+        assertNotNull(SessionStore.state.value.limitAtMs)
+
+        advance(59)
+        assertEquals(4, activeCode())
+        advance(2)
+        assertTrue(SessionStore.phase is SessionPhase.Stopping)
+        advance(4)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertTrue(SessionStore.state.value.notice!!.contains("1-minute"))
+        assertNull(SessionStore.state.value.limitAtMs)
+        assertEquals(listOf(4, 0), history)
+    }
+
+    @Test
+    fun sessionLimit_isNotResetBySwitchingModes() {
+        prefs.maxSessionMinutes = 2
+        start(ProgramSpec.Timer(Command.mode(1).code))
+        advance(90)
+        start(ProgramSpec.Timer(Command.mode(2).code))
+        assertEquals(2, activeCode())
+
+        advance(29)
+        assertEquals(2, activeCode())
+        advance(2) // 121 s since the first command.
+        assertTrue(SessionStore.phase is SessionPhase.Stopping)
+    }
+
+    @Test
+    fun destroyingTheService_stillSendsStop() {
+        start(ProgramSpec.Timer(Command.mode(7).code))
+        assertEquals(7, activeCode())
+
+        service!!.destroy()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(SessionStore.phase is SessionPhase.Stopping)
+        assertEquals(0, history.last())
+
+        advance(4)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertFalse(app.remoteController.isAdvertising)
+    }
+
+    @Test
+    fun invalidProgram_isTreatedAsStop() {
+        deliver(
+            Intent(app, RunService::class.java)
+                .setAction(RunService.ACTION_START)
+                .putExtra(RunService.EXTRA_PROGRAM, """{"type":"custom","name":"","steps":[]}"""),
+        )
+        assertTrue(SessionStore.phase is SessionPhase.Stopping)
+        advance(4)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertEquals(listOf(0), history)
+    }
+
+    @Test
+    fun live_pausesUntilTheNextCommand_andKeepsTheLimit() {
+        prefs.maxSessionMinutes = 5
+        start(ProgramSpec.Live(Command.mode(3).code))
+        assertEquals(3, activeCode())
+        val limit = SessionStore.state.value.limitAtMs
+
+        start(ProgramSpec.Live(0))
+        val paused = SessionStore.phase as SessionPhase.Paused
+        assertNull(paused.resumesAtMs)
+        assertEquals(0, history.last())
+
+        advance(120)
+        assertTrue(SessionStore.phase is SessionPhase.Paused) // no timeout of its own
+
+        start(ProgramSpec.Live(Command.mode(5).code))
+        assertEquals(5, activeCode())
+        assertEquals(limit, SessionStore.state.value.limitAtMs)
+    }
+
+    @Test
+    fun afterStop_updatesCannotStartItAgain() {
+        val id = start(ProgramSpec.Live(Command.mode(4).code))
+        update(ProgramSpec.Live(Command.mode(6).code), id)
+        assertEquals(6, activeCode())
+
+        SessionStore.gate.stopping()
+        stop()
+        // A sensor keeps sending during and after the STOP sequence.
+        repeat(20) {
+            update(ProgramSpec.Live(Command.mode(7).code), id)
+            advance(1)
+        }
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertEquals(listOf(4, 6, 0), history)
+        assertFalse(app.remoteController.isAdvertising)
+    }
+
+    @Test
+    fun afterAutoStop_updatesCannotStartItAgain() {
+        prefs.maxSessionMinutes = 1
+        val id = start(ProgramSpec.Live(Command.mode(3).code))
+        repeat(90) {
+            update(ProgramSpec.Live(Command.mode(if (it % 2 == 0) 3 else 5).code), id)
+            advance(1)
+        }
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertEquals(0, history.last())
+        assertFalse(app.remoteController.isAdvertising)
+    }
+
+    @Test
+    fun updatesFromAnEarlierSession_doNotTouchTheNewOne() {
+        val old = start(ProgramSpec.Live(Command.mode(3).code))
+        start(ProgramSpec.Timer(Command.mode(1).code))
+        update(ProgramSpec.Live(Command.mode(9).code), old)
+        assertEquals(1, activeCode())
+    }
+}

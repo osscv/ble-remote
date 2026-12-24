@@ -1,0 +1,708 @@
+package com.osscv.bleremote.service
+
+import android.app.NotificationManager
+import android.app.Service
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.osscv.bleremote.R
+import com.osscv.bleremote.ble.LegacyAdvertiser
+import com.osscv.bleremote.ble.LinkedDevice
+import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.auto.AutoStart
+import com.osscv.bleremote.control.Targets
+import com.osscv.bleremote.core.AdvertisingFormat
+import com.osscv.bleremote.core.AutoTrigger
+import com.osscv.bleremote.core.Command
+import com.osscv.bleremote.core.DeviceId
+import com.osscv.bleremote.core.DeviceKind
+import com.osscv.bleremote.core.EndReason
+import com.osscv.bleremote.core.HoldTrigger
+import com.osscv.bleremote.core.LiveWave
+import com.osscv.bleremote.core.PlayOn
+import com.osscv.bleremote.core.ProgramCodec
+import com.osscv.bleremote.core.ProgramLength
+import com.osscv.bleremote.core.ProgramSpec
+import com.osscv.bleremote.core.SessionMeter
+import com.osscv.bleremote.core.SessionPhase
+import com.osscv.bleremote.core.ShakeDetector
+import com.osscv.bleremote.core.Step
+import com.osscv.bleremote.core.StepCursor
+import com.osscv.bleremote.core.WaveEvent
+import com.osscv.bleremote.core.WaveStep
+import com.osscv.bleremote.data.Prefs
+import com.osscv.bleremote.data.RecordStore
+import com.osscv.bleremote.remoteController
+import com.osscv.bleremote.sense.PhoneBuzzer
+import com.osscv.bleremote.share.WifiShare
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.UUID
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
+
+/**
+ * Foreground service that plays programs step by step, so timers keep working with the
+ * screen off. Commands arrive as intents (see RemoteCommands). It also hosts Wi-Fi guests
+ * and waits for noise or walking, and stays in the foreground while it does.
+ *
+ * STOP is sent when a program ends, when the session limit is reached, when STOP is
+ * requested, and when the service is destroyed with a session still open. After a STOP
+ * only a person can start something again (see SessionGate).
+ */
+class RunService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val controller by lazy { remoteController }
+    private lateinit var prefs: Prefs
+    private lateinit var wakeLock: PowerManager.WakeLock
+
+    private var sessionJob: Job? = null
+    private var sessionDeviceId: DeviceId? = null
+
+    /** True from the first command until the session has been closed with STOP. */
+    private var sessionOpen = false
+
+    /** Monotonic time at which the session limit forces a stop; kept across program switches. */
+    private var limitAt: Long? = null
+
+    private var receiverRegistered = false
+    private var lastWakeRefresh = 0L
+
+    private val gate get() = SessionStore.gate
+    private val buzzer by lazy { PhoneBuzzer(this) }
+
+    /** Measures the open session for its record. */
+    private var meter: SessionMeter? = null
+
+    /** Things that keep the service running without a session. */
+    private var wifi: WifiShare? = null
+    private var auto: AutoStart? = null
+    private var autoJob: Job? = null
+    private var autoSession = 0L
+    private var foregroundType = 0
+
+    private class LimitReached : Exception()
+
+    private val bluetoothReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                BluetoothAdapter.STATE_ON -> {
+                    val phase = SessionStore.phase
+                    val id = sessionDeviceId
+                    if (phase is SessionPhase.Active && id != null && broadcasts()) {
+                        controller.send(id, phase.command) // Resume the packet.
+                    } else {
+                        SessionStore.setError(null)
+                    }
+                }
+                BluetoothAdapter.STATE_OFF -> if (usesDevice()) SessionStore.setError(LegacyAdvertiser.ERROR_BLUETOOTH_OFF)
+            }
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        prefs = Prefs(this)
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BleRemote:timer")
+            .apply { setReferenceCounted(false) }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START -> if (intent.hasExtra(EXTRA_CONTINUES)) handleUpdate(intent) else handleStart(intent)
+            ACTION_SHARE -> handleShare()
+            ACTION_UNSHARE -> stopSharing()
+            ACTION_ARM -> handleArm()
+            ACTION_DISARM -> {
+                disarm()
+                leaveIfUnused()
+            }
+            else -> {
+                // STOP on this phone also puts guests on hold, so nobody starts it again unseen.
+                if (intent?.getBooleanExtra(EXTRA_BY_GUEST, false) != true) wifi?.hold()
+                disarm()
+                handleStop(EndReason.STOPPED)
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        sessionJob?.cancel()
+        scope.cancel()
+        unregisterBluetoothReceiver()
+        unregisterEnvironment()
+        releaseWakeLock()
+        disarm()
+        wifi?.close()
+        wifi = null
+        buzzer.stop()
+        isForeground = false
+        closeRecord(EndReason.STOPPED)
+        gate.stopping()
+        gate.closed()
+        SessionStore.setLimit(null)
+        if (sessionOpen) {
+            // Destroyed with a session open: still send STOP. Runs in the app-wide
+            // controller scope, so it is not cancelled with this service.
+            sessionOpen = false
+            val job = sendStop(sessionDeviceId ?: prefs.deviceId)
+            SessionStore.setPhase(SessionPhase.Stopping(now() + AdvertisingFormat.STOP_DURATION_MS))
+            job.invokeOnCompletion {
+                if (SessionStore.phase is SessionPhase.Stopping) SessionStore.setPhase(SessionPhase.Idle)
+            }
+        } else if (SessionStore.phase !is SessionPhase.Stopping) {
+            SessionStore.setPhase(SessionPhase.Idle)
+        }
+        super.onDestroy()
+    }
+
+    private fun handleStart(intent: Intent) {
+        val program = readProgram(intent)
+        if (program == null) {
+            handleStop(EndReason.STOPPED)
+            return
+        }
+        val deviceId = DeviceId.parse(intent.getStringExtra(EXTRA_DEVICE_ID)) ?: prefs.deviceId
+        // The notification is replaced by the first step right away.
+        if (!goForeground(SessionPhase.Idle)) {
+            stopSelf()
+            return
+        }
+        startSession(program, deviceId)
+    }
+
+    private fun readProgram(intent: Intent): ProgramSpec? =
+        ProgramCodec.decode(intent.getStringExtra(EXTRA_PROGRAM))?.takeIf { it.validate() == null }
+
+    /** A change from a source that keeps sending (live control, guide, guest): only while its session is open. */
+    private fun handleUpdate(intent: Intent) {
+        val program = readProgram(intent)
+        if (program == null || !sessionOpen || !gate.mayContinue(intent.getLongExtra(EXTRA_CONTINUES, 0))) {
+            leaveIfUnused()
+            return
+        }
+        startSession(program, sessionDeviceId ?: prefs.deviceId)
+    }
+
+    // --- Wi-Fi guests ---
+
+    private fun handleShare() {
+        val share = wifi
+        if (share != null) {
+            share.allowAgain()
+            return
+        }
+        val next = WifiShare(this, onIdle = ::stopSharing)
+        wifi = next
+        if (!goForeground(SessionStore.phase)) {
+            wifi = null
+            leaveIfUnused()
+            return
+        }
+        next.start()
+        keepAwake()
+    }
+
+    private fun stopSharing() {
+        wifi?.close()
+        wifi = null
+        leaveIfUnused()
+    }
+
+    // --- Waiting for noise or walking ---
+
+    private fun handleArm() {
+        disarm()
+        val kind = prefs.autoTrigger
+        val watcher = AutoStart(this, scope, ::onAutoChange, ::onAutoPace) {
+            SessionStore.setNotice(getString(if (kind == AutoTrigger.NOISE) R.string.live_no_mic else R.string.live_no_sensor))
+            disarm()
+            leaveIfUnused()
+        }
+        auto = watcher
+        if (!goForeground(SessionStore.phase)) {
+            auto = null
+            leaveIfUnused()
+            return
+        }
+        val until = now() + prefs.autoMinutes * 60_000L
+        watcher.start(kind, until)
+        autoJob = scope.launch {
+            // The sensors need the processor awake while waiting.
+            while (now() < until) {
+                keepAwake()
+                delay((until - now()).coerceIn(1, WAKE_REFRESH_MS))
+            }
+            SessionStore.setNotice(getString(R.string.auto_ended))
+            disarm()
+            if (gate.mayContinue(autoSession)) handleStop(EndReason.FINISHED) else leaveIfUnused()
+        }
+    }
+
+    private fun disarm() {
+        autoJob?.cancel()
+        autoJob = null
+        auto?.stop()
+        auto = null
+    }
+
+    private fun onAutoChange(change: HoldTrigger.Change) {
+        if (change == HoldTrigger.Change.ON) {
+            // Someone is already using it: leave that alone.
+            if (sessionOpen) return
+            val program = if (prefs.autoTrigger == AutoTrigger.WALKING && prefs.autoFollowPace) {
+                ProgramSpec.Live(Command.mode(1).code, getString(R.string.auto_walk_title))
+            } else {
+                Targets.resolve(this, prefs.autoTarget) ?: return
+            }
+            autoSession = gate.open()
+            startSession(program, prefs.deviceId)
+        } else if (gate.mayContinue(autoSession)) {
+            handleStop(EndReason.FINISHED)
+        }
+    }
+
+    private fun onAutoPace(level: Int) {
+        if (sessionOpen && gate.mayContinue(autoSession)) {
+            startSession(ProgramSpec.Live(Command.mode(level).code, getString(R.string.auto_walk_title)), sessionDeviceId ?: prefs.deviceId)
+        }
+    }
+
+    /** Leaves the foreground when there is no session, no guest and nothing to wait for. */
+    private fun leaveIfUnused() {
+        if (sessionOpen) return
+        if (wifi != null || auto != null) {
+            goForeground(SessionPhase.Idle)
+            return
+        }
+        releaseWakeLock()
+        isForeground = false
+        foregroundType = 0
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    // --- Where it plays ---
+
+    /** Set for one session by an alarm that also uses the phone. */
+    private var playHere: PlayOn? = null
+    private val output: PlayOn get() = playHere ?: prefs.playOn
+    private val linked by lazy { LinkedDevice.get(this) }
+
+    private fun usesDevice() = output != PlayOn.PHONE
+    private fun broadcasts() = usesDevice() && prefs.deviceKind == DeviceKind.BROADCAST
+
+    private fun send(deviceId: DeviceId, command: Command) {
+        val level = LiveWave.levelOf(command)
+        if (usesDevice()) {
+            if (prefs.deviceKind == DeviceKind.LINKED) {
+                linked.resume()
+                linked.play(level)
+            } else {
+                controller.send(deviceId, command)
+            }
+        }
+        if (output != PlayOn.DEVICE) buzzer.level(level)
+    }
+
+    /**
+     * STOP goes to the phone's motor, to a connected device, and, whenever Bluetooth
+     * allows, always out as a broadcast too, whatever the settings are now.
+     */
+    private fun sendStop(deviceId: DeviceId): Job {
+        buzzer.stop()
+        val reached = linked.stop()
+        if (prefs.deviceKind == DeviceKind.LINKED && usesDevice() && !reached && prefs.linkedAddress != null) {
+            // It is stopped as soon as it is connected again.
+            SessionStore.setNotice(getString(R.string.notice_linked_stop))
+        }
+        if (!broadcasts() && !(controller.hasPermission() && controller.isBluetoothOn())) return scope.launch { delay(600) }
+        return controller.sendStop(deviceId)
+    }
+
+    // --- Records ---
+
+    private fun closeRecord(reason: EndReason) {
+        val m = meter ?: return
+        meter = null
+        if (!prefs.keepRecords) return
+        val (done, given) = SessionStore.tasks
+        m.finish(now(), reason, UUID.randomUUID().toString(), done, given)?.let { RecordStore.get(this).add(it) }
+    }
+
+    private fun handleStop(reason: EndReason) {
+        gate.stopping()
+        closeRecord(reason)
+        val foreground = goForeground(SessionPhase.Stopping(now() + AdvertisingFormat.STOP_DURATION_MS))
+        sessionJob?.cancel()
+        limitAt = null
+        SessionStore.setLimit(null)
+        val deviceId = sessionDeviceId ?: prefs.deviceId
+        if (!foreground) {
+            // Without foreground status there is no point keeping the service alive.
+            sessionOpen = false
+            sendStop(deviceId)
+            finishSession()
+            return
+        }
+        sessionOpen = true
+        sessionJob = scope.launch {
+            runStopSequence(deviceId)
+            finishSession()
+        }
+    }
+
+    private fun startSession(program: ProgramSpec, deviceId: DeviceId) {
+        sessionJob?.cancel()
+        sessionDeviceId = deviceId
+        // The wave keeps its history while switching programs within one session.
+        if (!sessionOpen) waveHistory.clear()
+        sessionOpen = true
+        SessionStore.setError(null)
+        SessionStore.setNotice(null)
+        registerBluetoothReceiver()
+        registerEnvironment()
+
+        // The limit starts with the first command and survives switching modes or programs,
+        // so it cannot be extended by tapping another button.
+        val currentLimit = limitAt
+        if (currentLimit == null || currentLimit <= now()) {
+            val maxMinutes = prefs.maxSessionMinutes
+            limitAt = if (maxMinutes > 0) now() + maxMinutes * 60_000L else null
+        }
+        SessionStore.setLimit(limitAt)
+
+        val title = program.title
+        val programStart = now()
+        if (meter == null) {
+            playHere = RemoteCommands.playOnceOn
+            RemoteCommands.playOnceOn = null
+        }
+        val measured = meter ?: SessionMeter(programStart, System.currentTimeMillis()).also {
+            meter = it
+            SessionStore.tasks = 0 to 0
+        }
+        measured.title(programStart, title ?: (program as? ProgramSpec.Timer)?.let { prefs.modeNames.label(Command(it.command)) }.orEmpty())
+        SessionStore.setProgramTimes(programStart, ProgramLength.seconds(program)?.let { programStart + it * 1_000L })
+        val steps = StepCursor(program.expand(Random.Default))
+        cursor = steps
+        sessionJob = scope.launch {
+            try {
+                while (true) {
+                    val step = steps.next() ?: break
+                    when (step) {
+                        is Step.Send -> {
+                            send(deviceId, step.command)
+                            val start = now()
+                            measured.level(start, LiveWave.levelOf(step))
+                            val end = step.durationMs?.let { start + it }
+                            publish(SessionPhase.Active(step.command, start, end, title, step.progress), waveAt(start, step, end))
+                            if (end == null) waitIndefinitely() else waitUntil(end)
+                        }
+                        is Step.Pause -> {
+                            val start = now()
+                            measured.level(start, 0)
+                            sendStop(deviceId)
+                            val duration = step.durationMs
+                            if (duration == null) {
+                                // Live control: silent until the next command.
+                                publish(SessionPhase.Paused(null, title, step.progress, startedAtMs = start), waveAt(start, step, null))
+                                waitIndefinitely()
+                            } else {
+                                val end = start + max(duration, AdvertisingFormat.STOP_DURATION_MS)
+                                publish(SessionPhase.Paused(end, title, step.progress, startedAtMs = start), waveAt(start, step, end))
+                                waitUntil(end)
+                            }
+                        }
+                    }
+                }
+            } catch (_: LimitReached) {
+                // Auto-stop is final too: stop waiting for noise or walking as well.
+                closeRecord(EndReason.LIMIT)
+                disarm()
+                limitAt = null
+                SessionStore.setLimit(null)
+                val minutes = prefs.maxSessionMinutes
+                SessionStore.setNotice("Stopped automatically at the $minutes-minute session limit")
+            }
+            closeRecord(EndReason.FINISHED)
+            runStopSequence(deviceId)
+            finishSession()
+        }
+    }
+
+    /** Advertises STOP for about 3 seconds, then stops advertising. */
+    private suspend fun runStopSequence(deviceId: DeviceId) {
+        gate.stopping()
+        keepAwake()
+        val job = sendStop(deviceId)
+        val start = now()
+        val end = start + AdvertisingFormat.STOP_DURATION_MS
+        cursor = null
+        SessionStore.setProgramTimes(null, null)
+        recordLevel(start, 0)
+        publish(SessionPhase.Stopping(end, startedAtMs = start), LiveWave(waveHistory.toList(), end, emptyList(), endsAfterUpcoming = true))
+        job.join()
+    }
+
+    private fun finishSession() {
+        sessionJob = null
+        sessionOpen = false
+        cursor = null
+        waveHistory.clear()
+        limitAt = null
+        gate.closed()
+        SessionStore.setLimit(null)
+        SessionStore.setPhase(SessionPhase.Idle)
+        unregisterBluetoothReceiver()
+        unregisterEnvironment()
+        leaveIfUnused()
+    }
+
+    /**
+     * Suspends until the monotonic clock reaches [deadline], holding a wake lock.
+     * Throws [LimitReached] if the session limit comes first.
+     */
+    private suspend fun waitUntil(deadline: Long) {
+        while (true) {
+            val t = now()
+            val cap = limitAt
+            if (cap != null && t >= cap) throw LimitReached()
+            if (t >= deadline) return
+            keepAwake()
+            val next = if (cap != null) min(deadline, cap) else deadline
+            delay((next - t).coerceIn(1, TICK_MS))
+        }
+    }
+
+    /** For steps without an end: wait for the session limit, or forever if there is none. */
+    private suspend fun waitIndefinitely() {
+        val cap = limitAt
+        if (cap != null) {
+            waitUntil(Long.MAX_VALUE)
+        } else {
+            releaseWakeLock() // Nothing time-based happens; advertising runs in the radio.
+            awaitCancellation()
+        }
+    }
+
+    private fun keepAwake() {
+        val t = now()
+        if (!wakeLock.isHeld || t - lastWakeRefresh > WAKE_REFRESH_MS) {
+            wakeLock.acquire(WAKE_TIMEOUT_MS)
+            lastWakeRefresh = t
+        }
+    }
+
+    private fun releaseWakeLock() {
+        if (wakeLock.isHeld) wakeLock.release()
+    }
+
+    // --- The animated wave: what was played, what plays now, and what comes next ---
+
+    private val waveHistory = ArrayDeque<WaveEvent>()
+    private var cursor: StepCursor? = null
+
+    private fun recordLevel(at: Long, level: Int) {
+        if (waveHistory.lastOrNull()?.level != level) waveHistory.addLast(WaveEvent(at, level))
+        // Keep the last event before the window so the wave starts at the right level.
+        while (waveHistory.size > 2 && waveHistory[1].atMs < at - WAVE_HISTORY_MS) waveHistory.removeFirst()
+        while (waveHistory.size > WAVE_MAX_EVENTS) waveHistory.removeFirst()
+    }
+
+    private fun waveAt(start: Long, step: Step, end: Long?): LiveWave {
+        recordLevel(start, LiveWave.levelOf(step))
+        val steps = cursor
+        val upcoming = if (end == null || steps == null) emptyList() else steps.peek(WAVE_PEEK_STEPS, WAVE_PEEK_MS)
+        return LiveWave(
+            history = waveHistory.toList(),
+            currentEndsAtMs = end,
+            upcoming = upcoming.map {
+                // Pauses last at least as long as the STOP packet, as in the loop above.
+                val ms = if (it is Step.Pause) it.durationMs?.let { d -> max(d, AdvertisingFormat.STOP_DURATION_MS) } else it.durationMs
+                WaveStep(LiveWave.levelOf(it), ms)
+            },
+            endsAfterUpcoming = end != null && steps?.peekedAll == true,
+        )
+    }
+
+    private fun publish(phase: SessionPhase, wave: LiveWave? = null) {
+        SessionStore.setPhase(phase, wave)
+        try {
+            getSystemService(NotificationManager::class.java)
+                .notify(RunNotifications.ID, RunNotifications.build(this, phase, SessionStore.state.value.programEndsAtMs))
+        } catch (_: SecurityException) {
+            // Notifications not allowed; the in-app status still updates.
+        }
+    }
+
+    private fun goForeground(phase: SessionPhase): Boolean {
+        var type = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        // Listening in the background needs its own type (and was started with the app open).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && auto != null && prefs.autoTrigger == AutoTrigger.NOISE) {
+            type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        }
+        val notification = RunNotifications.build(this, phase, waiting = waitingText())
+        if (isForeground && type == foregroundType) {
+            // Already there: asking again from the background could be refused.
+            runCatching { getSystemService(NotificationManager::class.java).notify(RunNotifications.ID, notification) }
+            return true
+        }
+        return try {
+            ServiceCompat.startForeground(this, RunNotifications.ID, notification, type)
+            isForeground = true
+            foregroundType = type
+            true
+        } catch (e: Exception) {
+            SessionStore.setError(getString(R.string.error_service, e.message.orEmpty()))
+            false
+        }
+    }
+
+    /** What the notification says while no session runs. */
+    private fun waitingText(): String? = when {
+        auto != null -> getString(if (prefs.autoTrigger == AutoTrigger.NOISE) R.string.waiting_noise else R.string.waiting_walking)
+        wifi != null -> getString(R.string.waiting_wifi)
+        else -> null
+    }
+
+    private fun registerBluetoothReceiver() {
+        if (receiverRegistered) return
+        ContextCompat.registerReceiver(
+            this,
+            bluetoothReceiver,
+            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        receiverRegistered = true
+    }
+
+    private fun unregisterBluetoothReceiver() {
+        if (!receiverRegistered) return
+        unregisterReceiver(bluetoothReceiver)
+        receiverRegistered = false
+    }
+
+    // --- Environment: shake to STOP, STOP when the screen turns off ---
+
+    private val shakeDetector = ShakeDetector()
+    private var shakeRegistered = false
+    private var screenOffRegistered = false
+
+    private val shakeListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val v = event.values
+            if (shakeDetector.feed(v[0], v[1], v[2], now())) stopBecause(R.string.notice_shake)
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = stopBecause(R.string.notice_screen_off)
+    }
+
+    private fun stopBecause(reason: Int) {
+        if (!sessionOpen || SessionStore.phase is SessionPhase.Stopping) return
+        wifi?.hold()
+        disarm()
+        handleStop(if (reason == R.string.notice_shake) EndReason.SHAKE else EndReason.SCREEN_OFF)
+        vibrate()
+        SessionStore.setNotice(getString(reason))
+    }
+
+    private fun registerEnvironment() {
+        if (prefs.shakeToStop && !shakeRegistered) {
+            val sensors = getSystemService(SensorManager::class.java)
+            val accelerometer = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (accelerometer != null) {
+                shakeRegistered = sensors.registerListener(shakeListener, accelerometer, SensorManager.SENSOR_DELAY_UI)
+            }
+        }
+        if (prefs.stopOnScreenOff && !screenOffRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                screenOffReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_OFF),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            screenOffRegistered = true
+        }
+    }
+
+    private fun unregisterEnvironment() {
+        if (shakeRegistered) {
+            getSystemService(SensorManager::class.java)?.unregisterListener(shakeListener)
+            shakeRegistered = false
+        }
+        if (screenOffRegistered) {
+            unregisterReceiver(screenOffReceiver)
+            screenOffRegistered = false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vibrate() {
+        val vibrator = getSystemService(Vibrator::class.java) ?: return
+        vibrator.vibrate(VibrationEffect.createOneShot(250, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
+    private fun now() = SystemClock.elapsedRealtime()
+
+    companion object {
+        const val ACTION_START = "com.osscv.bleremote.action.START"
+        const val ACTION_STOP = "com.osscv.bleremote.action.STOP"
+        const val ACTION_SHARE = "com.osscv.bleremote.action.SHARE"
+        const val ACTION_UNSHARE = "com.osscv.bleremote.action.UNSHARE"
+        const val ACTION_ARM = "com.osscv.bleremote.action.ARM"
+        const val ACTION_DISARM = "com.osscv.bleremote.action.DISARM"
+        const val EXTRA_PROGRAM = "program"
+        const val EXTRA_DEVICE_ID = "device_id"
+
+        /** Session id an update belongs to; without it a start opens a new session. */
+        const val EXTRA_CONTINUES = "continues"
+        const val EXTRA_BY_GUEST = "by_guest"
+
+        /** The service is in the foreground, so plain starts reach it from anywhere. */
+        @Volatile
+        var isForeground = false
+            private set
+
+        private const val TICK_MS = 1_000L
+        private const val WAVE_HISTORY_MS = 15 * 60_000L
+        private const val WAVE_MAX_EVENTS = 400
+        private const val WAVE_PEEK_STEPS = 80
+        private const val WAVE_PEEK_MS = 10 * 60_000L
+        private const val WAKE_REFRESH_MS = 30_000L
+        private const val WAKE_TIMEOUT_MS = 120_000L
+    }
+}

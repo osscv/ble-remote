@@ -1,0 +1,131 @@
+package com.osscv.bleremote.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import android.view.View
+import android.widget.RemoteViews
+import androidx.core.app.NotificationCompat
+import com.osscv.bleremote.R
+import com.osscv.bleremote.core.NowPlaying
+import com.osscv.bleremote.core.SessionPhase
+import com.osscv.bleremote.core.SessionState
+import com.osscv.bleremote.core.StatusFormatter
+import com.osscv.bleremote.data.Prefs
+import com.osscv.bleremote.ui.MainActivity
+
+object RunNotifications {
+
+    const val CHANNEL_ID = "run_status"
+    const val ID = 1
+
+    fun createChannel(context: Context) {
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            context.getString(R.string.channel_name),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = context.getString(R.string.channel_description)
+            setShowBadge(false)
+        }
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
+
+    /**
+     * [programEndsAtMs]: when the whole program ends, if known; the clock then counts down
+     * to it. [waiting]: what to say while no session runs (guests, waiting for noise…).
+     */
+    fun build(context: Context, phase: SessionPhase, programEndsAtMs: Long? = null, waiting: String? = null): Notification {
+        val prefs = Prefs(context)
+        val discreet = prefs.discreetNotifications
+        val now = SystemClock.elapsedRealtime()
+        val np = NowPlaying.from(SessionState(phase, programEndsAtMs = programEndsAtMs), now, prefs.modeNames)
+
+        val title = when {
+            phase is SessionPhase.Idle -> if (discreet || waiting == null) context.getString(R.string.notif_starting) else waiting
+            discreet -> StatusFormatter.headline(phase, discreet = true)
+            else -> np.title
+        }
+        val detail = if (discreet || phase is SessionPhase.Idle) null else np.detail
+
+        val openApp = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val stop = PendingIntent.getForegroundService(
+            context,
+            1,
+            Intent(context, RunService::class.java).setAction(RunService.ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_remote)
+            .setContentTitle(title)
+            .setContentText(listOfNotNull(np.clock?.let { "$it ${np.clockLabel}" }, detail).joinToString(" · "))
+            .setCustomContentView(content(context, phase, title, detail, programEndsAtMs))
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setShowWhen(false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setContentIntent(openApp)
+
+        if (discreet) {
+            // Not shown on the lock screen at all.
+            builder.setVisibility(NotificationCompat.VISIBILITY_SECRET)
+        } else {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_stat_remote)
+                        .setContentTitle(StatusFormatter.headline(phase, discreet = true))
+                        .build(),
+                )
+        }
+
+        if (phase !is SessionPhase.Stopping) {
+            builder.addAction(R.drawable.ic_stop, context.getString(R.string.action_stop), stop)
+        }
+        return builder.build()
+    }
+
+    /** Title plus a live chronometer, so the time is readable in the notification itself. */
+    private fun content(context: Context, phase: SessionPhase, title: String, detail: String?, programEndsAtMs: Long?): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.notification_status)
+        views.setTextViewText(R.id.n_title, title)
+        if (detail == null) {
+            views.setViewVisibility(R.id.n_detail, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.n_detail, View.VISIBLE)
+            views.setTextViewText(R.id.n_detail, detail)
+        }
+        val clock = when (phase) {
+            is SessionPhase.Active -> (programEndsAtMs ?: phase.endsAtMs)?.let { Triple(it, true, R.string.clock_left) }
+                ?: Triple(phase.startedAtMs, false, R.string.clock_running)
+            is SessionPhase.Paused -> programEndsAtMs?.let { Triple(it, true, R.string.clock_left) }
+                ?: phase.resumesAtMs?.let { Triple(it, true, R.string.clock_until_resume) }
+            is SessionPhase.Stopping -> Triple(phase.endsAtMs, true, R.string.clock_left)
+            SessionPhase.Idle -> null
+        }
+        if (clock == null) {
+            views.setViewVisibility(R.id.n_clock, View.GONE)
+        } else {
+            val (base, countDown, format) = clock
+            views.setViewVisibility(R.id.n_clock, View.VISIBLE)
+            views.setChronometer(R.id.n_clock, base, context.getString(format), true)
+            views.setChronometerCountDown(R.id.n_clock, countDown)
+        }
+        return views
+    }
+}

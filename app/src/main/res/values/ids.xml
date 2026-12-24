@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="mode_grid" type="id" />
+    <item name="program_list" type="id" />
+    <item name="tab_home" type="id" />
+    <item name="tab_library" type="id" />
+    <item name="tab_assistant" type="id" />
+    <item name="tab_activity" type="id" />
+    <item name="side" type="id" />
+</resources>

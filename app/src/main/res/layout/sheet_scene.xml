@@ -47,7 +47,7 @@
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
-    <com.example.bleremote.ui.TimelineView
+    <com.osscv.bleremote.ui.TimelineView
         android:id="@+id/scene_sheet_timeline"
         android:layout_width="match_parent"
         android:layout_height="72dp"

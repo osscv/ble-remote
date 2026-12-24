@@ -1,0 +1,59 @@
+package com.osscv.bleremote
+
+import android.app.Application
+import android.content.Context
+import androidx.appcompat.app.AppCompatDelegate
+import com.osscv.bleremote.control.RemoteController
+import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.core.SessionPhase
+import com.osscv.bleremote.data.Look
+import com.osscv.bleremote.data.Prefs
+import com.osscv.bleremote.security.AppLock
+import com.osscv.bleremote.service.RunNotifications
+import com.osscv.bleremote.surfaces.Surfaces
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.color.DynamicColorsOptions
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+class BleRemoteApp : Application() {
+
+    /** App-wide controller; outlives activities and the service so STOP can always finish. */
+    val controller: RemoteController by lazy { RemoteController(this) }
+
+    private val appScope = MainScope()
+
+    override fun onCreate() {
+        super.onCreate()
+        AppCompatDelegate.setDefaultNightMode(Prefs(this).brightness.mode)
+        // The app has its own colours; wallpaper colours are a choice in Settings.
+        DynamicColors.applyToActivitiesIfAvailable(
+            this,
+            DynamicColorsOptions.Builder().setPrecondition { _, _ -> Prefs(this).look == Look.WALLPAPER }.build(),
+        )
+        RunNotifications.createChannel(this)
+        AppLock.init()
+
+        // Keep the widget and tile in step with the session (only on real changes, not ticks).
+        appScope.launch {
+            SessionStore.state
+                .map { surfaceKey(it.phase) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { Surfaces.update(this@BleRemoteApp) }
+        }
+    }
+
+    private fun surfaceKey(phase: SessionPhase): Any = when (phase) {
+        is SessionPhase.Active -> Triple("active", phase.command, phase.title)
+        is SessionPhase.Paused -> "paused"
+        is SessionPhase.Stopping -> "stopping"
+        SessionPhase.Idle -> "idle"
+    }
+}
+
+val Context.remoteController: RemoteController
+    get() = (applicationContext as BleRemoteApp).controller

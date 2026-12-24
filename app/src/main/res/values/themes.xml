@@ -1,49 +1,157 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.BleRemote" parent="Theme.Material3.DayNight.NoActionBar" />
-
-    <style name="SettingsHeader">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">24dp</item>
-        <item name="android:layout_marginBottom">4dp</item>
-        <item name="android:paddingHorizontal">16dp</item>
-        <item name="android:textAppearance">?attr/textAppearanceTitleSmall</item>
-        <item name="android:textColor">?attr/colorPrimary</item>
+    <style name="Theme.BleRemote" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/m_primary</item>
+        <item name="colorOnPrimary">@color/m_on_primary</item>
+        <item name="colorPrimaryContainer">@color/m_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/m_on_primary_container</item>
+        <item name="colorSecondary">@color/m_secondary</item>
+        <item name="colorOnSecondary">@color/m_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/m_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/m_on_secondary_container</item>
+        <item name="colorTertiary">@color/m_tertiary</item>
+        <item name="colorOnTertiary">@color/m_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/m_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/m_on_tertiary_container</item>
+        <item name="colorError">@color/m_error</item>
+        <item name="colorOnError">@color/m_on_error</item>
+        <item name="colorErrorContainer">@color/m_error_container</item>
+        <item name="colorOnErrorContainer">@color/m_on_error_container</item>
+        <item name="android:colorBackground">@color/m_background</item>
+        <item name="colorOnBackground">@color/m_on_background</item>
+        <item name="colorSurface">@color/m_surface</item>
+        <item name="colorOnSurface">@color/m_on_surface</item>
+        <item name="colorSurfaceVariant">@color/m_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/m_on_surface_variant</item>
+        <item name="colorOutline">@color/m_outline</item>
+        <item name="colorOutlineVariant">@color/m_outline_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/m_surface_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/m_surface_low</item>
+        <item name="colorSurfaceContainer">@color/m_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/m_surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/m_surface_highest</item>
+        <item name="colorSurfaceBright">@color/m_surface_bright</item>
+        <item name="colorSurfaceDim">@color/m_surface_dim</item>
+        <item name="colorSurfaceInverse">@color/m_inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/m_inverse_on_surface</item>
+        <item name="colorPrimaryInverse">@color/m_inverse_primary</item>
+        <item name="stageStart">@color/stage_start</item>
+        <item name="stageEnd">@color/stage_end</item>
+        <item name="stageGlow">@color/stage_glow</item>
+        <item name="onStage">@color/on_stage</item>
+        <item name="onStageSoft">@color/on_stage_soft</item>
+        <item name="stageButton">@color/stage_button</item>
+        <item name="stagePill">@color/stage_pill</item>
+        <item name="onStagePill">@color/on_stage_pill</item>
+        <item name="onStagePillSoft">@color/on_stage_pill_soft</item>
+        <item name="player">@color/player</item>
+        <item name="onPlayer">@color/on_player</item>
+        <item name="nav">@color/nav</item>
+        <item name="onNav">@color/on_nav</item>
+        <item name="navActive">@color/nav_active</item>
+        <item name="onNavActive">@color/on_nav_active</item>
+        <item name="textAppearanceDisplaySmall">@style/Text.DisplaySmall</item>
+        <item name="textAppearanceHeadlineLarge">@style/Text.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/Text.HeadlineMedium</item>
+        <item name="textAppearanceHeadlineSmall">@style/Text.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/Text.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/Text.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/Text.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/Text.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/Text.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/Text.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/Text.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/Text.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/Text.LabelSmall</item>
+        <item name="chipStyle">@style/Chip.Suggestion</item>
+        <item name="toolbarStyle">@style/Stage.Toolbar</item>
+        <item name="bottomSheetDialogTheme">@style/Sheet</item>
+        <item name="buttonFilled">@style/Widget.Material3.Button</item>
+        <item name="buttonFilledIcon">@style/Widget.Material3.Button.Icon</item>
+        <item name="buttonTonal">@style/Widget.Material3.Button.TonalButton</item>
+        <item name="buttonTonalIcon">@style/Widget.Material3.Button.TonalButton.Icon</item>
+        <item name="buttonOutlined">@style/Widget.Material3.Button.OutlinedButton</item>
+        <item name="buttonOutlinedIcon">@style/Widget.Material3.Button.OutlinedButton.Icon</item>
+        <item name="buttonText">@style/Widget.Material3.Button.TextButton</item>
+        <item name="buttonTextIcon">@style/Widget.Material3.Button.TextButton.Icon</item>
     </style>
 
-    <style name="SettingsText">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:paddingHorizontal">16dp</item>
+    <!-- Plus Jakarta Sans throughout. The exact file is named, because weights only work from Android 9. -->
+    <style name="Text.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
+        <item name="fontFamily">@font/jakarta_bold</item>
+        <item name="android:fontFamily">@font/jakarta_bold</item>
+        <item name="android:letterSpacing">-0.015</item>
+    </style>
+    <style name="Text.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="fontFamily">@font/jakarta_bold</item>
+        <item name="android:fontFamily">@font/jakarta_bold</item>
+        <item name="android:letterSpacing">-0.015</item>
+    </style>
+    <style name="Text.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="fontFamily">@font/jakarta_bold</item>
+        <item name="android:fontFamily">@font/jakarta_bold</item>
+        <item name="android:letterSpacing">-0.015</item>
+    </style>
+    <style name="Text.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="fontFamily">@font/jakarta_bold</item>
+        <item name="android:fontFamily">@font/jakarta_bold</item>
+        <item name="android:letterSpacing">-0.015</item>
+    </style>
+    <style name="Text.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/jakarta_bold</item>
+        <item name="android:fontFamily">@font/jakarta_bold</item>
+        <item name="android:letterSpacing">-0.015</item>
+        <item name="android:textSize">20sp</item>
+    </style>
+    <style name="Text.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/jakarta_semibold</item>
+        <item name="android:fontFamily">@font/jakarta_semibold</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="Text.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+        <item name="fontFamily">@font/jakarta_semibold</item>
+        <item name="android:fontFamily">@font/jakarta_semibold</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="Text.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="fontFamily">@font/jakarta_medium</item>
+        <item name="android:fontFamily">@font/jakarta_medium</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="Text.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="fontFamily">@font/jakarta_regular</item>
+        <item name="android:fontFamily">@font/jakarta_regular</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="Text.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="fontFamily">@font/jakarta_regular</item>
+        <item name="android:fontFamily">@font/jakarta_regular</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="Text.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="fontFamily">@font/jakarta_semibold</item>
+        <item name="android:fontFamily">@font/jakarta_semibold</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="Text.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="fontFamily">@font/jakarta_medium</item>
+        <item name="android:fontFamily">@font/jakarta_medium</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="Text.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="fontFamily">@font/jakarta_medium</item>
+        <item name="android:fontFamily">@font/jakarta_medium</item>
+        <item name="android:letterSpacing">0</item>
     </style>
 
-    <style name="SettingsSwitch">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:paddingHorizontal">16dp</item>
-        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    <style name="Sheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Sheet.Panel</item>
     </style>
-
-    <style name="SettingsRow">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">64dp</item>
-        <item name="android:background">?attr/selectableItemBackground</item>
-        <item name="android:clickable">true</item>
-        <item name="android:focusable">true</item>
-        <item name="android:gravity">center_vertical</item>
-        <item name="android:orientation">horizontal</item>
-        <item name="android:paddingHorizontal">16dp</item>
-        <item name="android:paddingVertical">8dp</item>
-    </style>
-
-    <style name="SettingsRowIcon">
-        <item name="android:layout_width">24dp</item>
-        <item name="android:layout_height">24dp</item>
-        <item name="android:layout_marginEnd">20dp</item>
-        <item name="android:contentDescription">@null</item>
-        <item name="tint">?attr/colorOnSurfaceVariant</item>
+    <style name="Sheet.Panel" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">?attr/colorSurface</item>
     </style>
 
     <style name="EditorHeader">
@@ -52,5 +160,94 @@
         <item name="android:layout_marginTop">20dp</item>
         <item name="android:layout_marginBottom">4dp</item>
         <item name="android:textAppearance">?attr/textAppearanceTitleSmall</item>
+    </style>
+
+    <!-- On the coloured area: title in the middle, round buttons at the sides. -->
+    <style name="Stage.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:theme">@style/Stage.Toolbar.Theme</item>
+        <item name="titleCentered">true</item>
+        <item name="titleTextColor">?attr/onStage</item>
+        <item name="titleTextAppearance">?attr/textAppearanceTitleLarge</item>
+        <item name="contentInsetStart">10dp</item>
+        <item name="contentInsetStartWithNavigation">0dp</item>
+        <item name="android:minHeight">64dp</item>
+    </style>
+    <style name="Stage.Toolbar.Theme" parent="">
+        <item name="colorControlNormal">?attr/onStage</item>
+        <item name="actionButtonStyle">@style/Stage.Action</item>
+    </style>
+    <style name="Stage.Action" parent="Widget.AppCompat.ActionButton">
+        <item name="android:minWidth">56dp</item>
+    </style>
+
+    <!-- Pills: filled when chosen, quiet otherwise, no outlines. -->
+    <style name="Chip.Choice" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/chip_fill</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="chipIconTint">@color/chip_text</item>
+        <item name="chipIconSize">18dp</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipMinHeight">40dp</item>
+        <item name="chipStartPadding">8dp</item>
+        <item name="chipEndPadding">8dp</item>
+        <item name="shapeAppearance">@style/Shape.Pill</item>
+    </style>
+    <style name="Chip.Suggestion" parent="Widget.Material3.Chip.Suggestion">
+        <item name="chipBackgroundColor">?attr/colorPrimaryContainer</item>
+        <item name="android:textColor">?attr/colorOnPrimaryContainer</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipMinHeight">40dp</item>
+        <item name="chipStartPadding">8dp</item>
+        <item name="chipEndPadding">8dp</item>
+        <item name="shapeAppearance">@style/Shape.Pill</item>
+    </style>
+    <style name="Shape.Pill" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <!-- Looks. Violet is the theme itself; the others are laid over it. -->
+    <style name="Look.Ink" parent="">
+        <item name="colorPrimary">@color/ink_primary</item>
+        <item name="colorOnPrimary">@color/ink_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ink_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ink_on_primary_container</item>
+        <item name="colorSecondaryContainer">@color/ink_secondary_container</item>
+        <item name="android:colorBackground">@color/ink_background</item>
+        <item name="colorSurface">@color/ink_background</item>
+        <item name="colorSurfaceBright">@color/ink_background</item>
+        <item name="colorOnSurface">@color/ink_on_surface</item>
+        <item name="colorOnBackground">@color/ink_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/ink_on_surface_variant</item>
+        <item name="colorOutlineVariant">@color/ink_outline_variant</item>
+        <item name="colorSurfaceContainerLow">@color/ink_surface_low</item>
+        <item name="colorSurfaceContainer">@color/ink_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/ink_surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/ink_surface_highest</item>
+        <item name="stageStart">@color/ink_stage_start</item>
+        <item name="stageEnd">@color/ink_stage_end</item>
+        <item name="player">@color/ink_player</item>
+        <item name="onPlayer">@color/ink_on_player</item>
+        <item name="stageGlow">#1FFFFFFF</item>
+        <item name="navActive">#FFFFFF</item>
+        <item name="onNavActive">#161B1D</item>
+    </style>
+    <!-- Colours from the wallpaper: the header follows whatever Android picked. -->
+    <style name="Look.Wallpaper" parent="Look.Wallpaper.Base" />
+    <style name="Look.Wallpaper.Base" parent="">
+        <item name="stageStart">?attr/colorPrimary</item>
+        <item name="stageEnd">?attr/colorPrimary</item>
+        <item name="onStage">?attr/colorOnPrimary</item>
+        <item name="onStageSoft">?attr/colorOnPrimary</item>
+        <item name="stagePill">?attr/colorSurface</item>
+        <item name="onStagePill">?attr/colorOnSurface</item>
+        <item name="onStagePillSoft">?attr/colorOnSurfaceVariant</item>
+        <item name="player">?attr/colorPrimaryContainer</item>
+        <item name="onPlayer">?attr/colorOnPrimaryContainer</item>
+        <item name="nav">?attr/colorSurfaceInverse</item>
+        <item name="onNav">?attr/colorOnSurfaceInverse</item>
+        <item name="navActive">?attr/colorPrimaryInverse</item>
+        <item name="onNavActive">?attr/colorOnPrimaryContainer</item>
     </style>
 </resources>

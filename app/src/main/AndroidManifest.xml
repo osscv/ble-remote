@@ -3,8 +3,34 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+    <uses-feature
         android:name="android.hardware.bluetooth_le"
-        android:required="true" />
+        android:required="false" />
+
+    <!-- Also for TVs, tablets, Chromebooks and emulators: nothing below has to be there. -->
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.faketouch"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.screen.portrait"
+        android:required="false" />
 
     <!-- Android 8-11: install-time Bluetooth permissions. -->
     <uses-permission
@@ -18,11 +44,38 @@
          connectedDevice foreground-service prerequisite on Android 14+. -->
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
 
+    <!-- Only for connectable devices, asked for when one is set up. Never used for location. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.ACCESS_COARSE_LOCATION"
+        android:maxSdkVersion="30" />
+
     <!-- Android 13+: runtime permission for the run notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+
+    <!-- Waiting for noise with the screen off (only after "Start when it's noisy" is switched on). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Lets the run service work without Bluetooth (phone vibration, Wi-Fi guests). -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+
+    <!-- AI guide "Camera": looked at on the phone while that screen is open, never stored. Asked for when used. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
 
     <!-- Keeps the CPU awake for timed steps while the screen is off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -51,23 +104,37 @@
     <!-- App lock (fingerprint/face or screen lock). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- Network: only to download an on-device AI model when the user asks for it. -->
+    <!-- Network: downloading an on-device AI model when asked, and Wi-Fi guests and controlling another phone (local network only) when used. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets the app warn before a large download over mobile data. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Keeps a model download going when the app is left. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!-- Find out whether the phone can recognise speech and speak. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".BleRemoteApp"
         android:allowBackup="false"
+        android:banner="@drawable/tv_banner"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.BleRemote">
+        android:theme="@style/Theme.BleRemote"
+        android:usesCleartextTraffic="true"
+        tools:targetApi="s">
 
+        <!-- Plain http is only ever used for an AI server on the local network; CloudApi.cleanUrl refuses anything else. -->
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
@@ -76,6 +143,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- Open a shared file of programs; its content is shown before anything is added. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" android:scheme="content" />
             </intent-filter>
         </activity>
 
@@ -104,17 +178,52 @@
             android:parentActivityName=".ui.MainActivity" />
 
         <activity
-            android:name=".ui.DescribeActivity"
+            android:name=".ui.GuideActivity"
             android:exported="false"
-            android:label="@string/describe_title"
             android:parentActivityName=".ui.MainActivity"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".ui.ScheduleActivity"
+            android:name=".ui.VideoActivity"
             android:exported="false"
-            android:label="@string/schedule_title"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.GamesActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.AutomaticActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.ConnectActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.JoinActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.ConnectActivity" />
+
+        <activity
+            android:name=".ui.AiActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
 
         <!-- Invisible: runs widget/tile actions, then finishes. -->
         <activity
@@ -128,7 +237,7 @@
         <service
             android:name=".service.RunService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
+            android:foregroundServiceType="connectedDevice|microphone" />
 
         <service
             android:name=".ai.ModelDownloadService"

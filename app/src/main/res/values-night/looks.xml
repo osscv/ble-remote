@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Look.Wallpaper" parent="Look.Wallpaper.Base">
+        <item name="stageStart">?attr/colorPrimaryContainer</item>
+        <item name="stageEnd">?attr/colorSurfaceContainerLowest</item>
+        <item name="onStage">?attr/colorOnSurface</item>
+        <item name="onStageSoft">?attr/colorOnSurfaceVariant</item>
+        <item name="stagePill">?attr/colorSurfaceContainerHigh</item>
+        <item name="player">?attr/colorPrimary</item>
+        <item name="onPlayer">?attr/colorOnPrimary</item>
+        <item name="nav">?attr/colorSurfaceContainerHigh</item>
+        <item name="onNav">?attr/colorOnSurfaceVariant</item>
+        <item name="navActive">?attr/colorPrimary</item>
+        <item name="onNavActive">?attr/colorOnPrimary</item>
+    </style>
+</resources>

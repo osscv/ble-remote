@@ -6,16 +6,20 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="16dp"
-    app:cardCornerRadius="24dp">
+    android:layout_marginBottom="14dp"
+    app:cardCornerRadius="28dp"
+    app:strokeWidth="0dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:animateLayoutChanges="true"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp">
 
         <LinearLayout
+            android:id="@+id/np_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -31,28 +35,25 @@
                     android:id="@+id/np_state"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:letterSpacing="0.1"
                     android:text="@string/state_ready"
-                    android:textAllCaps="true"
                     android:textAppearance="?attr/textAppearanceLabelMedium" />
 
                 <TextView
                     android:id="@+id/np_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/state_ready"
-                    android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+                    android:textAppearance="?attr/textAppearanceTitleLarge" />
 
                 <TextView
                     android:id="@+id/np_detail"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
                     android:maxLines="2"
-                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                    android:textAppearance="?attr/textAppearanceBodySmall" />
             </LinearLayout>
 
             <LinearLayout
@@ -67,7 +68,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFeatureSettings="tnum"
-                    android:textAppearance="?attr/textAppearanceDisplaySmall"
+                    android:textAppearance="?attr/textAppearanceHeadlineMedium"
                     android:visibility="gone" />
 
                 <TextView
@@ -79,29 +80,29 @@
             </LinearLayout>
         </LinearLayout>
 
-        <com.example.bleremote.ui.LiveWaveView
+        <com.osscv.bleremote.ui.LiveWaveView
             android:id="@+id/np_wave"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_marginTop="12dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp"
             android:visibility="gone" />
 
-        <com.example.bleremote.ui.ProgressLine
+        <com.osscv.bleremote.ui.ProgressLine
             android:id="@+id/np_progress"
             android:layout_width="match_parent"
             android:layout_height="6dp"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="10dp"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/np_limit"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:drawablePadding="6dp"
             android:fontFeatureSettings="tnum"
             android:gravity="center_vertical"
-            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:textAppearance="?attr/textAppearanceLabelMedium"
             android:visibility="gone"
             app:drawableStartCompat="@drawable/ic_timer_small" />
 

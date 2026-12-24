@@ -8,19 +8,25 @@ plugins {
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 android {
-    namespace = "com.example.bleremote"
+    namespace = "com.osscv.bleremote"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.bleremote"
+        applicationId = "com.osscv.bleremote"
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
+    }
 
-        // The on-device AI engine is native code; 64-bit ARM covers current phones.
-        ndk {
-            abiFilters += "arm64-v8a"
+    // The on-device AI engine is native code, so there is one APK per kind of processor:
+    // arm64-v8a for phones, armeabi-v7a for most TVs, x86_64 for PCs and emulators.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
         }
     }
 
@@ -76,6 +82,10 @@ dependencies {
     implementation(libs.material)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.mediapipe.genai)
+    implementation(libs.mediapipe.vision)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

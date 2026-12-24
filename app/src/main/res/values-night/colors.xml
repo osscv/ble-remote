@@ -1,7 +1,104 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg">#F21B1B1F</color>
-    <color name="widget_button_bg">#3A3F4B</color>
-    <color name="widget_text">#E4E2E6</color>
-    <color name="widget_text_secondary">#B5B8C2</color>
+    <color name="widget_bg">#F2121310</color>
+    <color name="widget_button_bg">#2F3D0B</color>
+    <color name="widget_text">#F1F3EA</color>
+    <color name="widget_text_secondary">#B6BAAC</color>
+
+    <!-- Material roles -->
+    <color name="m_primary">#B9F82F</color>
+    <color name="m_on_primary">#141A00</color>
+    <color name="m_primary_container">#2F3D0B</color>
+    <color name="m_on_primary_container">#DDFBA0</color>
+    <color name="m_secondary">#C3C7B8</color>
+    <color name="m_on_secondary">#23261C</color>
+    <color name="m_secondary_container">#2A2D24</color>
+    <color name="m_on_secondary_container">#E5E8DC</color>
+    <color name="m_tertiary">#86DDB8</color>
+    <color name="m_on_tertiary">#00382A</color>
+    <color name="m_tertiary_container">#12402F</color>
+    <color name="m_on_tertiary_container">#C8EBDC</color>
+    <color name="m_error">#FFB4AB</color>
+    <color name="m_on_error">#690005</color>
+    <color name="m_error_container">#4E1A16</color>
+    <color name="m_on_error_container">#FFDAD6</color>
+    <color name="m_background">#121310</color>
+    <color name="m_on_background">#F1F3EA</color>
+    <color name="m_surface">#121310</color>
+    <color name="m_on_surface">#F1F3EA</color>
+    <color name="m_surface_variant">#363A2F</color>
+    <color name="m_on_surface_variant">#B6BAAC</color>
+    <color name="m_outline">#8A8F7F</color>
+    <color name="m_outline_variant">#2C2F27</color>
+    <color name="m_surface_lowest">#1C1E19</color>
+    <color name="m_surface_low">#181A15</color>
+    <color name="m_surface_container">#20221C</color>
+    <color name="m_surface_high">#282B24</color>
+    <color name="m_surface_highest">#32352D</color>
+    <color name="m_surface_bright">#3A3E34</color>
+    <color name="m_surface_dim">#121310</color>
+    <color name="m_inverse_surface">#F1F3EA</color>
+    <color name="m_inverse_on_surface">#22251D</color>
+    <color name="m_inverse_primary">#4B6B00</color>
+
+    <!-- The area behind the header, the player on it, the tab bar and the highlighted tile -->
+    <color name="stage_start">#2C3A0D</color>
+    <color name="stage_end">#0B0C09</color>
+    <color name="stage_glow">#26B9F82F</color>
+    <color name="on_stage">#F1F3EA</color>
+    <color name="on_stage_soft">#C3C7B8</color>
+    <color name="stage_button">#24FFFFFF</color>
+    <color name="stage_pill">#23261E</color>
+    <color name="on_stage_pill">#F1F3EA</color>
+    <color name="on_stage_pill_soft">#B6BAAC</color>
+    <color name="player">#B9F82F</color>
+    <color name="on_player">#141A00</color>
+    <color name="nav">#23261E</color>
+    <color name="on_nav">#B6BAAC</color>
+    <color name="nav_active">#B9F82F</color>
+    <color name="on_nav_active">#141A00</color>
+    <color name="feature">#B9F82F</color>
+    <color name="feature_ink">#5C8500</color>
+    <color name="on_feature">#141A00</color>
+
+    <!-- Tiles and scenes: background, line work, picture -->
+    <color name="hue_blue">#1E2433</color>
+    <color name="hue_blue_ink">#9DB4FF</color>
+    <color name="hue_blue_deep">#3550B4</color>
+    <color name="hue_lilac">#262032</color>
+    <color name="hue_lilac_ink">#C7B3FF</color>
+    <color name="hue_lilac_deep">#5A3AB2</color>
+    <color name="hue_amber">#2D2716</color>
+    <color name="hue_amber_ink">#F2CF6B</color>
+    <color name="hue_amber_deep">#7F5A0C</color>
+    <color name="hue_mint">#17291F</color>
+    <color name="hue_mint_ink">#86DDB8</color>
+    <color name="hue_mint_deep">#1A664B</color>
+    <color name="hue_rose">#33201B</color>
+    <color name="hue_rose_ink">#FF9E88</color>
+    <color name="hue_rose_deep">#9E3E29</color>
+    <color name="hue_sand">#2B2520</color>
+    <color name="hue_sand_ink">#E0BFA0</color>
+    <color name="hue_sand_deep">#6A4F3A</color>
+
+    <!-- The Ink look, where it differs -->
+    <color name="ink_primary">#F2F4F4</color>
+    <color name="ink_on_primary">#14181A</color>
+    <color name="ink_primary_container">#353D40</color>
+    <color name="ink_on_primary_container">#EEF2F3</color>
+    <color name="ink_background">#111415</color>
+    <color name="ink_on_surface">#EEF1F2</color>
+    <color name="ink_on_surface_variant">#B1BABE</color>
+    <color name="ink_outline_variant">#2A3032</color>
+    <color name="ink_surface_low">#171A1C</color>
+    <color name="ink_surface_container">#1E2224</color>
+    <color name="ink_surface_high">#262B2E</color>
+    <color name="ink_surface_highest">#30363A</color>
+    <color name="ink_secondary_container">#262B2E</color>
+    <color name="ink_stage_start">#2A3235</color>
+    <color name="ink_stage_end">#0B0D0E</color>
+    <color name="ink_player">#F2F4F4</color>
+    <color name="ink_on_player">#14181A</color>
+    <color name="ring_days">#FF8A6E</color>
+    <color name="ring_tasks">#7FD6FF</color>
 </resources>

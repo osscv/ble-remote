@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Remote</title>
+<style>
+  :root {
+    --bg: #f6f4fe; --card: #fff; --text: #1b1923; --soft: #615d70; --line: #e4e0f2; --field: #ece8f7;
+    --brand: #6d45d6; --on-brand: #fff; --tint: #e7deff; --on-tint: #23105c; --now: #472a9c; --on-now: #fff; --error: #b3261e;
+    --head: linear-gradient(135deg, #5b32c4, #8b62e0); --on-head: #fff;
+    color-scheme: light dark;
+    accent-color: var(--brand);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121310; --card: #1d1f1a; --text: #e8eae1; --soft: #b7bbad; --line: #30332a; --field: #282b23;
+      --brand: #b9fa2e; --on-brand: #1a2600; --tint: #2f3b10; --on-tint: #e3ffa6; --now: #b9fa2e; --on-now: #1a2600; --error: #ffb4ab;
+      --head: linear-gradient(135deg, #202b08, #34460d);
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 1rem/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 0 max(16px, env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  body::before {
+    content: ""; position: absolute; inset: 0 0 auto; height: 190px; z-index: -1; background: var(--head);
+    border-radius: 0 0 32px 32px;
+  }
+  header { max-width: 460px; margin: 0 auto; padding: max(22px, env(safe-area-inset-top)) 4px 18px; color: var(--on-head); font-size: 1.5rem; font-weight: 700; }
+  main { max-width: 460px; margin: 0 auto; }
+  .stack { display: grid; gap: 14px; }
+  h1 { font-size: 1.4rem; margin: 4px 0 0; text-wrap: balance; } h2 { font-size: 1.05rem; margin: 10px 0 0; }
+  p { margin: 0; } .soft { color: var(--soft); font-size: .9rem; }
+  .card { background: var(--card); border-radius: 26px; padding: 20px; display: grid; gap: 12px; }
+  .now { grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; }
+  .now.on { background: var(--now); color: var(--on-now); }
+  .now:not(.on) { background: var(--card); }
+  .now.on .soft { color: inherit; }
+  .now strong { font-size: 1.25rem; font-weight: 600; } .clock { font-size: 1.7rem; font-variant-numeric: tabular-nums; text-align: end; }
+  label { font-weight: 600; font-size: .95rem; }
+  input[type=text] {
+    width: 100%; min-height: 48px; padding: 10px 14px; font: inherit; color: inherit; background: var(--field);
+    border: 1px solid var(--soft); border-radius: 18px;
+  }
+  #pin { font-family: ui-monospace, monospace; font-size: 1.35rem; letter-spacing: .35em; }
+  input[type=range] { width: 100%; height: 40px; margin: 0; }
+  button {
+    font: inherit; font-weight: 600; min-height: 48px; border: 0; border-radius: 24px; padding: 10px 16px;
+    background: var(--tint); color: var(--on-tint); cursor: pointer; touch-action: manipulation;
+  }
+  button:disabled, input:disabled { opacity: .45; cursor: default; }
+  button.main { background: var(--brand); color: var(--on-brand); }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .grid button { min-height: 60px; padding: 6px; border-radius: 20px; overflow-wrap: anywhere; background: color-mix(in srgb, var(--brand) calc(6% + 4% * var(--n, 1)), var(--card)); color: var(--text); }
+  .grid button[aria-pressed=true] { background: var(--brand); color: var(--on-brand); }
+  .list { display: grid; gap: 8px; }
+  .list button { display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: start; background: var(--card); color: var(--text); }
+  .list small { color: var(--soft); font-weight: 400; }
+  .error { color: var(--error); font-size: .95rem; }
+  .error:empty { display: none; }
+  .stop {
+    position: fixed; inset: auto 0 0; background: linear-gradient(transparent, var(--bg) 30%);
+    padding: 12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .stop button {
+    display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; width: 100%; max-width: 460px; margin: 0 auto; min-height: 68px;
+    padding: 0 10px; border-radius: 34px; font-size: 1.2rem; letter-spacing: .12em; background: linear-gradient(135deg, #db2f2f, #a51717); color: #fff;
+  }
+  .stop i { width: 48px; height: 48px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  .stop i::after { content: ""; width: 16px; height: 16px; border-radius: 4px; background: #c62828; }
+  .stop.on i { animation: beat 1.8s ease-out infinite; }
+  @keyframes beat { from { box-shadow: 0 0 0 0 rgb(255 255 255 / .45); } to { box-shadow: 0 0 0 18px rgb(255 255 255 / 0); } }
+  @media (prefers-reduced-motion: reduce) { .stop.on i { animation: none; } }
+  kbd { font: inherit; font-weight: 600; padding: 1px 8px; border-radius: 8px; background: var(--field); color: var(--text); }
+  .keys { display: none; }
+  @media (hover: hover) and (pointer: fine) { .keys { display: block; } }
+  /* Computers, tablets and TVs: controls on the left, scenes on the right. */
+  @media (min-width: 860px) {
+    header, main { max-width: 1040px; }
+    #join { max-width: 460px; margin: 0 auto; }
+    .stack { grid-template-columns: 1fr 1fr; align-items: start; gap: 20px; }
+    .list button { background: var(--field); }
+    .scenes { background: var(--card); border-radius: 26px; padding: 12px 20px 20px; }
+    .stop button { max-width: 1040px; }
+  }
+</style>
+</head>
+<body>
+<header>Remote</header>
+<main>
+  <form id="join" class="card">
+    <h1>Join the remote</h1>
+    <p class="soft" id="pin-hint">Enter the 6-digit PIN shown on the other phone.</p>
+    <label for="name">Your name</label>
+    <input type="text" id="name" maxlength="24" autocomplete="nickname">
+    <label for="pin">PIN</label>
+    <input type="text" id="pin" inputmode="numeric" autocomplete="off" pattern="\d{6}" maxlength="6" aria-describedby="pin-hint join-error" required>
+    <p class="error" id="join-error" role="alert"></p>
+    <button class="main" type="submit">Join</button>
+  </form>
+
+  <div id="remote" hidden>
+    <div class="stack">
+      <div class="stack" style="grid-template-columns: 1fr">
+      <section class="card now" id="now" aria-live="polite">
+        <strong id="title">…</strong><span class="clock" id="clock"></span>
+        <span class="soft" id="detail"></span><span class="soft" id="clock-label"></span>
+      </section>
+      <p class="card" id="held" hidden>Control is on hold. The other phone pressed STOP; you can control again once they allow it.</p>
+      <section class="card">
+        <label for="level">Level <output id="level-out" for="level">–</output></label>
+        <input type="range" id="level" min="0" max="9" step="1" value="0">
+        <div class="grid" id="modes"></div>
+        <p class="soft keys">Keys: <kbd>1</kbd>–<kbd>9</kbd> level, <kbd>0</kbd> pause, <kbd>+</kbd> <kbd>−</kbd> one step, <kbd>Esc</kbd> STOP</p>
+        <p class="error" id="error" role="alert"></p>
+      </section>
+      </div>
+      <section class="stack scenes" style="grid-template-columns: 1fr">
+        <h2>Scenes and programs</h2>
+        <div class="list" id="items"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<div class="stop" id="stop-bar" hidden><button id="stop" type="button" aria-label="Stop"><i></i>STOP</button></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let last = null, token = null, timer = 0, dragging = false, lastSent = 0, pending = null, names = '';
+try { token = sessionStorage.getItem('t'); } catch (e) {}
+
+async function api(path, body) {
+  const headers = {};
+  if (token) headers['X-Token'] = token;
+  const res = await fetch('/api/' + path, {
+    method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { leave('Enter the PIN again.'); throw new Error(data.error); }
+  if (!res.ok) throw new Error(data.error || 'That did not work');
+  return data;
+}
+
+function leave(message) {
+  token = null; clearTimeout(timer);
+  try { sessionStorage.removeItem('t'); } catch (e) {}
+  $('join').hidden = false; $('remote').hidden = true; $('stop-bar').hidden = true;
+  $('join-error').textContent = message || '';
+}
+
+async function enter() {
+  $('join').hidden = true; $('remote').hidden = false; $('stop-bar').hidden = false;
+  names = '';
+  try { render(await api('state')); await loadItems(); } catch (e) { if (token) fail(e); }
+  tick();
+}
+
+async function loadItems() {
+  const items = await api('items');
+  $('items').replaceChildren(...items.map(item => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const t = document.createElement('span'); t.textContent = item.title;
+    const m = document.createElement('small');
+    m.textContent = item.length + '  ' + '●'.repeat(item.strength) + '○'.repeat(3 - item.strength);
+    b.append(t, m);
+    b.addEventListener('click', () => act('play', { id: item.id }));
+    return b;
+  }));
+}
+
+function tick() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    if (!token) return;
+    try { if (!document.hidden) { render(await api('state')); fail(null, true); } } catch (e) { if (token) fail(new Error('Not connected. Trying again…')); }
+    tick();
+  }, 1000);
+}
+
+let quiet = 0;
+function fail(e, onlyConnection) {
+  if (e) { $('error').textContent = e.message; quiet = Date.now(); }
+  else if (!onlyConnection || Date.now() - quiet > 3000 || $('error').textContent.startsWith('Not connected')) $('error').textContent = '';
+}
+
+async function act(path, body) {
+  try { await api(path, body); fail(null); render(await api('state')); } catch (e) { if (token) fail(e); }
+}
+
+function render(s) {
+  $('title').textContent = s.title;
+  $('detail').textContent = s.detail || '';
+  $('clock').textContent = s.clock || '';
+  $('clock-label').textContent = s.clockLabel || '';
+  $('now').classList.toggle('on', s.kind !== 'idle');
+  $('stop-bar').classList.toggle('on', s.kind === 'running' || s.kind === 'paused');
+  last = s;
+  $('held').hidden = !s.held;
+  const key = s.maxLevel + '|' + s.names.join('|');
+  if (key !== names) {
+    names = key;
+    $('modes').replaceChildren(...s.names.slice(0, s.maxLevel).map((n, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = n; b.dataset.level = i + 1; b.style.setProperty('--n', i + 1);
+      b.addEventListener('click', () => act('level', { level: i + 1 }));
+      return b;
+    }));
+    $('level').max = s.maxLevel;
+  }
+  for (const b of $('modes').children) {
+    b.setAttribute('aria-pressed', String(Number(b.dataset.level) === s.level));
+    b.disabled = s.held;
+  }
+  for (const b of $('items').children) b.disabled = s.held;
+  $('level').disabled = s.held;
+  if (!dragging) {
+    $('level').value = s.level || 0;
+    $('level-out').textContent = s.level ? s.names[s.level - 1] : s.kind === 'idle' ? 'off' : 'paused';
+  }
+}
+
+// The slider sends while it moves, a few times a second at most.
+function sendLevel() {
+  if (pending === null) return;
+  const wait = 250 - (Date.now() - lastSent);
+  if (wait > 0) { setTimeout(sendLevel, wait); return; }
+  const level = pending; pending = null; lastSent = Date.now();
+  api('level', { level }).then(() => fail(null)).catch(e => { if (token) fail(e); });
+}
+$('level').addEventListener('input', e => {
+  dragging = true;
+  $('level-out').textContent = e.target.value === '0' ? 'paused' : e.target.value;
+  const first = pending === null; pending = Number(e.target.value);
+  if (first) sendLevel();
+});
+$('level').addEventListener('change', () => { setTimeout(() => { dragging = false; }, 700); });
+
+function stop() { pending = null; act('stop', {}); }
+$('stop').addEventListener('click', stop);
+
+// A keyboard or TV remote works too. Typing a name or PIN, and shortcuts of the browser, stay as they are.
+document.addEventListener('keydown', e => {
+  if (!token || !last || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape' || e.key === 'MediaStop') { e.preventDefault(); stop(); return; }
+  if (last.held || e.target.type === 'text') return;
+  let level = null;
+  if (/^[0-9]$/.test(e.key)) level = Number(e.key);
+  else if (e.key === '+' || e.key === '=') level = (last.level || 0) + 1;
+  else if (e.key === '-' && last.level > 1) level = last.level - 1;
+  if (level === null || level > last.maxLevel) return;
+  e.preventDefault();
+  act('level', { level });
+});
+$('join').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('join-error').textContent = '';
+  try {
+    const r = await api('pair', { pin: $('pin').value, name: $('name').value });
+    token = r.token;
+    try { sessionStorage.setItem('t', token); } catch (err) {}
+    $('pin').value = '';
+    enter();
+  } catch (err) { $('join-error').textContent = err.message === 'Failed to fetch' ? 'Not connected to the other phone.' : err.message; }
+});
+if (token) enter();
+</script>
+</body>
+</html>
