@@ -14,12 +14,16 @@ import java.util.Date
 
 /** What is going on around the phone right now, and whether something may start. */
 object Situation {
+    /** A call inside this app is on: that one belongs to the session and does not end it. */
+    @Volatile
+    var ownCall = false
 
     /** The phone tells its audio state without any permission; nobody's number or name is involved. */
     fun now(context: Context, settings: GuardSettings = Prefs(context).guard): Set<Interruption> = buildSet {
         when (context.getSystemService(AudioManager::class.java)?.mode) {
             AudioManager.MODE_RINGTONE -> add(Interruption.RINGING)
-            AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION, AudioManager.MODE_CALL_SCREENING -> add(Interruption.CALL)
+            AudioManager.MODE_IN_CALL, AudioManager.MODE_CALL_SCREENING -> add(Interruption.CALL)
+            AudioManager.MODE_IN_COMMUNICATION -> if (!ownCall) add(Interruption.CALL)
         }
         if (settings.has(Interruption.MEETING) && PhoneCalendar.meetingNow(context)) add(Interruption.MEETING)
     }

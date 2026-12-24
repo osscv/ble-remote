@@ -147,6 +147,13 @@ abstract class BaseActivity : AppCompatActivity() {
         }
     }
 
+    /** Opens [url] in the browser, or shows it where there is none (TVs). */
+    protected fun openLink(url: String) = try {
+        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    } catch (_: android.content.ActivityNotFoundException) {
+        Dialogs.message(this, getString(R.string.about_repo), url)
+    }
+
     /** Shows the system prompt (fingerprint/face or screen lock) and runs [onSuccess]. */
     protected fun authenticate(title: String, onSuccess: () -> Unit) {
         onAuthenticated = onSuccess

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Call</title>
+<style>
+  @font-face { font-family: Jakarta; font-weight: 600; src: url(jakarta-semibold.woff2) format("woff2"); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: #0d0b14; }
+  body { display: flex; font: 600 .9375rem/1.4 Jakarta, system-ui, sans-serif; }
+  button { border: 0; padding: 0; }
+  svg { display: block; fill: currentColor; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .call { position: relative; flex: 1; min-height: 0; background: #0d0b14; color: #fff; }
+  .call-others { position: absolute; inset: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 2px; }
+  .call-others video { width: 100%; height: 100%; object-fit: cover; background: #1b1826; }
+  .call-mine { position: absolute; right: 12px; top: 12px; width: 28%; max-width: 140px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 18px; background: #1b1826; box-shadow: 0 4px 18px rgb(0 0 0 / .5); }
+  .call-mine.mirror { transform: scaleX(-1); }
+  .call-status { position: absolute; inset: 38% 24px auto; text-align: center; font-weight: 600; text-shadow: 0 1px 8px #000; }
+  .call-bar { position: absolute; inset: auto 0 14px; display: flex; justify-content: center; gap: 14px; }
+  .call-bar button { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .92); color: #17131f; }
+  .call-bar button[aria-pressed=false] { background: rgb(40 36 56 / .9); color: #fff; }
+  .call-bar .call-end { background: #c62828; color: #fff; }
+  .call-bar svg { width: 24px; height: 24px; }
+</style>
+</head>
+<body>
+<div class="call" id="call-box"></div>
+<script src="call.js"></script>
+<script src="phone.js"></script>
+</body>
+</html>

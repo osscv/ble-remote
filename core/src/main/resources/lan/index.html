@@ -6,10 +6,10 @@
 <meta name="color-scheme" content="light dark">
 <title>Remote</title>
 <style>
-  @font-face { font-family: Jakarta; font-weight: 400; font-display: swap; src: url(/jakarta-regular.woff2) format("woff2"); }
-  @font-face { font-family: Jakarta; font-weight: 500; font-display: swap; src: url(/jakarta-medium.woff2) format("woff2"); }
-  @font-face { font-family: Jakarta; font-weight: 600; font-display: swap; src: url(/jakarta-semibold.woff2) format("woff2"); }
-  @font-face { font-family: Jakarta; font-weight: 700; font-display: swap; src: url(/jakarta-bold.woff2) format("woff2"); }
+  @font-face { font-family: Jakarta; font-weight: 400; font-display: swap; src: url(jakarta-regular.woff2) format("woff2"); }
+  @font-face { font-family: Jakarta; font-weight: 500; font-display: swap; src: url(jakarta-medium.woff2) format("woff2"); }
+  @font-face { font-family: Jakarta; font-weight: 600; font-display: swap; src: url(jakarta-semibold.woff2) format("woff2"); }
+  @font-face { font-family: Jakarta; font-weight: 700; font-display: swap; src: url(jakarta-bold.woff2) format("woff2"); }
 
   /* The same colours as the app: res/values/colors.xml and values-night. */
   :root {
@@ -76,7 +76,9 @@
   .sheet h2 { padding: 0 2px; }
   .sheet > h2 { margin-top: 12px; }
   .controls { display: grid; gap: 26px 28px; }
-  .controls section { display: grid; gap: 14px; align-content: start; min-width: 0; }
+  .controls section, #turns, #points { display: grid; gap: 14px; align-content: start; min-width: 0; }
+  #points label { display: grid; gap: 4px; font-weight: 600; }
+  #points output { color: var(--soft); font-weight: 400; font-size: .8125rem; }
   .note { padding: 16px 18px; border-radius: 24px; background: var(--tint); color: var(--on-tint); font-weight: 500; }
   .note.bad { background: var(--error-box); color: var(--on-error-box); }
 
@@ -151,6 +153,51 @@
   .stop.beat i { animation: beat 1.8s ease-out infinite; }
   @keyframes beat { from { box-shadow: 0 0 0 5px rgb(255 255 255 / .32); } to { box-shadow: 0 0 0 27px rgb(255 255 255 / 0); } }
 
+  /* Talking: buttons on the stage, panels that leave STOP free. */
+  .talk { display: flex; gap: 10px; margin-top: 12px; }
+  .talk button { flex: 1; min-height: 48px; border-radius: 24px; background: rgb(255 255 255 / .16); color: var(--on-stage); font-weight: 500; }
+  .talk b { display: inline-block; min-width: 22px; margin-inline-start: 4px; padding: 0 6px; border-radius: 11px; background: var(--on-stage); color: #1b1230; font-size: .8125rem; line-height: 22px; }
+  dialog.panel {
+    position: fixed; inset: max(12px, env(safe-area-inset-top)) 0 calc(104px + env(safe-area-inset-bottom)); z-index: 2; width: min(100% - 24px, 460px); height: auto; max-height: none; margin: 0 auto; padding: 0; border: 0;
+    border-radius: 32px; background: var(--card); color: var(--text); box-shadow: 0 16px 60px rgb(10 5 30 / .4); overflow: hidden;
+  }
+  dialog.panel[open] { display: flex; flex-direction: column; }
+  .panel header { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 8px 22px; }
+  .panel header button { width: 48px; height: 48px; border-radius: 50%; font-size: 1.25rem; background: transparent; }
+  .log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 16px 12px; display: flex; flex-direction: column; gap: 6px; list-style: none; margin: 0; }
+  .log li { align-self: flex-start; max-width: 85%; padding: 10px 16px; border-radius: 22px 22px 22px 8px; background: var(--high); overflow-wrap: anywhere; }
+  .log li small { display: block; color: var(--soft); font-weight: 600; font-size: .75rem; }
+  .log li.me { align-self: flex-end; border-radius: 22px 22px 8px 22px; background: var(--brand); color: var(--on-brand); }
+  .log li.news { align-self: center; background: none; color: var(--soft); font-size: .8125rem; text-align: center; padding: 4px 12px; }
+  .write { display: flex; gap: 8px; padding: 10px 12px 14px; }
+  .write button { flex: none; min-width: 56px; min-height: 56px; border-radius: 28px; background: var(--brand); color: var(--on-brand); padding: 0 18px; }
+
+  /* Taking turns */
+  .line { list-style: none; margin: 0; padding: 6px; border-radius: 24px; background: var(--card); }
+  .line li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 4px 6px 4px 12px; border-radius: 20px; }
+  .line li.current { background: var(--tint); color: var(--on-tint); }
+  .line .who { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .line .who small { display: block; font-weight: 400; font-size: .8125rem; }
+  .line .time { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .line button { min-height: 48px; padding: 0 14px; border-radius: 24px; background: transparent; }
+  .wide { min-height: 52px; border-radius: 26px; width: 100%; background: var(--tint); color: var(--on-tint); }
+  .switch { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 12px 18px; border-radius: 24px; background: var(--card); font-weight: 600; cursor: pointer; }
+  .switch span { flex: 1; } .switch small { display: block; font-weight: 400; color: var(--soft); font-size: .8125rem; }
+  .switch input { width: 24px; height: 24px; accent-color: var(--brand); flex: none; }
+
+  /* The call */
+  .call { position: relative; flex: 1; min-height: 0; background: #0d0b14; color: #fff; }
+  .call-others { position: absolute; inset: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 2px; }
+  .call-others video { width: 100%; height: 100%; object-fit: cover; background: #1b1826; }
+  .call-mine { position: absolute; right: 12px; top: 12px; width: 28%; max-width: 140px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 18px; background: #1b1826; box-shadow: 0 4px 18px rgb(0 0 0 / .5); }
+  .call-mine.mirror { transform: scaleX(-1); }
+  .call-status { position: absolute; inset: 38% 24px auto; text-align: center; font-weight: 600; text-shadow: 0 1px 8px #000; }
+  .call-bar { position: absolute; inset: auto 0 14px; display: flex; justify-content: center; gap: 14px; }
+  .call-bar button { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .92); color: #17131f; }
+  .call-bar button[aria-pressed=false] { background: rgb(40 36 56 / .9); color: #fff; }
+  .call-bar .call-end { background: #c62828; color: #fff; }
+  .call-bar svg { width: 24px; height: 24px; }
+
   .keys { display: none; }
   kbd { font: inherit; font-weight: 600; padding: 2px 8px; border-radius: 8px; background: rgb(255 255 255 / .16); }
   @media (hover: hover) and (pointer: fine) { .keys { display: block; padding: 16px 6px 0; line-height: 2; font-size: .8125rem; color: var(--on-stage-soft); } }
@@ -173,6 +220,8 @@
     #remote .sheet { grid-column: 2; grid-row: 1 / 3; overflow-y: auto; border-radius: 36px; padding: 28px 24px; }
     .chips { margin: 0 -24px; padding: 3px 24px; }
     .stop { position: static; background: none; padding: 12px 16px 0; }
+    /* Over the sheet, beside STOP and the player. */
+    dialog.panel { inset: 40px max(40px, calc(50vw - 640px + 20px)) 40px auto; margin: 0; }
     .modes button { min-height: 76px; }
     .cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
     #join .side, #join .sheet { width: 100%; max-width: 520px; margin: 0 auto; }
@@ -188,7 +237,7 @@
 </head>
 <body>
 <form id="join">
-  <header class="side"><div class="hello"><span>Same Wi-Fi</span><h1>Join the remote</h1></div></header>
+  <header class="side"><div class="hello"><span id="where">Same Wi-Fi</span><h1>Join the remote</h1></div></header>
   <main class="sheet">
     <div class="fields">
       <p class="soft" id="pin-hint">Enter the 6-digit PIN shown on the other phone.</p>
@@ -211,11 +260,19 @@
       <small id="detail"></small><small id="clock-label"></small>
       <div class="bar" id="bar" hidden><i></i></div>
     </section>
+    <div class="talk"><button type="button" id="chat-open">Chat <b id="unread" hidden></b></button><button type="button" id="call-open">Call</button></div>
     <p class="keys"><kbd>1</kbd>–<kbd>9</kbd> mode &nbsp; <kbd>0</kbd> pause &nbsp; <kbd>+</kbd> <kbd>−</kbd> one step<br><kbd>Esc</kbd> STOP</p>
   </header>
   <main class="sheet">
     <p class="note" id="held" hidden>Control is on hold. The other phone pressed STOP; you can control again once they allow it.</p>
+    <p class="note" id="watch" hidden>You can watch and chat. The other phone does not let others change anything right now.</p>
     <p class="note bad" id="error" role="alert" hidden></p>
+    <section id="turns" hidden>
+      <h2 id="turns-title">Taking turns</h2>
+      <ol class="line" id="line" aria-labelledby="turns-title"></ol>
+      <button type="button" class="wide" id="turn">Get in line</button>
+    </section>
+    <label class="switch" id="feel-box" hidden><span>Feel it here too<small>This phone vibrates along with what plays.</small></span><input type="checkbox" id="feel"></label>
     <div class="controls">
       <section>
         <h2>Modes</h2>
@@ -225,12 +282,22 @@
         <h2><label for="level">Level</label> <output class="soft" id="level-out" for="level">–</output></h2>
         <input type="range" id="level" min="0" max="9" step="1" value="0">
         <div class="grid steps"><button type="button" id="less">Less</button><button type="button" id="pause">Pause</button><button type="button" id="more">More</button></div>
+        <div id="points" hidden></div>
       </section>
     </div>
     <h2>Scenes and programs</h2>
     <div class="chips" id="groups"></div>
     <div class="cards" id="items"></div>
   </main>
+  <dialog class="panel" id="chat" aria-labelledby="chat-title">
+    <header><h2 id="chat-title">Chat</h2><button type="button" id="chat-close" aria-label="Close">✕</button></header>
+    <ul class="log" id="log" role="log" aria-label="Messages"></ul>
+    <form class="write" id="write"><input type="text" id="message" maxlength="500" autocomplete="off" aria-label="Your message" placeholder="Message"><button type="submit">Send</button></form>
+  </dialog>
+  <dialog class="panel" id="call" aria-labelledby="call-title">
+    <header><h2 id="call-title">Call</h2><button type="button" id="call-close" aria-label="End the call and close">✕</button></header>
+    <div class="call" id="call-box"></div>
+  </dialog>
   <div class="stop" id="stop-bar"><button id="stop" type="button" aria-label="Stop"><i></i><span id="stop-label">STOP</span></button></div>
 </div>
 
@@ -243,200 +310,7 @@
     <strong></strong><span class="about"></span><span class="meta"></span>
   </button>
 </template>
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-const HUES = { 'Gentle': 'mint', 'Build-up': 'blue', 'Rhythm': 'lilac', 'Intense': 'rose', 'Surprise': 'amber' };
-let last = null, token = null, timer = 0, dragging = false, lastSent = 0, pending = null, names = '', items = [], group = '';
-try { token = sessionStorage.getItem('t'); } catch (e) {}
-
-async function api(path, body) {
-  const headers = {};
-  if (token) headers['X-Token'] = token;
-  const res = await fetch('/api/' + path, {
-    method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store',
-  });
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 401) { leave('Enter the PIN again.'); throw new Error(data.error); }
-  if (!res.ok) throw new Error(data.error || 'That did not work');
-  return data;
-}
-
-function leave(message) {
-  token = null; clearTimeout(timer);
-  try { sessionStorage.removeItem('t'); } catch (e) {}
-  $('join').hidden = false; $('remote').hidden = true;
-  $('join-error').textContent = message || '';
-}
-
-async function enter() {
-  $('join').hidden = true; $('remote').hidden = false;
-  names = '';
-  try { render(await api('state')); items = await api('items'); showGroups(); } catch (e) { if (token) fail(e); }
-  tick();
-}
-
-function button(text, onClick) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.textContent = text;
-  b.addEventListener('click', onClick);
-  return b;
-}
-
-function showGroups() {
-  const all = ['', ...new Set(items.map(i => i.group))];
-  if (!all.includes(group)) group = '';
-  $('groups').replaceChildren(...all.map(g => {
-    const b = button(g || 'All', () => { group = g; for (const o of $('groups').children) o.setAttribute('aria-pressed', String(o === b)); showItems(); });
-    b.setAttribute('aria-pressed', String(g === group));
-    return b;
-  }));
-  showItems();
-}
-
-function showItems() {
-  $('items').replaceChildren(...items.filter(i => !group || i.group === group).map(item => {
-    const b = $('card').content.firstElementChild.cloneNode(true);
-    b.querySelector('.picture').style.setProperty('--hue', 'var(--' + (HUES[item.group] || 'sand') + ')');
-    if (item.wave) {
-      b.querySelector('.line').setAttribute('d', item.wave);
-      b.querySelector('.area').setAttribute('d', item.wave + 'V72H0Z');
-    }
-    b.querySelector('strong').textContent = item.title;
-    b.querySelector('.about').textContent = item.description || '';
-    b.querySelector('.meta').textContent = '●'.repeat(item.strength) + '○'.repeat(3 - item.strength) + ' · ' + item.length;
-    b.setAttribute('aria-label', 'Play ' + item.title + ', ' + item.length);
-    b.dataset.title = item.title;
-    b.addEventListener('click', () => act('play', { id: item.id }));
-    return b;
-  }));
-  if (last) mark(last);
-}
-
-function mark(s) {
-  for (const b of $('items').children) {
-    b.disabled = s.held;
-    b.classList.toggle('playing', s.kind !== 'idle' && s.title === b.dataset.title);
-  }
-}
-
-function tick() {
-  clearTimeout(timer);
-  timer = setTimeout(async () => {
-    if (!token) return;
-    try { if (!document.hidden) { render(await api('state')); fail(null, true); } } catch (e) { if (token) fail(new Error('Not connected. Trying again…')); }
-    tick();
-  }, 1000);
-}
-
-let quiet = 0;
-function fail(e, onlyConnection) {
-  const box = $('error');
-  if (e) { box.textContent = e.message; quiet = Date.now(); }
-  else if (!onlyConnection || Date.now() - quiet > 3000 || box.textContent.startsWith('Not connected')) box.textContent = '';
-  box.hidden = !box.textContent;
-}
-
-async function act(path, body) {
-  try { await api(path, body); fail(null); render(await api('state')); } catch (e) { if (token) fail(e); }
-}
-
-const KINDS = { running: 'Running', paused: 'Paused', stopping: 'Stopping' };
-function render(s) {
-  const on = s.kind !== 'idle';
-  $('kind').textContent = KINDS[s.kind] || '';
-  $('title').textContent = s.title;
-  $('detail').textContent = s.detail || (on ? '' : 'Pick a mode or a scene.');
-  $('clock').textContent = s.clock || '';
-  $('clock-label').textContent = s.clockLabel || '';
-  $('now').classList.toggle('on', on);
-  $('bar').hidden = !on || s.progress == null;
-  $('bar').style.setProperty('--p', s.progress || 0);
-  $('stop-bar').classList.toggle('on', on);
-  $('stop-bar').classList.toggle('beat', s.kind === 'running' || s.kind === 'paused');
-  $('stop-label').textContent = s.kind === 'stopping' ? 'Stopping…' : 'STOP';
-  last = s;
-  $('held').hidden = !s.held;
-  const key = s.maxLevel + '|' + s.names.join('|');
-  if (key !== names) {
-    names = key;
-    $('modes').replaceChildren(...s.names.slice(0, s.maxLevel).map((n, i) => {
-      const b = button(n, () => act('level', { level: i + 1 }));
-      b.dataset.level = i + 1; b.style.setProperty('--n', i + 1);
-      return b;
-    }));
-    $('level').max = s.maxLevel;
-    $('level').style.setProperty('--max', s.maxLevel);
-  }
-  for (const b of $('modes').children) {
-    b.setAttribute('aria-pressed', String(on && Number(b.dataset.level) === s.level));
-    b.disabled = s.held;
-  }
-  mark(s);
-  $('level').disabled = s.held;
-  $('less').disabled = s.held || !(s.level > 1);
-  $('pause').disabled = s.held || !(s.level > 0);
-  $('more').disabled = s.held || (s.level || 0) >= s.maxLevel;
-  if (!dragging) showLevel(s.level || 0);
-}
-
-function showLevel(level) {
-  const word = level ? last.names[level - 1] : last.kind === 'idle' ? 'off' : 'paused';
-  $('level').value = level;
-  $('level').style.setProperty('--value', level);
-  $('level').setAttribute('aria-valuetext', word);
-  $('level-out').textContent = word;
-}
-
-// The slider sends while it moves, a few times a second at most.
-function sendLevel() {
-  if (pending === null) return;
-  const wait = 250 - (Date.now() - lastSent);
-  if (wait > 0) { setTimeout(sendLevel, wait); return; }
-  const level = pending; pending = null; lastSent = Date.now();
-  api('level', { level }).then(() => fail(null)).catch(e => { if (token) fail(e); });
-}
-$('level').addEventListener('input', e => {
-  dragging = true;
-  showLevel(Number(e.target.value));
-  const first = pending === null; pending = Number(e.target.value);
-  if (first) sendLevel();
-});
-$('level').addEventListener('change', () => { setTimeout(() => { dragging = false; }, 700); });
-
-function step(by) {
-  if (!last || last.held) return;
-  const level = (last.level || 0) + by;
-  if (level >= 1 && level <= last.maxLevel) act('level', { level });
-}
-$('less').addEventListener('click', () => step(-1));
-$('more').addEventListener('click', () => step(1));
-$('pause').addEventListener('click', () => act('level', { level: 0 }));
-
-function stop() { pending = null; act('stop', {}); }
-$('stop').addEventListener('click', stop);
-
-// A keyboard or TV remote works too. Typing a name or PIN, and shortcuts of the browser, stay as they are.
-document.addEventListener('keydown', e => {
-  if (!token || !last || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape' || e.key === 'MediaStop') { e.preventDefault(); stop(); return; }
-  if (last.held || e.target.type === 'text') return;
-  if (e.key === '+' || e.key === '=') { e.preventDefault(); step(1); }
-  else if (e.key === '-') { e.preventDefault(); step(-1); }
-  else if (/^[0-9]$/.test(e.key) && Number(e.key) <= last.maxLevel) { e.preventDefault(); act('level', { level: Number(e.key) }); }
-});
-$('join').addEventListener('submit', async e => {
-  e.preventDefault();
-  $('join-error').textContent = '';
-  try {
-    const r = await api('pair', { pin: $('pin').value, name: $('name').value });
-    token = r.token;
-    try { sessionStorage.setItem('t', token); } catch (err) {}
-    $('pin').value = '';
-    enter();
-  } catch (err) { $('join-error').textContent = err.message === 'Failed to fetch' ? 'Not connected to the other phone.' : err.message; }
-});
-if (token) enter();
-</script>
+<script src="call.js" defer></script>
+<script src="app.js" defer></script>
 </body>
 </html>

@@ -64,12 +64,6 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
         content.soft(getString(R.string.version_line, packageManager.getPackageInfo(packageName, 0).versionName), top = 12)
     }
 
-    private fun openLink(url: String) = try {
-        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-    } catch (_: android.content.ActivityNotFoundException) {
-        Dialogs.message(this, getString(R.string.about_repo), url)
-    }
-
     private fun stopping() {
         content.header(getString(R.string.section_safety), top = 4)
         content.card(top = 2) {

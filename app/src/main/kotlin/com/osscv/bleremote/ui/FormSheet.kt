@@ -11,8 +11,8 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.R as M
 
-/** A labelled text field with a microphone. */
-fun LinearLayout.field(label: String, value: String, max: Int, lines: Int = 1, top: Int = 12): EditText {
+/** A labelled text field, with a microphone unless [voice] is off (addresses, passwords). */
+fun LinearLayout.field(label: String, value: String, max: Int, lines: Int = 1, top: Int = 12, voice: Boolean = true): EditText {
     val layout = TextInputLayout(context, null, M.attr.textInputOutlinedStyle)
     layout.hint = label
     val input = TextInputEditText(layout.context)
@@ -27,7 +27,7 @@ fun LinearLayout.field(label: String, value: String, max: Int, lines: Int = 1, t
     }
     input.setText(value)
     layout.addView(input)
-    VoiceInput.attach(layout, input)
+    if (voice) VoiceInput.attach(layout, input)
     add(layout, top = top)
     return input
 }

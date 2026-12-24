@@ -54,6 +54,10 @@ class SecretStore(context: Context) {
     companion object {
         const val CLOUD_KEY = "cloud_key"
         const val SYNC_PASSWORD = "sync_password"
+        const val MCP_TOKEN = "mcp_token"
+
+        /** The link to another phone, typed or pasted last. */
+        const val JOIN_LINK = "join_link"
         private const val PROVIDER = "AndroidKeyStore"
         private const val ALIAS = "ble_remote_secrets"
         private const val TRANSFORM = "AES/GCM/NoPadding"

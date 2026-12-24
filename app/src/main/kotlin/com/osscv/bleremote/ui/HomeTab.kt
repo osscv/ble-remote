@@ -6,7 +6,9 @@ import android.view.View
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import androidx.core.widget.NestedScrollView
-import com.google.android.material.R as M
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import com.osscv.bleremote.R
@@ -31,7 +33,12 @@ import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.RecordStore
 import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.hasBluetooth
+import com.osscv.bleremote.share.SharedSession
 import com.osscv.bleremote.surfaces.Surfaces
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import com.google.android.material.R as M
 
 /** The nine modes with their timer, and the other ways to control it. */
 class HomeTab(private val activity: BaseActivity, private val gate: CommandGate) {
@@ -40,6 +47,7 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
     private lateinit var modeGrid: ModeGrid
     private lateinit var timer: MaterialButton
     private lateinit var intro: View
+    private lateinit var together: LinearLayout
     private lateinit var checkIn: LinearLayout
     private lateinit var ideas: LinearLayout
     private var playing = false
@@ -66,6 +74,8 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
                 button(context.getString(R.string.join_title), R.drawable.ic_phone, top = 12) { open(JoinActivity::class.java) }
             }
         }
+        together = context.column()
+        add(together)
         checkIn = context.column()
         add(checkIn)
         timer = header(context.getString(R.string.modes_title), " ", R.drawable.ic_timer, top = 16) {
@@ -91,8 +101,33 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
             Tile(R.drawable.ic_movie, context.getString(R.string.video_title), context.getString(R.string.tile_video), Hue.AMBER) { open(VideoActivity::class.java) },
             Tile(R.drawable.ic_game, context.getString(R.string.games_title), context.getString(R.string.tile_games), Hue.MINT) { open(GamesActivity::class.java) },
             Tile(R.drawable.ic_bolt, context.getString(R.string.auto_title), context.getString(R.string.tile_auto), Hue.ROSE) { open(AutomaticActivity::class.java) },
-            Tile(R.drawable.ic_wifi, context.getString(R.string.connect_title), context.getString(R.string.tile_connect), Hue.SAND) { open(ConnectActivity::class.java) },
+            Tile(R.drawable.ic_group, context.getString(R.string.connect_title), context.getString(R.string.tile_connect), Hue.SAND) { open(ConnectActivity::class.java) },
         )
+    }
+
+    init {
+        activity.lifecycleScope.launch {
+            activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                SharedSession.state.map { s -> s?.let { listOf(it.question, it.held, it.guests.size, it.line.firstOrNull { l -> l.now }?.name) } }.distinctUntilChanged().collect { showTogether() }
+            }
+        }
+    }
+
+    /** While others can join: that it is so, who has their turn, and what they want to know. */
+    private fun showTogether() {
+        together.removeAllViews()
+        val state = SharedSession.state.value ?: return
+        state.question?.let { together.question(it) }
+        together.card(top = 8, padding = 12) {
+            val turn = state.line.firstOrNull { it.now }?.name
+            val text = when {
+                state.held -> context.getString(R.string.connect_held)
+                turn != null -> context.getString(R.string.home_turn, turn)
+                state.guests.isEmpty() -> context.getString(R.string.connect_nobody)
+                else -> context.resources.getQuantityString(R.plurals.home_people, state.guests.size, state.guests.size)
+            }
+            row(R.drawable.ic_group, context.getString(R.string.waiting_wifi), text) { open(ConnectActivity::class.java) }
+        }
     }
 
     private fun open(screen: Class<*>) = activity.startActivity(Intent(activity, screen))

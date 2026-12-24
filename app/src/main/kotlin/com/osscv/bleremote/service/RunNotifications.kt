@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import com.osscv.bleremote.R
 import com.osscv.bleremote.core.Alarm
 import com.osscv.bleremote.core.NowPlaying
+import com.osscv.bleremote.core.PartyQuestion
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.StatusFormatter
@@ -64,6 +65,35 @@ object RunNotifications {
     }
 
     private const val REMINDERS = "reminders"
+    private const val QUESTIONS = "questions"
+    private const val QUESTION_ID = 900
+
+    /** Another AI or a guest wants to know something; the first answers can be tapped right here. */
+    fun ask(context: Context, question: PartyQuestion) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(QUESTIONS, context.getString(R.string.question_channel), NotificationManager.IMPORTANCE_HIGH))
+        val discreet = Prefs(context).discreetNotifications
+        val open = PendingIntent.getActivity(
+            context, 3, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val note = NotificationCompat.Builder(context, QUESTIONS)
+            .setSmallIcon(R.drawable.ic_stat_remote)
+            .setContentTitle(if (discreet) Disguise.name(context) else question.from.ifEmpty { context.getString(R.string.question_title) })
+            .setContentText(if (discreet) context.getString(R.string.question_waiting) else question.text)
+            .setVisibility(if (discreet) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setTimeoutAfter(10 * 60_000L)
+        if (!discreet) question.options.take(3).forEachIndexed { i, option ->
+            val intent = Intent(context, RunService::class.java).setAction(RunService.ACTION_ANSWER)
+                .putExtra(RunService.EXTRA_QUESTION, question.id).putExtra(RunService.EXTRA_TEXT, option)
+            note.addAction(0, option, PendingIntent.getService(context, 40 + i, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
+        runCatching { manager.notify(QUESTION_ID, note.build()) }
+    }
+
+    fun dropQuestion(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(QUESTION_ID)
 
     /**
      * [programEndsAtMs]: when the whole program ends, if known; the clock then counts down

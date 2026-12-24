@@ -19,7 +19,7 @@ class LanTest {
     private lateinit var server: LanServer
 
     private val host = object : LanHost {
-        override fun state() = LanState("running", "Waves <b>", "Mode 3", "05:00", "left", 3, 6, held, (1..9).map { "Mode $it" })
+        override fun state(guest: LanGuest) = LanState("running", "Waves <b>", "Mode 3", "05:00", "left", 3, 6, held, (1..9).map { "Mode $it" })
         override fun items() = listOf(LanItem("s:waves", "Waves", "Scenes", "Loops", 2))
         override fun play(itemId: String, guest: LanGuest) = refuse() ?: run { calls += "play $itemId ${guest.name}"; null }
         override fun level(level: Int, guest: LanGuest) = refuse() ?: run { calls += "level $level"; null }
@@ -29,7 +29,7 @@ class LanTest {
 
     @Before
     fun setUp() {
-        server = LanServer(InetAddress.getByName("127.0.0.1"), access, host, port = 0)
+        server = LanServer(InetAddress.getByName("127.0.0.1"), HostApi(access, host), port = 0)
     }
 
     @After
@@ -112,7 +112,7 @@ class LanTest {
         assertEquals("", raw("NONSENSE\r\n\r\n"))
         // Endless headers: closed without an answer (possibly as a reset).
         assertEquals("", runCatching { raw("GET / HTTP/1.1\r\n" + "A: b\r\n".repeat(5_000) + "\r\n") }.getOrDefault(""))
-        assertEquals(0, call("POST", "/api/pair", "x".repeat(10_000)).first)
+        assertEquals(0, call("POST", "/api/pair", "x".repeat(70_000)).first)
         assertEquals("", raw("POST /api/pair HTTP/1.1\r\nHost: x\r\nContent-Length: -1\r\n\r\n"))
         assertEquals(200, call("GET", "/").first) // still serving
     }

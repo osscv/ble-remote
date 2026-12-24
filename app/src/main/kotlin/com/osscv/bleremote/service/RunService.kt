@@ -61,7 +61,7 @@ import com.osscv.bleremote.remoteController
 import com.osscv.bleremote.sense.LocationUse
 import com.osscv.bleremote.sense.WalkTracker
 import com.osscv.bleremote.sense.Whereabouts
-import com.osscv.bleremote.share.WifiShare
+import com.osscv.bleremote.share.SharedSession
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
@@ -77,7 +77,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Foreground service that plays programs step by step, so timers keep working with the
- * screen off. Commands arrive as intents (see RemoteCommands). It also hosts Wi-Fi guests
+ * screen off. Commands arrive as intents (see RemoteCommands). It also hosts people who join
  * and waits for noise or walking, and stays in the foreground while it does.
  *
  * STOP is sent when a program ends, when the session limit is reached, when STOP is
@@ -119,7 +119,7 @@ class RunService : Service() {
     private var guard: GuardWatch? = null
 
     /** Things that keep the service running without a session. */
-    private var wifi: WifiShare? = null
+    private var shared: SharedSession? = null
     private var auto: AutoStart? = null
     private var autoJob: Job? = null
     private var autoSession = 0L
@@ -159,10 +159,14 @@ class RunService : Service() {
             ACTION_START -> if (intent.hasExtra(EXTRA_CONTINUES)) handleUpdate(intent) else handleStart(intent)
             ACTION_SHARE -> handleShare()
             ACTION_UNSHARE -> stopSharing()
+            ACTION_ANSWER -> {
+                intent.getStringExtra(EXTRA_TEXT)?.let { shared?.answer(intent.getIntExtra(EXTRA_QUESTION, 0), it) }
+                leaveIfUnused()
+            }
             ACTION_EMERGENCY -> {
                 // Everybody out, nothing waiting, and STOP.
-                wifi?.close()
-                wifi = null
+                shared?.close()
+                shared = null
                 disarm()
                 handleStop(EndReason.EMERGENCY)
             }
@@ -173,7 +177,7 @@ class RunService : Service() {
             }
             else -> {
                 // STOP on this phone also puts guests on hold, so nobody starts it again unseen.
-                if (intent?.getBooleanExtra(EXTRA_BY_GUEST, false) != true) wifi?.hold()
+                if (intent?.getBooleanExtra(EXTRA_BY_GUEST, false) != true) shared?.hold()
                 disarm()
                 handleStop(EndReason.STOPPED)
             }
@@ -188,8 +192,8 @@ class RunService : Service() {
         unregisterEnvironment()
         releaseWakeLock()
         disarm()
-        wifi?.close()
-        wifi = null
+        shared?.close()
+        shared = null
         points.close()
         isForeground = false
         closeRecord(EndReason.STOPPED)
@@ -247,15 +251,16 @@ class RunService : Service() {
     // --- Wi-Fi guests ---
 
     private fun handleShare() {
-        val share = wifi
+        val share = shared
         if (share != null) {
             share.allowAgain()
+            share.apply()
             return
         }
-        val next = WifiShare(this, onIdle = ::stopSharing)
-        wifi = next
+        val next = SharedSession(this, onIdle = ::stopSharing)
+        shared = next
         if (!goForeground(SessionStore.phase)) {
-            wifi = null
+            shared = null
             leaveIfUnused()
             return
         }
@@ -264,8 +269,8 @@ class RunService : Service() {
     }
 
     private fun stopSharing() {
-        wifi?.close()
-        wifi = null
+        shared?.close()
+        shared = null
         leaveIfUnused()
     }
 
@@ -336,7 +341,7 @@ class RunService : Service() {
     /** Leaves the foreground when there is no session, no guest and nothing to wait for. */
     private fun leaveIfUnused() {
         if (sessionOpen) return
-        if (wifi != null || auto != null) {
+        if (shared != null || auto != null) {
             goForeground(SessionPhase.Idle)
             return
         }
@@ -679,7 +684,7 @@ class RunService : Service() {
     /** What the notification says while no session runs. */
     private fun waitingText(): String? = when {
         auto != null -> getString(if (prefs.autoTrigger == AutoTrigger.NOISE) R.string.waiting_noise else R.string.waiting_walking)
-        wifi != null -> getString(R.string.waiting_wifi)
+        shared != null -> getString(R.string.waiting_wifi)
         else -> null
     }
 
@@ -724,7 +729,7 @@ class RunService : Service() {
 
     private fun stopBecause(notice: String, end: EndReason) {
         if (!sessionOpen || SessionStore.phase is SessionPhase.Stopping) return
-        wifi?.hold()
+        shared?.hold()
         disarm()
         handleStop(end)
         vibrate()
@@ -785,6 +790,9 @@ class RunService : Service() {
         const val ACTION_ARM = "com.osscv.bleremote.action.ARM"
         const val ACTION_DISARM = "com.osscv.bleremote.action.DISARM"
         const val ACTION_EMERGENCY = "com.osscv.bleremote.action.EMERGENCY"
+        const val ACTION_ANSWER = "com.osscv.bleremote.action.ANSWER"
+        const val EXTRA_QUESTION = "question"
+        const val EXTRA_TEXT = "text"
         const val EXTRA_ORIGIN = "origin"
         const val EXTRA_PROGRAM = "program"
         const val EXTRA_DEVICE_ID = "device_id"

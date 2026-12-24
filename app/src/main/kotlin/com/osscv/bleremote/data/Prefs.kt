@@ -10,12 +10,14 @@ import com.osscv.bleremote.core.AutoTrigger
 import com.osscv.bleremote.core.CloudProvider
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.ComputerServer
+import com.osscv.bleremote.core.ControlQueue
 import com.osscv.bleremote.core.DeviceId
 import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.ModeNames
 import com.osscv.bleremote.core.GuardSettings
 import com.osscv.bleremote.core.PlayStyle
 import com.osscv.bleremote.core.Points
+import com.osscv.bleremote.core.ShareMode
 import com.osscv.bleremote.core.Taste
 import com.osscv.bleremote.sense.LocationUse
 import com.osscv.bleremote.core.PointSetting
@@ -23,6 +25,7 @@ import com.osscv.bleremote.core.Point
 import com.osscv.bleremote.core.ModelJob
 import com.osscv.bleremote.core.Persona
 import com.osscv.bleremote.core.PlaceMode
+import com.osscv.bleremote.core.OwnServer
 import com.osscv.bleremote.core.OwnWheel
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.RunPlan
@@ -175,6 +178,62 @@ class Prefs(private val context: Context) {
     var shareMaxLevel: Int
         get() = sp.getInt(KEY_SHARE_MAX, 6).coerceIn(1, Command.MODE_COUNT)
         set(value) = sp.edit { putInt(KEY_SHARE_MAX, value) }
+
+    /** People on the same Wi-Fi can join. */
+    var shareWifi: Boolean
+        get() = sp.getBoolean(KEY_SHARE_WIFI, true)
+        set(value) = sp.edit { putBoolean(KEY_SHARE_WIFI, value) }
+
+    /** The person's own servers. */
+    var servers: List<OwnServer>
+        get() = OwnServer.decode(sp.getString(KEY_SERVERS, null))
+        set(value) = sp.edit { putString(KEY_SERVERS, OwnServer.encode(value)) }
+
+    /** The server people can join through from anywhere, or null for none. */
+    var shareServerId: String?
+        get() = sp.getString(KEY_SHARE_SERVER, null)
+        set(value) = sp.edit { putString(KEY_SHARE_SERVER, value) }
+
+    val shareServer: OwnServer? get() = shareServerId?.let { id -> servers.firstOrNull { it.id == id } }
+
+    var shareMode: ShareMode
+        get() = ShareMode.entries.firstOrNull { it.name == sp.getString(KEY_SHARE_MODE, null) } ?: ShareMode.CONTROL
+        set(value) = sp.edit { putString(KEY_SHARE_MODE, value.name) }
+
+    var shareTurns: Boolean
+        get() = sp.getBoolean(KEY_SHARE_TURNS, false)
+        set(value) = sp.edit { putBoolean(KEY_SHARE_TURNS, value) }
+
+    var turnSeconds: Int
+        get() = sp.getInt(KEY_TURN_SECONDS, 120).coerceIn(ControlQueue.MIN_TURN, ControlQueue.MAX_TURN)
+        set(value) = sp.edit { putInt(KEY_TURN_SECONDS, value) }
+
+    /** The highest level this phone plays along with in two-way sync. */
+    var followMaxLevel: Int
+        get() = sp.getInt(KEY_FOLLOW_MAX, 5).coerceIn(1, Command.MODE_COUNT)
+        set(value) = sp.edit { putInt(KEY_FOLLOW_MAX, value) }
+
+    // --- Another AI (MCP) ---
+
+    var mcpOn: Boolean
+        get() = sp.getBoolean(KEY_MCP, false)
+        set(value) = sp.edit { putBoolean(KEY_MCP, value) }
+
+    var mcpMaxLevel: Int
+        get() = sp.getInt(KEY_MCP_LEVEL, 5).coerceIn(1, Command.MODE_COUNT)
+        set(value) = sp.edit { putInt(KEY_MCP_LEVEL, value) }
+
+    var mcpMaxMinutes: Int
+        get() = sp.getInt(KEY_MCP_MINUTES, 30).coerceIn(1, 240)
+        set(value) = sp.edit { putInt(KEY_MCP_MINUTES, value) }
+
+    var mcpAskFirst: Boolean
+        get() = sp.getBoolean(KEY_MCP_ASK, true)
+        set(value) = sp.edit { putBoolean(KEY_MCP_ASK, value) }
+
+    var mcpHistory: Boolean
+        get() = sp.getBoolean(KEY_MCP_HISTORY, false)
+        set(value) = sp.edit { putBoolean(KEY_MCP_HISTORY, value) }
 
     // --- Automatic starts (noise, walking) ---
 
@@ -575,6 +634,18 @@ class Prefs(private val context: Context) {
         private const val KEY_WEEKLY_GOAL = "weekly_goal"
         private const val KEY_BEST = "best_"
         private const val KEY_SHARE_MAX = "share_max_level"
+        private const val KEY_SHARE_WIFI = "share_wifi"
+        private const val KEY_SERVERS = "servers"
+        private const val KEY_SHARE_SERVER = "share_server"
+        private const val KEY_SHARE_MODE = "share_mode"
+        private const val KEY_SHARE_TURNS = "share_turns"
+        private const val KEY_TURN_SECONDS = "turn_seconds"
+        private const val KEY_FOLLOW_MAX = "follow_max_level"
+        private const val KEY_MCP = "mcp_on"
+        private const val KEY_MCP_LEVEL = "mcp_max_level"
+        private const val KEY_MCP_MINUTES = "mcp_max_minutes"
+        private const val KEY_MCP_ASK = "mcp_ask_first"
+        private const val KEY_MCP_HISTORY = "mcp_history"
         private const val KEY_JOIN_ADDRESS = "join_address"
         private const val KEY_AUTO_TRIGGER = "auto_trigger"
         private const val KEY_AUTO_TARGET = "auto_target"
