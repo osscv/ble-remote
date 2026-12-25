@@ -168,7 +168,7 @@ open class RunServiceTest {
         assertTrue(SessionStore.phase is SessionPhase.Stopping)
         advance(4)
         assertEquals(SessionPhase.Idle, SessionStore.phase)
-        assertTrue(SessionStore.state.value.notice!!.contains("1-minute"))
+        assertEquals(com.osscv.bleremote.core.tr("Stopped automatically at the {0}-minute session limit", 1), SessionStore.state.value.notice)
         assertNull(SessionStore.state.value.limitAtMs)
         assertEquals(listOf(4, 0), history)
     }
