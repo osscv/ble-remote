@@ -47,6 +47,15 @@ class ChineseScreensTest : ScreensTest() {
     }
 }
 
+/** Everything [RunServiceTest] checks, such as that a session ends and STOP stops, on a phone set to Simplified Chinese. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "zh-rCN")
+class ChineseRunServiceTest : RunServiceTest() {
+
+    @Test
+    fun service_speaksChinese() = assertEquals(Language.CHINESE, Lang.current)
+}
+
 /** The language chosen in Settings, on a phone that does not keep it for the app. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])

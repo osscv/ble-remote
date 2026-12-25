@@ -61,7 +61,12 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.maxHeapSize = "2g" }
+        unitTests.all {
+            it.maxHeapSize = "2g"
+            // Screens that a test leaves open keep ticking and disturb the simulated clock of the next class.
+            it.forkEvery = 1
+            it.maxParallelForks = 2
+        }
     }
 }
 

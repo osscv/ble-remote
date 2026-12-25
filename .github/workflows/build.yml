@@ -71,7 +71,7 @@ jobs:
   # download that fails here never holds a release back.
   app-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@v4

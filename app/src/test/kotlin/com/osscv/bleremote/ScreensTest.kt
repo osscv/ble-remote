@@ -308,7 +308,7 @@ open class ScreensTest {
             fun texts() = descendants(activity.window.decorView).filterIsInstance<android.widget.TextView>()
             // Numbers are tied to their units with a space that does not break.
             fun shown() = texts().map { it.text.toString().replace('\u00A0', ' ') }
-            assertTrue(shown().toString(), app.getString(R.string.where_mostly, "Indoors", 100) in shown())
+            assertTrue(shown().toString(), app.getString(R.string.where_mostly, com.osscv.bleremote.core.Setting.INDOORS.label, 100) in shown())
             // Whatever it asks about, the first answer offered is taken and kept.
             assertTrue(store.spotLabels.value.isEmpty())
             val labels = com.osscv.bleremote.core.PlaceKind.entries.map { it.label }

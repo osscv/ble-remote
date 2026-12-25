@@ -34,7 +34,7 @@ import java.time.Duration
 /** Drives the run engine with a simulated clock. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class RunServiceTest {
+open class RunServiceTest {
 
     private lateinit var app: Application
     private lateinit var prefs: Prefs
