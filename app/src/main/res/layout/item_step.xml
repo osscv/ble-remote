@@ -34,7 +34,8 @@
         android:layout_marginStart="8dp"
         android:fontFeatureSettings="tnum"
         android:minWidth="96dp"
-        app:icon="@drawable/ic_timer" />
+        app:icon="@drawable/ic_timer"
+        app:iconGravity="textStart" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/step_more"

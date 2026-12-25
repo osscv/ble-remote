@@ -180,7 +180,7 @@ class GuideActivity : BaseActivity() {
         content.removeAllViews()
         bottom.removeAllViews()
         content.apply {
-            card(top = 4, padding = 20) {
+            card(top = 4) {
                 addView(badge(R.drawable.ic_auto_awesome, size = 56))
                 text(getString(R.string.guide_intro_title_name, persona.name), M.attr.textAppearanceHeadlineSmall, top = 14)
                 soft(getString(R.string.guide_intro_text), top = 6)
@@ -193,7 +193,7 @@ class GuideActivity : BaseActivity() {
                 }.subtitle.maxLines = 2
             }
             chat?.let { old ->
-                card(top = 10, padding = 12) {
+                card(top = 10) {
                     row(R.drawable.ic_voice, getString(R.string.guide_continues), old.title, iconButton(R.drawable.ic_close, getString(R.string.guide_continue_not)) {
                         chat = null
                         setUp()
@@ -217,7 +217,7 @@ class GuideActivity : BaseActivity() {
                 show()
             }
             header(getString(R.string.place_title), top = 16)
-            card(top = 2, padding = 12) {
+            card(top = 2) {
                 choice(user.places.value.map { it.name to it.id }, place.id) { id ->
                     place = user.places.value.first { it.id == id }
                     prefs.placeId = id
@@ -226,7 +226,7 @@ class GuideActivity : BaseActivity() {
                 placeText = soft(PlaceSheet.describe(this@GuideActivity, place), top = 6)
             }
             header(getString(R.string.guide_senses), top = 16)
-            card(top = 2, padding = 12) {
+            card(top = 2) {
                 if (SpeechListener.available(context)) {
                     switchRow(
                         R.drawable.ic_mic, getString(R.string.guide_voice),
@@ -242,7 +242,7 @@ class GuideActivity : BaseActivity() {
                 switchRow(R.drawable.ic_trophy, getString(R.string.guide_tasks), getString(R.string.guide_tasks_text), prefs.guideTasks) { prefs.guideTasks = it }
                 switchRow(R.drawable.ic_volume, getString(R.string.guide_speaks), getString(R.string.guide_speaks_text), prefs.guideSpeaks) { prefs.guideSpeaks = it }
             }
-            card(top = 10, padding = 12) {
+            card(top = 10) {
                 val label = AiSetup.label(context)
                 if (label == null) {
                     row(R.drawable.ic_key, getString(R.string.guide_ai_none), getString(R.string.guide_ai_none_text)) { startActivity(Intent(context, AiActivity::class.java)) }
@@ -421,7 +421,7 @@ class GuideActivity : BaseActivity() {
         if (session == 0L) {
             // STOP while it was still thinking counts too.
             if (SessionStore.gate.stops != stopsBefore) return false
-            session = RemoteCommands.open(this, plan.program(), Origin.AI)
+            session = RemoteCommands.open(this, plan.program(), Origin.AI, steered = true)
             return session != 0L
         }
         return RemoteCommands.update(this, plan.program(), session)
@@ -595,7 +595,7 @@ class GuideActivity : BaseActivity() {
             hearing = bottom.soft(getString(R.string.assistant_listening), top = 4)
         }
         tracker?.let { t ->
-            bottom.card(top = 6, padding = 14, fill = M.attr.colorPrimaryContainer) {
+            bottom.card(top = 6, fill = M.attr.colorPrimaryContainer) {
                 taskText = text(getString(R.string.guide_task_waiting, t.task.text), M.attr.textAppearanceTitleMedium, M.attr.colorOnPrimaryContainer)
                 val line = ProgressLine(context).apply { color = this@card.color(androidx.appcompat.R.attr.colorPrimary) }
                 add(line, top = 10, height = dp(10))
@@ -621,7 +621,7 @@ class GuideActivity : BaseActivity() {
 
     /** What it noticed, what it does and why, in one line; more with a tap. */
     private fun analysis(a: GuideAnalysis) {
-        val card = bottom.card(top = 6, padding = 10, onClick = {
+        val card = bottom.card(top = 6, onClick = {
             val noticed = a.noticed.ifEmpty { listOf(getString(R.string.guide_noticed_nothing)) }.joinToString("\n") { "• $it" }
             Dialogs.message(this, getString(R.string.guide_analysis), getString(R.string.guide_analysis_text, noticed, a.doing, a.why))
         }) {

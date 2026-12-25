@@ -3,6 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:orientation="vertical"
     android:paddingHorizontal="24dp"
     android:paddingTop="8dp"
@@ -11,32 +13,39 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clipChildren="false"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <ImageView
             android:id="@+id/scene_sheet_icon"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
             android:contentDescription="@null"
             app:tint="?attr/colorPrimary" />
 
         <TextView
             android:id="@+id/scene_sheet_category"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
+            android:layout_weight="1"
             android:letterSpacing="0.08"
             android:textAllCaps="true"
             android:textAppearance="?attr/textAppearanceLabelMedium"
             android:textColor="?attr/colorPrimary" />
+
+        <com.osscv.bleremote.ui.StarButton
+            android:id="@+id/scene_sheet_star"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="-12dp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/scene_sheet_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
         android:textAppearance="?attr/textAppearanceHeadlineSmall" />
 
     <TextView
@@ -51,7 +60,7 @@
         android:id="@+id/scene_sheet_timeline"
         android:layout_width="match_parent"
         android:layout_height="72dp"
-        android:layout_marginTop="16dp" />
+        android:layout_marginTop="8dp" />
 
     <TextView
         android:id="@+id/scene_sheet_stats"
@@ -75,88 +84,36 @@
         android:text="@string/scene_strength"
         android:textAppearance="?attr/textAppearanceLabelLarge" />
 
-    <com.google.android.material.button.MaterialButtonToggleGroup
+    <com.osscv.bleremote.ui.Segments
         android:id="@+id/strength_group"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        app:selectionRequired="true"
-        app:singleSelection="true">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/strength_softer"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/scene_softer" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/strength_original"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/scene_original" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/strength_stronger"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/scene_stronger" />
-    </com.google.android.material.button.MaterialButtonToggleGroup>
+        android:layout_marginTop="6dp" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="16dp"
         android:text="@string/scene_speed"
         android:textAppearance="?attr/textAppearanceLabelLarge" />
 
-    <com.google.android.material.button.MaterialButtonToggleGroup
+    <com.osscv.bleremote.ui.Segments
         android:id="@+id/pace_group"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        app:selectionRequired="true"
-        app:singleSelection="true">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/pace_shorter"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/scene_shorter" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/pace_original"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/scene_original" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/pace_longer"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/scene_longer" />
-    </com.google.android.material.button.MaterialButtonToggleGroup>
+        android:layout_marginTop="6dp" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="16dp"
         android:text="@string/length_title"
         android:textAppearance="?attr/textAppearanceLabelLarge" />
 
     <com.google.android.material.chip.ChipGroup
         android:id="@+id/length_chips"
+        app:chipSpacingHorizontal="8dp"
+        app:chipSpacingVertical="0dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
@@ -170,8 +127,8 @@
             android:id="@+id/scene_sheet_save"
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_marginEnd="8dp"
+            android:layout_height="52dp"
+            android:layout_marginEnd="5dp"
             android:layout_weight="1"
             android:text="@string/scene_save_program" />
 
@@ -179,10 +136,11 @@
             android:id="@+id/scene_sheet_start"
             style="@style/Widget.Material3.Button.Icon"
             android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_marginStart="8dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:text="@string/start"
-            app:icon="@drawable/ic_play" />
+            app:icon="@drawable/ic_play"
+            app:iconGravity="textStart" />
     </LinearLayout>
 </LinearLayout>

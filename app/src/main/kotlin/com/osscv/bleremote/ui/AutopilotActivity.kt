@@ -59,7 +59,7 @@ class AutopilotActivity : ScreenActivity(R.string.pilot_title) {
             about.subtitle.text = it.about
             about.icon?.setImageResource(icon(it))
         }
-        content.card(top = 8, padding = 12) { about = row(icon(prefs.pilotStyle), prefs.pilotStyle.label, prefs.pilotStyle.about) }
+        content.card(top = 8) { about = row(icon(prefs.pilotStyle), prefs.pilotStyle.label, prefs.pilotStyle.about) }
         content.header(getString(R.string.pilot_length))
         content.choice(listOf(5, 10, 15, 20, 30, 45).map { Durations.short(it * 60) to it } + (getString(R.string.pilot_open) to 0), prefs.pilotMinutes, top = 0) { prefs.pilotMinutes = it }
         val place = UserStore.get(this).place
@@ -88,7 +88,7 @@ class AutopilotActivity : ScreenActivity(R.string.pilot_title) {
     }
 
     private fun playing(s: PilotRunner.State) {
-        content.card(top = 0, padding = 0) {
+        content.card(top = 4, padding = 0) {
             background = StageDrawable.of(context, corner = 28, reach = 260)
             add(
                 context.column(22) {
@@ -145,7 +145,7 @@ class AutopilotActivity : ScreenActivity(R.string.pilot_title) {
             if (liked.isNotEmpty()) text(getString(R.string.pilot_liked, words(liked)))
             if (not.isNotEmpty()) text(getString(R.string.pilot_not, words(not)), top = 4)
             if (liked.isEmpty() && not.isEmpty()) text(getString(R.string.pilot_unsure))
-            button(getString(R.string.pilot_forget), R.drawable.ic_delete, Kind.TEXT, top = 4) {
+            button(getString(R.string.pilot_forget), R.drawable.ic_delete, Kind.DELETE, top = 4) {
                 MaterialAlertDialogBuilder(context).setTitle(R.string.pilot_forget)
                     .setPositiveButton(R.string.delete) { _, _ -> prefs.taste = Taste(); render() }
                     .setNegativeButton(android.R.string.cancel, null).show()

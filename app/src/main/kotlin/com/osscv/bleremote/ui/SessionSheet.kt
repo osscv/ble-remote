@@ -33,7 +33,7 @@ fun LinearLayout.statLine(vararg items: Triple<String, Int, Pair<Int, Hue>>) {
     line.isBaselineAligned = false
     items.forEachIndexed { i, (value, label, look) ->
         val (icon, hue) = look
-        val card = context.makeCard(padding = 14) {
+        val card = context.makeCard() {
             addView(context.badge(icon, size = 36).apply {
                 (background as GradientDrawable).setColor(context.getColor(hue.fill))
                 imageTintList = ColorStateList.valueOf(context.getColor(hue.ink))
@@ -84,7 +84,8 @@ fun LinearLayout.sessionRow(r: SessionRecord, zone: ZoneId, onClick: () -> Unit)
 
 private fun shape(r: SessionRecord) = Timeline(r.steps.map { TimelineSegment(it.mode, it.seconds) }, Timeline.Ending.STOPS)
 
-fun minutesText(value: Float): String = Durations.short((value * 60).roundToInt().let { if (it >= 60) it / 60 * 60 else it })
+/** From twenty hours on nobody asks for the minutes. */
+fun minutesText(value: Float): String = if (value >= 1_200) "${(value / 60).roundToInt()} h" else Durations.short((value * 60).roundToInt().let { if (it >= 60) it / 60 * 60 else it })
 
 
 /** Everything about one session. */
@@ -147,7 +148,7 @@ class SessionSheet(private val activity: BaseActivity, private val gate: Command
                         top = 20,
                     )
                 }
-                button(context.getString(R.string.delete), R.drawable.ic_delete, Kind.TEXT, top = 4) {
+                button(context.getString(R.string.delete), R.drawable.ic_delete, Kind.DELETE, top = 4) {
                     RecordStore.get(activity).delete(r.id)
                     dialog.dismiss()
                     onChanged()

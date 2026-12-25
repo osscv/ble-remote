@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-**Play**: [Home](#home) · [Your device](#your-device) · [Two at once](#two-at-once) · [Live control](#live-control) ·
+**Play**: [Home](#home) · [Player](#player) · [Find anything](#find-anything) · [Your device](#your-device) · [Two at once](#two-at-once) · [Live control](#live-control) ·
 [Programs](#programs) · [Autopilot](#autopilot) · [Spin wheel](#spin-wheel) · [Video and music](#video-and-music) · [Games](#games)<br>
 **AI**: [Guide](#ai-guide) · [Assistant](#assistant) · [Characters, skills and rules](#characters-skills-and-rules) · [Models](#ai-models)<br>
 **Together**: [Play together](#play-together) · [From anywhere](#from-anywhere) · [Another AI](#another-ai) · [TV, tablet and PC](#tv-tablet-and-pc)<br>
@@ -10,7 +10,7 @@
 **Safety and help**: [Stopping](#stopping) · [Discreet](#discreet) · [Permissions](#permissions) · [Troubleshooting](#troubleshooting)
 
 The app has four tabs: **Home**, **Programs**, **Assistant** and **Activity**. What is playing
-shows at the top of all of them, STOP at the bottom. The gear opens the settings.
+shows at the top of all of them, STOP at the bottom. The magnifier [finds anything](#find-anything), the gear opens the settings.
 
 Wherever you can type, the **microphone** in the field lets you speak instead.
 
@@ -18,10 +18,27 @@ Wherever you can type, the **microphone** in the field lets you speak instead.
 
 - **Tap a mode** to start it, tap another to switch. **Long-press** to rename it.
 - The **timer button** sets how long modes run and what happens next: stop, or pause and repeat.
-- The **player** at the top shows a live wave (played, now, coming next), the time left and
-  the time until auto-stop.
+- **First steps** leads you through setting up. Each step ticks itself off, and the card goes when all are done.
+- **Favourites**: tap the star on a scene, program or in the large player and it appears here, one tap away.
 - **For you now** suggests something that fits the time, the place and what you usually like, and says why.
 - After a session, **How was it?** appears: one tap adds it to your [training log](#activity).
+
+## Player
+
+While something plays, the card at the top shows its name, the time left and the time until auto-stop.
+
+- **−**, **Pause** and **+** make it softer, pause it, or make it stronger. A program keeps its shape; only its height
+  changes. It never goes above the highest level of the [place](#map-and-places) you are at.
+- **Tap the card** for the large view: the wave (played, now, coming next), **more time** or **stop by itself in** some minutes,
+  the star, and **Wind down**, which goes down one level after the other and then stops.
+- The notification has Softer, Pause and Stop too.
+
+More time never moves the auto-stop.
+
+## Find anything
+
+The magnifier on every tab, the search key, or Ctrl+F. Type or say what you want, also in other words: *dark*, *wake me*, *louder*.
+It finds screens, single settings, scenes, programs and modes, and opens or plays them. Small typing mistakes are fine.
 
 ## Your device
 
@@ -273,7 +290,9 @@ STOP there stops the phone too.
 |---|---|
 | 1–9 | Plays that mode, on Home and when controlling another phone |
 | 0 | Pause, when controlling another phone |
-| + and − | One level up or down, in the browser |
+| + and − | One level up or down |
+| Play and pause key | Pauses and carries on |
+| Search key, Ctrl+F | Find anything |
 | Up and down | Changes the level on the touch pad in Live control |
 | Esc or the stop key | STOP |
 
@@ -290,7 +309,7 @@ the waiting off too.
 ## Planner
 
 **Activity → Planner** shows what is planned on each day. Add something for a day and time: it reminds you or starts by itself. **When there is
-time** suggests a moment based on when you usually play. If you allow it, it also plans around the phone's calendar. It reads **when** you are
+time** suggests moments and what to play, based on when you usually do. If you allow it, it also plans around the phone's calendar. It reads **when** you are
 busy, never what it is. That works with every calendar the phone syncs, such as Google, Outlook or Exchange.
 For Outlook, turn on *Sync calendars* in the Outlook app.
 
@@ -303,17 +322,24 @@ For Outlook, turn on *Sync calendars* in the Outlook app.
   records one the app did not play.
 - **Report**: week, month, year or everything. When, how strong, on what, how it felt, and what goes together.
   Make a **report card** to save or share.
-- **Search**: finds sessions by words, device, place, time, level, feeling or label, and exports what it found as a table.
+- **Find sessions**: by words, device, place, time, level, feeling or label. What it found can be exported as a table.
 
 You can switch recording off in Settings.
 
 ## Map and places
 
-**Activity → Map** shows where it was used, and draws walks with their distance. It is **off** until you switch it on. Spots are
-rounded to about 100 m, and the app draws the map itself, so no map service learns where you are.
+**Activity → Map** shows where it was used and draws walks with their distance, on the free street map of
+[OpenStreetMap](https://www.openstreetmap.org/about). No Google, no account, no key.
+
+- One finger moves the map, two fingers or a double tap zoom. The buttons zoom too, show everything, or show where you are.
+- **Tap a circle** to see what happened there. **Hold** anywhere to make that spot home, work or another place.
+- Remembering where you play is **off** until you switch it on. Spots are rounded to about 100 m.
 
 **Places** such as home, work or outdoors have their own limits: a highest level, a time, and *quiet* when others are around.
-Set where they are and the app picks the right one when you open it, or choose yourself.
+Set where they are, by being there or by tapping the map, and the app picks the right one when you open it. Or choose yourself.
+
+**Street map and privacy**: your spots and walks are never sent. The street pictures are loaded only while a map is open; their server sees your
+internet address and which area you look at. Under **Street map** you can switch them off, or enter another map server, for example your own.
 
 ## Your data
 
@@ -364,7 +390,7 @@ Asked for when you first use the feature. Say no to any of them and the rest sti
 | Camera | Guide, live control, calls |
 | Calendar | Planner and auto-prevent; only times |
 | Alarms | Alarms at the exact time (Android 12 may need allowing) |
-| Internet, Wi-Fi | Model download, your own AI key or computer, Play together. Android does not ask for this one. |
+| Internet, Wi-Fi | Street map, model download, your own AI key or computer, Play together. Android does not ask for this one. |
 
 ## Troubleshooting
 
@@ -377,5 +403,6 @@ Asked for when you first use the feature. Say no to any of them and the rest sti
 | Others cannot open the page | Both must be on the same Wi-Fi. Guest networks often block devices from each other; try a hotspot, or [your own server](#from-anywhere). |
 | The other phone does not show up under "Control another phone" | Check that Play together is on there. Otherwise enter its address. |
 | A call does not connect | Many mobile networks need a TURN server, see [Your own server](../server/README.md#settings). In a browser, calls from outside need https. |
+| The map shows no streets | Check the internet connection and that **Show streets** is on, at the bottom of the map screen. Some networks block the map server; you can enter another one there. |
 | The AI does not answer | **AI → Test** shows the reason. On the phone, close other apps or use a smaller model. |
 | Two BLE Remote icons | One is the old app from before 1.0.9. Uninstall it. |

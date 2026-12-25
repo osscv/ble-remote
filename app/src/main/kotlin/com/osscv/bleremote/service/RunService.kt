@@ -29,6 +29,7 @@ import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.control.Situation
 import com.osscv.bleremote.control.Targets
+import com.osscv.bleremote.control.Tune
 import com.osscv.bleremote.core.AdvertisingFormat
 import com.osscv.bleremote.core.AutoTrigger
 import com.osscv.bleremote.core.Command
@@ -41,17 +42,16 @@ import com.osscv.bleremote.core.Interruption
 import com.osscv.bleremote.core.KnownDevice
 import com.osscv.bleremote.core.LiveWave
 import com.osscv.bleremote.core.Origin
+import com.osscv.bleremote.core.PlayNow
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.ProgramCodec
-import com.osscv.bleremote.core.ProgramLength
+import com.osscv.bleremote.core.ProgramPlayer
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.SessionGate
 import com.osscv.bleremote.core.SessionMeter
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.ShakeDetector
 import com.osscv.bleremote.core.Starter
-import com.osscv.bleremote.core.Step
-import com.osscv.bleremote.core.StepCursor
 import com.osscv.bleremote.core.WaveEvent
 import com.osscv.bleremote.core.WaveStep
 import com.osscv.bleremote.core.capped
@@ -64,16 +64,16 @@ import com.osscv.bleremote.sense.WalkTracker
 import com.osscv.bleremote.sense.Whereabouts
 import com.osscv.bleremote.share.SharedSession
 import java.util.UUID
-import kotlin.math.max
 import kotlin.math.min
-import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Foreground service that plays programs step by step, so timers keep working with the
@@ -104,6 +104,12 @@ class RunService : Service() {
 
     /** Monotonic time at which the session limit forces a stop; kept across program switches. */
     private var limitAt: Long? = null
+
+    /** What plays, when the person may change it, and the bell for the loop that plays it. */
+    private var player: ProgramPlayer? = null
+    private var steered = false
+    private var changed = Channel<Unit>(Channel.CONFLATED)
+    private var changes = 0
 
     /** After a STOP by someone who joined: until when a new start still counts towards the same limit, and that limit. */
     private var carriedLimit: Pair<Long, Long>? = null
@@ -180,6 +186,7 @@ class RunService : Service() {
                 disarm()
                 handleStop(EndReason.EMERGENCY, told = intent.getBooleanExtra(EXTRA_TOLD, false))
             }
+            ACTION_TUNE -> handleTune(intent)
             ACTION_ARM -> handleArm()
             ACTION_DISARM -> {
                 disarm()
@@ -249,6 +256,7 @@ class RunService : Service() {
             locating = prefs.locationUse != LocationUse.OFF && Whereabouts.allowed(this) && isAppOpen()
         }
         sessionId = id
+        steered = intent.getBooleanExtra(EXTRA_STEERED, false)
         // The notification is replaced by the first step right away.
         if (!goForeground(SessionPhase.Idle)) {
             stopSelf()
@@ -268,6 +276,28 @@ class RunService : Service() {
             return
         }
         startSession(program, sessionDeviceId ?: prefs.deviceId)
+    }
+
+    /** The controls on the player and in the notification: only for the session they were shown for. */
+    private fun handleTune(intent: Intent) {
+        val p = player
+        val what = Tune.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_TUNE) }
+        if (p == null || what == null || !sessionOpen || steered || !gate.mayContinue(intent.getLongExtra(EXTRA_SESSION, 0))) {
+            leaveIfUnused()
+            return
+        }
+        val ms = intent.getLongExtra(EXTRA_MS, 0)
+        when (what) {
+            Tune.SOFTER -> p.softer()
+            Tune.STRONGER -> p.stronger()
+            Tune.PAUSE -> p.pause(now())
+            Tune.RESUME -> p.resume(now())
+            Tune.LONGER -> p.longer(ms, now())
+            Tune.END_IN -> p.endIn(ms, now())
+            Tune.WIND_DOWN -> p.windDown(now())
+        }
+        changes++
+        changed.trySend(Unit)
     }
 
     // --- Wi-Fi guests ---
@@ -519,6 +549,11 @@ class RunService : Service() {
 
         val title = program.title
         val programStart = now()
+        val playing = ProgramPlayer(program, highest, programStart)
+        // Live control and the guide decide themselves what comes next.
+        val tunable = !steered && program !is ProgramSpec.Live
+        player = playing.takeIf { tunable }
+        changed = Channel(Channel.CONFLATED)
         if (meter == null) {
             playHere = RemoteCommands.playOnceOn
             RemoteCommands.playOnceOn = null
@@ -534,37 +569,44 @@ class RunService : Service() {
         }
         noteDevices(deviceId)
         measured.title(programStart, title ?: (program as? ProgramSpec.Timer)?.let { prefs.modeNames.label(Command(it.command)) }.orEmpty())
-        SessionStore.setProgramTimes(programStart, ProgramLength.seconds(program)?.let { programStart + it * 1_000L })
-        val steps = StepCursor(program.expand(Random.Default))
-        cursor = steps
         sessionJob = scope.launch {
             try {
+                var sent: Command? = null
+                var again = false
                 while (true) {
-                    val step = steps.next() ?: break
-                    when (step) {
-                        is Step.Send -> {
-                            send(deviceId, step.command)
-                            val start = now()
-                            measured.level(start, LiveWave.levelOf(step))
-                            val end = step.durationMs?.let { start + it }
-                            publish(SessionPhase.Active(step.command, start, end, title, step.progress), waveAt(start, step, end))
-                            waitUntil(end ?: Long.MAX_VALUE)
+                    val start = now()
+                    val seen = changes
+                    val what = playing.next(start)
+                    SessionStore.setProgramTimes(playing.startedAtMs, playing.endsAtMs)
+                    SessionStore.setTuned(if (tunable) playing.tuned(start) else null)
+                    when (what) {
+                        is PlayNow.Send -> {
+                            // More time or a press that changed nothing: it is on its way already.
+                            if (!again || sent != what.command) send(deviceId, what.command)
+                            sent = what.command
+                            measured.level(start, LiveWave.levelOf(what.command))
+                            publish(SessionPhase.Active(what.command, start, what.endsAtMs, title, what.progress), waveAt(start, LiveWave.levelOf(what.command), what.endsAtMs, playing))
                         }
-                        is Step.Pause -> {
-                            val start = now()
+                        is PlayNow.Rest -> {
+                            // In live control it is silent until the next command.
+                            if (!again || sent != null) sendStop(deviceId)
+                            sent = null
                             measured.level(start, 0)
-                            sendStop(deviceId)
-                            val duration = step.durationMs
-                            if (duration == null) {
-                                // Live control: silent until the next command.
-                                publish(SessionPhase.Paused(null, title, step.progress, startedAtMs = start), waveAt(start, step, null))
-                                waitUntil(Long.MAX_VALUE)
-                            } else {
-                                val end = start + max(duration, AdvertisingFormat.STOP_DURATION_MS)
-                                publish(SessionPhase.Paused(end, title, step.progress, startedAtMs = start), waveAt(start, step, end))
-                                waitUntil(end)
-                            }
+                            publish(SessionPhase.Paused(what.endsAtMs, title, what.progress, startedAtMs = start), waveAt(start, 0, what.endsAtMs, playing))
                         }
+                        PlayNow.Held -> {
+                            if (!again || sent != null) sendStop(deviceId)
+                            sent = null
+                            measured.level(start, 0)
+                            publish(SessionPhase.Paused(null, title, null, startedAtMs = start), waveAt(start, 0, null, playing))
+                        }
+                        PlayNow.Done -> break
+                    }
+                    again = waitUntil(what.endsAtMs ?: if (what == PlayNow.Held) start + HELD_MAX_MS else Long.MAX_VALUE, seen)
+                    if (!again && what == PlayNow.Held) {
+                        // Forgotten: better over than waiting for ever.
+                        SessionStore.setNotice(getString(R.string.notice_paused_long))
+                        break
                     }
                 }
             } catch (_: LimitReached) {
@@ -590,7 +632,8 @@ class RunService : Service() {
         val job = sendStop(deviceId)
         val start = now()
         val end = start + AdvertisingFormat.STOP_DURATION_MS
-        cursor = null
+        player = null
+        SessionStore.setTuned(null)
         SessionStore.setProgramTimes(null, null)
         recordLevel(start, 0)
         publish(SessionPhase.Stopping(end, startedAtMs = start), LiveWave(waveHistory.toList(), end, emptyList(), endsAfterUpcoming = true))
@@ -601,7 +644,8 @@ class RunService : Service() {
         stopLocating()
         sessionJob = null
         sessionOpen = false
-        cursor = null
+        player = null
+        steered = false
         waveHistory.clear()
         limitAt = null
         prefs.openDevice = null
@@ -614,19 +658,22 @@ class RunService : Service() {
     }
 
     /**
-     * Suspends until the monotonic clock reaches [deadline], holding a wake lock: asleep, the
-     * phone would miss shaking, a call, the time limit and the STOP of whoever joined.
-     * Throws [LimitReached] if the session limit comes first.
+     * Suspends until the monotonic clock reaches [deadline] (false) or the person changed
+     * something since [seen] (true), holding a wake lock: asleep, the phone would miss shaking, a call, the
+     * time limit and the STOP of whoever joined. Throws [LimitReached] if the session limit
+     * comes first.
      */
-    private suspend fun waitUntil(deadline: Long) {
+    private suspend fun waitUntil(deadline: Long, seen: Int): Boolean {
         while (true) {
+            if (changes != seen) return true
             val t = now()
             val cap = limitAt
             if (cap != null && t >= cap) throw LimitReached()
-            if (t >= deadline) return
+            if (t >= deadline) return false
             keepAwake()
             val next = if (cap != null) min(deadline, cap) else deadline
-            delay((next - t).coerceIn(1, TICK_MS))
+            // The bell only makes it quicker: a press that comes in the same moment as the time is up is seen above.
+            withTimeoutOrNull((next - t).coerceIn(1, TICK_MS)) { changed.receive() }
         }
     }
 
@@ -645,7 +692,6 @@ class RunService : Service() {
     // --- The animated wave: what was played, what plays now, and what comes next ---
 
     private val waveHistory = ArrayDeque<WaveEvent>()
-    private var cursor: StepCursor? = null
 
     private fun recordLevel(at: Long, level: Int) {
         if (waveHistory.lastOrNull()?.level != level) waveHistory.addLast(WaveEvent(at, level))
@@ -654,27 +700,17 @@ class RunService : Service() {
         while (waveHistory.size > WAVE_MAX_EVENTS) waveHistory.removeFirst()
     }
 
-    private fun waveAt(start: Long, step: Step, end: Long?): LiveWave {
-        recordLevel(start, LiveWave.levelOf(step))
-        val steps = cursor
-        val upcoming = if (end == null || steps == null) emptyList() else steps.peek(WAVE_PEEK_STEPS, WAVE_PEEK_MS)
-        return LiveWave(
-            history = waveHistory.toList(),
-            currentEndsAtMs = end,
-            upcoming = upcoming.map {
-                // Pauses last at least as long as the STOP packet, as in the loop above.
-                val ms = if (it is Step.Pause) it.durationMs?.let { d -> max(d, AdvertisingFormat.STOP_DURATION_MS) } else it.durationMs
-                WaveStep(LiveWave.levelOf(it), ms)
-            },
-            endsAfterUpcoming = end != null && steps?.peekedAll == true,
-        )
+    private fun waveAt(start: Long, level: Int, end: Long?, from: ProgramPlayer): LiveWave {
+        recordLevel(start, level)
+        val (upcoming, over) = if (end == null) emptyList<WaveStep>() to false else from.upcoming(WAVE_PEEK_STEPS, WAVE_PEEK_MS)
+        return LiveWave(waveHistory.toList(), currentEndsAtMs = end, upcoming = upcoming, endsAfterUpcoming = over)
     }
 
     private fun publish(phase: SessionPhase, wave: LiveWave? = null) {
         SessionStore.setPhase(phase, wave)
         try {
             getSystemService(NotificationManager::class.java)
-                .notify(RunNotifications.ID, RunNotifications.build(this, phase, SessionStore.state.value.programEndsAtMs))
+                .notify(RunNotifications.ID, RunNotifications.build(this, phase, SessionStore.state.value.programEndsAtMs, tuned = SessionStore.state.value.tuned, session = sessionId))
         } catch (_: SecurityException) {
             // Notifications not allowed; the in-app status still updates.
         }
@@ -820,6 +856,12 @@ class RunService : Service() {
         const val ACTION_DISARM = "com.osscv.bleremote.action.DISARM"
         const val ACTION_EMERGENCY = "com.osscv.bleremote.action.EMERGENCY"
         const val ACTION_ANSWER = "com.osscv.bleremote.action.ANSWER"
+        const val ACTION_TUNE = "com.osscv.bleremote.action.TUNE"
+        const val EXTRA_TUNE = "tune"
+        const val EXTRA_MS = "ms"
+
+        /** Something else decides what comes next: no controls on the player. */
+        const val EXTRA_STEERED = "steered"
         const val EXTRA_QUESTION = "question"
         const val EXTRA_TEXT = "text"
         const val EXTRA_ORIGIN = "origin"
@@ -847,6 +889,7 @@ class RunService : Service() {
         private const val WAVE_PEEK_STEPS = 80
         private const val WAVE_PEEK_MS = 10 * 60_000L
         private const val WAKE_REFRESH_MS = 30_000L
+        private const val HELD_MAX_MS = 30 * 60_000L
         private const val CARRY_LIMIT_MS = 60_000L
         private const val WAKE_TIMEOUT_MS = 120_000L
     }

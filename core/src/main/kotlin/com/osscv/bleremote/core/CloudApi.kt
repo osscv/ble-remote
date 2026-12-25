@@ -89,7 +89,7 @@ object CloudApi {
         }
     }
 
-    private fun isLocal(host: String): Boolean {
+    internal fun isLocal(host: String): Boolean {
         // A name without a dot can only be a device on this network.
         if (Regex("[A-Za-z][A-Za-z0-9-]*").matches(host)) return true
         if (host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home.arpa")) return true

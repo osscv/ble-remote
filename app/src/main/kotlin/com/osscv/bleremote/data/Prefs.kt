@@ -13,26 +13,28 @@ import com.osscv.bleremote.core.ComputerServer
 import com.osscv.bleremote.core.ControlQueue
 import com.osscv.bleremote.core.DeviceId
 import com.osscv.bleremote.core.DeviceKind
-import com.osscv.bleremote.core.ModeNames
+import com.osscv.bleremote.core.Favourites
 import com.osscv.bleremote.core.GuardSettings
-import com.osscv.bleremote.core.PlayStyle
-import com.osscv.bleremote.core.Points
-import com.osscv.bleremote.core.ShareMode
-import com.osscv.bleremote.core.Taste
-import com.osscv.bleremote.sense.LocationUse
-import com.osscv.bleremote.core.PointSetting
-import com.osscv.bleremote.core.Point
+import com.osscv.bleremote.core.MapSource
+import com.osscv.bleremote.core.ModeNames
 import com.osscv.bleremote.core.ModelJob
-import com.osscv.bleremote.core.Persona
-import com.osscv.bleremote.core.PlaceMode
 import com.osscv.bleremote.core.OwnServer
 import com.osscv.bleremote.core.OwnWheel
+import com.osscv.bleremote.core.Persona
+import com.osscv.bleremote.core.PlaceMode
 import com.osscv.bleremote.core.PlayOn
+import com.osscv.bleremote.core.PlayStyle
+import com.osscv.bleremote.core.Point
+import com.osscv.bleremote.core.PointSetting
+import com.osscv.bleremote.core.Points
 import com.osscv.bleremote.core.RunPlan
 import com.osscv.bleremote.core.SessionBrief
+import com.osscv.bleremote.core.ShareMode
 import com.osscv.bleremote.core.StartTarget
+import com.osscv.bleremote.core.Taste
 import com.osscv.bleremote.core.VoiceCommands
 import com.osscv.bleremote.core.VoiceKeyword
+import com.osscv.bleremote.sense.LocationUse
 
 class Prefs(private val context: Context) {
 
@@ -56,7 +58,16 @@ class Prefs(private val context: Context) {
         get() = sp.getBoolean(KEY_ASKED_ADVERTISE, false)
         set(value) = sp.edit { putBoolean(KEY_ASKED_ADVERTISE, value) }
 
-    /** The "how it works" card on the main screen was dismissed. */
+    /** For the first steps on Home: something has played, and STOP was used. */
+    var playedOnce: Boolean
+        get() = sp.getBoolean(KEY_PLAYED_ONCE, false)
+        set(value) = sp.edit { putBoolean(KEY_PLAYED_ONCE, value) }
+
+    var stoppedOnce: Boolean
+        get() = sp.getBoolean(KEY_STOPPED_ONCE, false)
+        set(value) = sp.edit { putBoolean(KEY_STOPPED_ONCE, value) }
+
+    /** The first steps on the main screen are done or were skipped. */
     var introDismissed: Boolean
         get() = sp.getBoolean(KEY_INTRO_DISMISSED, false)
         set(value) = sp.edit { putBoolean(KEY_INTRO_DISMISSED, value) }
@@ -88,6 +99,19 @@ class Prefs(private val context: Context) {
     var favourite: StartTarget
         get() = StartTarget.decode(sp.getString(KEY_FAVOURITE, null)) ?: StartTarget.DEFAULT
         set(value) = sp.edit { putString(KEY_FAVOURITE, value.encode()) }
+
+    /** What is on Home to play with one tap, in this order. */
+    var favourites: List<StartTarget>
+        get() = Favourites.decode(sp.getString(KEY_FAVOURITES, "").orEmpty().split('\n'))
+        set(value) = sp.edit {
+            putString(KEY_FAVOURITES, Favourites.encode(value).joinToString("\n"))
+            putLong(KEY_FAVOURITES_AT, System.currentTimeMillis())
+        }
+
+    /** When the favourites were last changed, for syncing. */
+    var favouritesAt: Long
+        get() = sp.getLong(KEY_FAVOURITES_AT, 0)
+        set(value) = sp.edit { putLong(KEY_FAVOURITES_AT, value) }
 
     // --- Safety and privacy ---
 
@@ -339,6 +363,16 @@ class Prefs(private val context: Context) {
     var locationUse: LocationUse
         get() = LocationUse.entries.firstOrNull { it.name == sp.getString(KEY_LOCATION_USE, null) } ?: LocationUse.OFF
         set(value) = sp.edit { putString(KEY_LOCATION_USE, value.name) }
+
+    /** Street pictures behind the spots and walks. Loaded only while a map is open. */
+    var streets: Boolean
+        get() = sp.getBoolean(KEY_STREETS, true)
+        set(value) = sp.edit { putBoolean(KEY_STREETS, value) }
+
+    /** Where they come from; OpenStreetMap unless the person chose another server. */
+    var mapServer: String
+        get() = sp.getString(KEY_MAP_SERVER, null)?.let(MapSource::parse) ?: MapSource.OPEN_STREET_MAP
+        set(value) = sp.edit { putString(KEY_MAP_SERVER, value) }
 
     /** Switches the place by itself when the app is opened there. */
     var placeByLocation: Boolean
@@ -615,6 +649,10 @@ class Prefs(private val context: Context) {
         private const val KEY_INTRO_DISMISSED = "intro_dismissed"
         private const val KEY_MODE_NAME = "mode_name_"
         private const val KEY_FAVOURITE = "favourite"
+        private const val KEY_FAVOURITES = "favourites"
+        private const val KEY_FAVOURITES_AT = "favourites_at"
+        private const val KEY_PLAYED_ONCE = "played_once"
+        private const val KEY_STOPPED_ONCE = "stopped_once"
         private const val KEY_MAX_SESSION = "max_session_minutes"
         private const val KEY_DISCREET = "discreet_notifications"
         private const val KEY_APP_LOCK = "app_lock"
@@ -695,6 +733,8 @@ class Prefs(private val context: Context) {
         private const val KEY_INSTALL = "install_id"
         private const val KEY_SYNC_FILE = "sync_file"
         private const val KEY_SYNCED_AT = "synced_at"
+        private const val KEY_STREETS = "map_streets"
+        private const val KEY_MAP_SERVER = "map_server"
         private const val KEY_TERMS = "terms_accepted"
         private const val KEY_MODE_NAMES_AT = "mode_names_at"
         private const val KEY_HF_TOKEN = "hf_token"

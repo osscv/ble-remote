@@ -127,10 +127,10 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     val view: View = activity.column {
         this@AssistantTab.top = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(context.dp(16), 0, context.dp(8), context.dp(4))
+            setPadding(context.dp(16), context.dp(10), context.dp(6), context.dp(2))
         }
         add(this@AssistantTab.top)
-        scroll = NestedScrollView(context).apply {
+        scroll = NestedScrollView(context).fade().apply {
             clipToPadding = false
             isFillViewport = true
             addView(
@@ -234,7 +234,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     private fun inputRow(): View {
         val row = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(activity.dp(16), activity.dp(4), activity.dp(8), 0)
+            setPadding(activity.dp(16), activity.dp(4), activity.dp(12), 0)
         }
         input = EditText(activity).apply {
             setBackgroundResource(R.drawable.input_field)
@@ -262,7 +262,14 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
         row.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         mic = iconButton(R.drawable.ic_mic, R.string.assistant_speak) { toggleMic() }
         if (SpeechListener.available(activity)) row.addView(mic)
-        row.addView(iconButton(R.drawable.ic_send, R.string.send) { send() })
+        row.addView(
+            MaterialButton(activity, null, M.attr.materialIconButtonFilledStyle).apply {
+                setIconResource(R.drawable.ic_send)
+                contentDescription = activity.getString(R.string.send)
+                tooltipText = contentDescription
+                setOnClickListener { send() }
+            },
+        )
         return row
     }
 
@@ -277,7 +284,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
         welcome.soft(activity.getString(R.string.assistant_welcome_text), top = 4)
         welcome.suggest(activity.resources.getStringArray(R.array.assistant_examples).toList(), top = 12)
         val label = AiSetup.label(activity)
-        welcome.card(top = 16, padding = 10, onClick = { open(Screen.AI) }) {
+        welcome.card(top = 16, onClick = { open(Screen.AI) }) {
             row(
                 if (label == null) R.drawable.ic_key else R.drawable.ic_check,
                 context.getString(if (label == null) R.string.ai_none_title else R.string.ai_on_title),
@@ -294,6 +301,13 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     fun onShown() {
         refresh()
         toEnd()
+    }
+
+    /** Puts [text] into the field, to be read and sent by the person. */
+    fun write(text: String) {
+        input.setText(text)
+        input.setSelection(text.length)
+        focus()
     }
 
     fun focus() {
@@ -876,7 +890,7 @@ object Bubbles {
     fun make(context: android.content.Context, text: String, mine: Boolean, stats: String = ""): View {
         val side = if (mine) Gravity.END else Gravity.START
         val bubble = TextView(context).apply {
-            this.text = text
+            this.text = keepUnits(text)
             setTextAppearance(context.style(M.attr.textAppearanceBodyLarge))
             setBackgroundResource(if (mine) R.drawable.bubble_you else R.drawable.bubble_guide)
             setTextColor(color(if (mine) M.attr.colorOnPrimary else M.attr.colorOnSurface))

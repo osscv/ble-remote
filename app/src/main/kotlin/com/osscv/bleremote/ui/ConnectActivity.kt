@@ -77,7 +77,7 @@ class ConnectActivity : ScreenActivity(R.string.connect_title) {
 
     private fun off() {
         val way = prefs.shareWifi || prefs.shareServer != null || prefs.mcpOn
-        content.card(top = 8, padding = 20) {
+        content.card(top = 8) {
             addView(badge(R.drawable.ic_group, size = 56))
             text(getString(R.string.connect_off_title), M.attr.textAppearanceHeadlineSmall, top = 14)
             soft(getString(R.string.connect_off_text), top = 6)
@@ -87,7 +87,7 @@ class ConnectActivity : ScreenActivity(R.string.connect_title) {
         ways()
         rules()
         content.header(getString(R.string.connect_other_way), top = 16)
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             row(R.drawable.ic_phone, getString(R.string.join_title), getString(R.string.join_row_text)) { startActivity(Intent(context, JoinActivity::class.java)) }
         }
         content.header(getString(R.string.connect_rules), top = 16)
@@ -97,7 +97,7 @@ class ConnectActivity : ScreenActivity(R.string.connect_title) {
     /** How others get in. */
     private fun ways() {
         content.header(getString(R.string.connect_ways), top = 16)
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             switchRow(R.drawable.ic_wifi, getString(R.string.connect_way_wifi), getString(R.string.connect_way_wifi_text), prefs.shareWifi) {
                 prefs.shareWifi = it
                 changed()
@@ -173,7 +173,7 @@ class ConnectActivity : ScreenActivity(R.string.connect_title) {
             }
         }
         address(state)
-        content.card(top = 10, padding = 14) {
+        content.card(top = 10) {
             buttons(
                 makeButton(getString(R.string.party_chat), R.drawable.ic_chat, Kind.TONAL) { chat() },
                 makeButton(getString(R.string.call_title), R.drawable.ic_camera, Kind.TONAL) { CallActivity.open(context, joined = false) },
@@ -182,7 +182,7 @@ class ConnectActivity : ScreenActivity(R.string.connect_title) {
             soft(getString(R.string.call_text), top = 8)
         }
         content.header(getString(R.string.connect_people), top = 16)
-        content.card(top = 2, padding = 10) {
+        content.card(top = 2) {
             if (people.isEmpty() && state.mcp == null) soft(getString(R.string.connect_nobody), top = 0)
             for ((id, name, online) in people) {
                 row(R.drawable.ic_person, name, getString(if (online) R.string.connect_online else R.string.connect_away), makeButton(getString(R.string.remove), kind = Kind.TEXT) {
@@ -198,7 +198,7 @@ class ConnectActivity : ScreenActivity(R.string.connect_title) {
         }
         if (state.turns) {
             content.header(getString(R.string.party_line), top = 16)
-            val card = content.card(top = 2, padding = 10) {}.getChildAt(0) as LinearLayout
+            val card = content.card(top = 2) {}.getChildAt(0) as LinearLayout
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             card.add(list)
             line = LineCard(list, onTap = ::wish)
@@ -216,7 +216,7 @@ class ConnectActivity : ScreenActivity(R.string.connect_title) {
         val both = prefs.shareWifi && state.link != null
         val far = state.link != null && (anywhere || !prefs.shareWifi)
         if (!prefs.shareWifi && state.link == null) return
-        content.card(top = 8, padding = 20) {
+        content.card(top = 8) {
             if (both) {
                 choice(listOf(getString(R.string.connect_way_wifi) to false, getString(R.string.connect_way_server) to true), far, top = 0) {
                     anywhere = it

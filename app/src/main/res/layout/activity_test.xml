@@ -22,6 +22,8 @@
         android:layout_weight="1"
         android:orientation="vertical">
         <ScrollView
+            android:fadingEdgeLength="20dp"
+            android:requiresFadingEdge="vertical"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1">
@@ -60,6 +62,7 @@
                             android:id="@+id/level_slider"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="-12dp"
                             android:layout_marginTop="8dp"
                             android:contentDescription="@string/test_level_title"
                             android:stepSize="1"
@@ -80,7 +83,8 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/test_send_level"
-                            app:icon="@drawable/ic_play" />
+                            app:icon="@drawable/ic_play"
+                            app:iconGravity="textStart" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -113,6 +117,7 @@
                             android:id="@+id/channel_mode_slider"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="-12dp"
                             android:layout_marginTop="8dp"
                             android:contentDescription="@string/test_channel_title"
                             android:stepSize="1"

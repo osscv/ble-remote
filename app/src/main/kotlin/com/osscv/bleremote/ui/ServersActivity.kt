@@ -23,13 +23,13 @@ class ServersActivity : ScreenActivity(R.string.server_title) {
         content.removeAllViews()
         val servers = prefs.servers
         val active = prefs.shareServerId?.takeIf { prefs.shareServer != null }
-        content.card(top = 8, padding = 20) {
+        content.card(top = 8) {
             addView(badge(R.drawable.ic_server, size = 56))
             text(getString(R.string.server_intro), M.attr.textAppearanceHeadlineSmall, top = 14)
             soft(getString(R.string.server_intro_text), top = 6)
         }
         content.header(getString(R.string.server_mine), top = 16)
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             row(R.drawable.ic_wifi, getString(R.string.server_none), getString(R.string.server_none_text), if (active == null) mark() else null) { use(null) }
             servers.forEach { s ->
                 row(R.drawable.ic_server, s.name, s.address, if (s.id == active) mark() else null) { use(s) }.root.apply {
@@ -42,7 +42,7 @@ class ServersActivity : ScreenActivity(R.string.server_title) {
         }
         if (servers.isNotEmpty()) {
             content.header(getString(R.string.server_change), top = 16)
-            content.card(top = 2, padding = 12) { servers.forEach { s -> row(R.drawable.ic_edit, s.name, getString(R.string.server_change_text)) { edit(s) } } }
+            content.card(top = 2) { servers.forEach { s -> row(R.drawable.ic_edit, s.name, getString(R.string.server_change_text)) { edit(s) } } }
         }
         content.button(getString(R.string.server_add), R.drawable.ic_add, top = 12) { edit(null) }.isEnabled = servers.size < OwnServer.MAX
         content.header(getString(R.string.server_how), top = 20)
@@ -106,7 +106,7 @@ class ServersActivity : ScreenActivity(R.string.server_title) {
                 },
                 top = 14,
             )
-            if (server != null) button(getString(R.string.remove), R.drawable.ic_delete, Kind.TEXT, top = 4) {
+            if (server != null) button(getString(R.string.remove), R.drawable.ic_delete, Kind.DELETE, top = 4) {
                 Servers.remove(context, server)
                 SharedSession.current?.apply()
                 dialog.dismiss()

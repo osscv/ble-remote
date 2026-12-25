@@ -18,7 +18,6 @@ import com.google.android.material.color.MaterialColors
 /**
  * Draws a program as a smooth wave: time runs left to right, height is the mode, pauses
  * touch the baseline. Short steps blend into one curve; long steps show as plateaus.
- * A trailing ↻ means the program repeats, → that it keeps the last mode.
  */
 class TimelineView @JvmOverloads constructor(
     context: Context,
@@ -44,12 +43,10 @@ class TimelineView @JvmOverloads constructor(
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val baselinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
 
     private val wave = Path()
     private val area = Path()
     private var cachedFor: Triple<Timeline?, Int, Int>? = null
-    private var lastPoint: Pair<Float, Float>? = null
 
     fun setTimeline(value: Timeline?) {
         timeline = value?.preview()
@@ -66,10 +63,9 @@ class TimelineView @JvmOverloads constructor(
 
         val primary = tint ?: MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
         val outline = tint?.let { ColorUtils.setAlphaComponent(it, 90) } ?: MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant)
-        val markerWidth = if (t.ending == Timeline.Ending.STOPS) 0f else 18f * density
         val stroke = (if (height > 40 * density) 3f else 2.2f) * density
         val left = paddingLeft + stroke / 2
-        val right = width - paddingRight - markerWidth - stroke / 2
+        val right = width - paddingRight - stroke / 2
         val top = paddingTop + stroke
         val bottom = height - paddingBottom - stroke / 2
         if (right <= left || bottom <= top) return
@@ -100,20 +96,6 @@ class TimelineView @JvmOverloads constructor(
         strokePaint.color = primary
         strokePaint.strokeWidth = stroke
         canvas.drawPath(wave, strokePaint)
-
-        if (markerWidth > 0f) {
-            // A dashed lead-out shows the program carries on.
-            lastPoint?.let { (x, y) ->
-                guidePaint.color = ColorUtils.setAlphaComponent(primary, 140)
-                guidePaint.strokeWidth = stroke * 0.7f
-                canvas.drawLine(x, y, x + markerWidth * 0.35f, y, guidePaint)
-            }
-            textPaint.color = tint ?: MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant)
-            textPaint.textSize = 15f * density
-            val symbol = if (t.ending == Timeline.Ending.LOOPS) "↻" else "→"
-            val cy = (top + bottom) / 2 - (textPaint.descent() + textPaint.ascent()) / 2
-            canvas.drawText(symbol, width - paddingRight - markerWidth * 0.4f, cy, textPaint)
-        }
     }
 
     private fun levelY(level: Float, top: Float, bottom: Float) =
@@ -147,7 +129,6 @@ class TimelineView @JvmOverloads constructor(
         area.lineTo(x(points.last()), bottom)
         area.lineTo(x(points.first()), bottom)
         area.close()
-        lastPoint = x(points.last()) to y(points.last().level)
     }
 
     private fun describe(t: Timeline): String {

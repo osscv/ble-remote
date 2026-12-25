@@ -21,6 +21,8 @@
         android:layout_weight="1"
         android:orientation="vertical">
         <androidx.core.widget.NestedScrollView
+            android:fadingEdgeLength="20dp"
+            android:requiresFadingEdge="vertical"
             android:id="@+id/screen_scroll"
             android:layout_width="match_parent"
             android:layout_height="0dp"

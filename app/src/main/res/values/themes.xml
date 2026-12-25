@@ -63,9 +63,11 @@
         <item name="textAppearanceLabelLarge">@style/Text.LabelLarge</item>
         <item name="textAppearanceLabelMedium">@style/Text.LabelMedium</item>
         <item name="textAppearanceLabelSmall">@style/Text.LabelSmall</item>
+        <item name="android:textViewStyle">@style/Text.View</item>
         <item name="chipStyle">@style/Chip.Suggestion</item>
         <item name="toolbarStyle">@style/Stage.Toolbar</item>
         <item name="bottomSheetDialogTheme">@style/Sheet</item>
+        <item name="textInputOutlinedStyle">@style/Widget.BleRemote.TextInput</item>
         <item name="buttonFilled">@style/Widget.Material3.Button</item>
         <item name="buttonFilledIcon">@style/Widget.Material3.Button.Icon</item>
         <item name="buttonTonal">@style/Widget.Material3.Button.TonalButton</item>
@@ -77,6 +79,10 @@
     </style>
 
     <!-- Plus Jakarta Sans throughout. The exact file is named, because weights only work from Android 9. -->
+    <!-- Lines of about the same length, so no word stands alone on the last one. -->
+    <style name="Text.View" parent="Widget.AppCompat.TextView">
+        <item name="android:breakStrategy">balanced</item>
+    </style>
     <style name="Text.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
         <item name="fontFamily">@font/jakarta_bold</item>
         <item name="android:fontFamily">@font/jakarta_bold</item>
@@ -169,6 +175,10 @@
         <item name="titleTextColor">?attr/onStage</item>
         <item name="titleTextAppearance">?attr/textAppearanceTitleLarge</item>
         <item name="contentInsetStart">10dp</item>
+        <item name="android:paddingLeft">6dp</item>
+        <item name="android:paddingRight">6dp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
         <item name="contentInsetStartWithNavigation">0dp</item>
         <item name="android:minHeight">64dp</item>
     </style>
@@ -249,5 +259,13 @@
         <item name="onNav">?attr/colorOnSurfaceInverse</item>
         <item name="navActive">?attr/colorPrimaryInverse</item>
         <item name="onNavActive">?attr/colorOnPrimaryContainer</item>
+    </style>
+    <!-- Fields as round as everything else. -->
+    <style name="Widget.BleRemote.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="shapeAppearance">@style/ShapeAppearance.BleRemote.Field</item>
+    </style>
+    <style name="ShapeAppearance.BleRemote.Field" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
     </style>
 </resources>

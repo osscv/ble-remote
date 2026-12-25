@@ -173,6 +173,9 @@ object SceneInfo {
         ).joinToString(" · ")
     }
 
+    /** As [lengthLabel], without how it ends, for small cards. */
+    fun shortLength(spec: ProgramSpec): String = lengthLabel(spec).substringBefore(',')
+
     /** "4:30 min", "Loops", "Holds at the end" or "Until STOP". */
     fun lengthLabel(spec: ProgramSpec): String {
         val t = spec.timeline()

@@ -20,6 +20,8 @@
         android:layout_weight="1"
         android:orientation="vertical">
         <ScrollView
+            android:fadingEdgeLength="20dp"
+            android:requiresFadingEdge="vertical"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1">
@@ -123,7 +125,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="@string/add_step"
-                        app:icon="@drawable/ic_add" />
+                        app:icon="@drawable/ic_add"
+                        app:iconGravity="textStart" />
 
                     <TextView
                         style="@style/EditorHeader"
@@ -131,6 +134,8 @@
 
                     <com.google.android.material.chip.ChipGroup
                         android:id="@+id/repeat_chips"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="0dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
                 </LinearLayout>
@@ -150,6 +155,7 @@
                         android:id="@+id/ramp_range"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="-12dp"
                         android:contentDescription="@string/ramp_modes"
                         android:stepSize="1"
                         android:valueFrom="1"
@@ -160,37 +166,11 @@
                         style="@style/EditorHeader"
                         android:text="@string/direction" />
 
-                    <com.google.android.material.button.MaterialButtonToggleGroup
+                    <com.osscv.bleremote.ui.Segments
                         android:id="@+id/ramp_direction"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        app:selectionRequired="true"
-                        app:singleSelection="true">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/dir_up"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/dir_up" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/dir_down"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/dir_down" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/dir_up_down"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1.3"
-                            android:text="@string/dir_up_down" />
-                    </com.google.android.material.button.MaterialButtonToggleGroup>
+                        android:layout_marginTop="6dp" />
 
                     <TextView
                         style="@style/EditorHeader"
@@ -198,6 +178,8 @@
 
                     <com.google.android.material.chip.ChipGroup
                         android:id="@+id/ramp_step_chips"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="0dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
 
@@ -205,37 +187,11 @@
                         style="@style/EditorHeader"
                         android:text="@string/when_done" />
 
-                    <com.google.android.material.button.MaterialButtonToggleGroup
+                    <com.osscv.bleremote.ui.Segments
                         android:id="@+id/ramp_ending"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        app:selectionRequired="true"
-                        app:singleSelection="true">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/end_stop"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/end_stop" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/end_hold"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/end_hold" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/end_repeat"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/end_repeat" />
-                    </com.google.android.material.button.MaterialButtonToggleGroup>
+                        android:layout_marginTop="6dp" />
                 </LinearLayout>
 
                 <!-- Random -->
@@ -269,6 +225,8 @@
 
                     <com.google.android.material.chip.ChipGroup
                         android:id="@+id/mode_chips"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="0dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
 
@@ -280,6 +238,7 @@
                         android:id="@+id/random_interval"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="-12dp"
                         android:contentDescription="@string/random_interval"
                         android:stepSize="1"
                         android:valueFrom="0"
@@ -292,6 +251,8 @@
 
                     <com.google.android.material.chip.ChipGroup
                         android:id="@+id/random_total_chips"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="0dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
                 </LinearLayout>
@@ -315,6 +276,8 @@
 
                     <com.google.android.material.chip.ChipGroup
                         android:id="@+id/editor_length_chips"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="0dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
                 </LinearLayout>
@@ -352,7 +315,8 @@
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:text="@string/save_and_start"
-                app:icon="@drawable/ic_play" />
+                app:icon="@drawable/ic_play"
+                app:iconGravity="textStart" />
         </LinearLayout>
     </com.osscv.bleremote.ui.SheetLayout>
 </LinearLayout>

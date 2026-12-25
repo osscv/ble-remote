@@ -152,7 +152,7 @@ class FindActivity : ScreenActivity(R.string.find_title) {
         list.removeAllViews()
         val found = filter.find(RecordStore.get(this).value, zone, UserStore.get(this).devices.value)
         if (found.isEmpty()) {
-            list.card(top = 12, padding = 20) {
+            list.card(top = 12) {
                 text(getString(R.string.find_none), M.attr.textAppearanceTitleMedium)
                 soft(getString(R.string.find_none_text))
             }
@@ -167,7 +167,7 @@ class FindActivity : ScreenActivity(R.string.find_title) {
             if (d != current) {
                 current = d
                 list.soft(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(d), top = 12)
-                list.card(top = 6, padding = 10) { card = this }
+                list.card(top = 6) { card = this }
             } else {
                 card!!.divider()
             }

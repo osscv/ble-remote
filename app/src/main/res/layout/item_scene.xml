@@ -42,7 +42,7 @@
                 app:iconTint="@color/scene_play" />
         </FrameLayout>
 
-        <TextView
+        <com.osscv.bleremote.ui.FitTextView
             android:id="@+id/scene_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -63,7 +63,7 @@
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:textColor="?attr/colorOnSurfaceVariant" />
 
-        <TextView
+        <com.osscv.bleremote.ui.FitTextView
             android:id="@+id/scene_meta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

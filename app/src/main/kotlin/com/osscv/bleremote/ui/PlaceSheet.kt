@@ -71,7 +71,7 @@ object PlaceSheet {
                 onChanged()
             }
             if (place != null && !place.builtIn) {
-                button(context.getString(R.string.delete), R.drawable.ic_delete, Kind.TEXT, top = 4) {
+                button(context.getString(R.string.delete), R.drawable.ic_delete, Kind.DELETE, top = 4) {
                     store.deletePlace(place.id)
                     dialog.dismiss()
                     onChanged()

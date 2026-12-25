@@ -1,12 +1,8 @@
 package com.osscv.bleremote.ui
 
 import android.content.Intent
-import android.os.Bundle
 import android.text.InputFilter
-import android.view.View
-import android.widget.TextView
 import android.widget.Toast
-import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import androidx.appcompat.app.AppCompatDelegate
 import com.osscv.bleremote.R
@@ -31,15 +27,6 @@ import com.google.android.material.R as M
 
 /** Everything that is set once: stopping, looks, privacy, sharing and the device. Changes save at once. */
 class SettingsActivity : ScreenActivity(R.string.settings_title) {
-
-    private var deviceSection: View? = null
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (savedInstanceState == null && intent.getStringExtra(EXTRA_SECTION) == SECTION_DEVICE) {
-            content.post { deviceSection?.let { findViewById<NestedScrollView>(R.id.screen_scroll).smoothScrollTo(0, it.top) } }
-        }
-    }
 
     override fun render() {
         content.removeAllViews()
@@ -114,7 +101,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
 
     private fun general() {
         content.header(getString(R.string.section_general))
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             val custom = (1..Command.MODE_COUNT).map { prefs.modeName(it) }.filter { it.isNotBlank() }
             row(R.drawable.ic_edit, getString(R.string.mode_names), if (custom.isEmpty()) getString(R.string.mode_names_default) else custom.joinToString(", ")) { chooseModeToRename() }
             row(R.drawable.ic_star, getString(R.string.favourite), Targets.label(context, prefs.favourite)) { chooseFavourite() }
@@ -137,7 +124,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
 
     private fun privacy() {
         content.header(getString(R.string.section_privacy))
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             switchRow(R.drawable.ic_lock, getString(R.string.app_lock), getString(R.string.app_lock_help), prefs.appLockEnabled) { onLockToggled(it) }
             switchRow(R.drawable.ic_stat_remote, getString(R.string.discreet), getString(R.string.discreet_help), prefs.discreetNotifications) {
                 prefs.discreetNotifications = it
@@ -152,7 +139,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
 
     private fun sharing() {
         content.header(getString(R.string.section_sharing))
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             row(R.drawable.ic_share, getString(R.string.share_title), getString(R.string.share_row_text)) {
                 startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_SHARE))
             }
@@ -161,7 +148,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
     }
 
     private fun device() {
-        deviceSection = content.header(getString(R.string.section_device))?.parent as? View ?: content.getChildAt(content.childCount - 1)
+        content.header(getString(R.string.section_device))
         content.card(top = 2) {
             val status = DeviceSheet.status(this@SettingsActivity)
             row(status.icon, status.title, status.detail) { DeviceSheet.show(this@SettingsActivity, gate) { render() } }
@@ -251,8 +238,6 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
     }
 
     companion object {
-        const val EXTRA_SECTION = "section"
-        const val SECTION_DEVICE = "device"
         const val REPO = "https://github.com/osscv/ble-remote"
         private const val CUSTOM = -1
         private val HEX_ONLY = InputFilter { source, start, end, _, _, _ ->

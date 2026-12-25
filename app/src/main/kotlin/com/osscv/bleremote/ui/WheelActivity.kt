@@ -116,10 +116,10 @@ class WheelActivity : ScreenActivity(R.string.wheel_title) {
     private fun show(now: String?) {
         result.removeAllViews()
         val wheel = mine
-        if (wheel != null && now != null) result.card(top = 14, padding = 20, fill = M.attr.colorPrimaryContainer) {
+        if (wheel != null && now != null) result.card(top = 14, fill = M.attr.colorPrimaryContainer) {
             text(now, M.attr.textAppearanceHeadlineSmall, M.attr.colorOnPrimaryContainer)
         }
-        if (wheel != null && wheel.once && (now != null || wheel.wheel() == null)) result.card(top = 14, padding = 20) {
+        if (wheel != null && wheel.once && (now != null || wheel.wheel() == null)) result.card(top = 14) {
             text(resources.getQuantityString(R.plurals.wheel_left, wheel.left.size, wheel.left.size), M.attr.textAppearanceTitleMedium)
             button(getString(R.string.wheel_refill), R.drawable.ic_refresh, Kind.TONAL) {
                 save(wheel.refilled())
@@ -138,7 +138,7 @@ class WheelActivity : ScreenActivity(R.string.wheel_title) {
             if (wheel == null) result.soft(getString(R.string.wheel_text), top = 12)
             return
         }
-        result.card(top = 14, padding = 20) {
+        result.card(top = 14) {
             text(parts.joinToString(" · "), M.attr.textAppearanceTitleLarge)
             soft(getString(R.string.wheel_more))
             buttons(
@@ -218,7 +218,7 @@ class WheelActivity : ScreenActivity(R.string.wheel_title) {
             if (wheel.fields.size >= Wheel.MAX) Dialogs.message(this, wheel.name, getString(R.string.wheel_full, Wheel.MAX))
             else sheet.field(null, { change(wheel.with(wheel.fields.size, it)) })
         }
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             if (wheel.fields.size < 2) soft(getString(R.string.wheel_two), top = 0)
             wheel.fields.forEachIndexed { i, f ->
                 row(R.drawable.ic_wheel, f.label, sheet.describe(f, i in wheel.out && wheel.once)) {
@@ -231,7 +231,7 @@ class WheelActivity : ScreenActivity(R.string.wheel_title) {
             }
         }
         content.header(getString(R.string.wheel_how))
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             row(R.drawable.ic_edit, getString(R.string.wheel_name), wheel.name) {
                 Dialogs.text(this@WheelActivity, getString(R.string.wheel_name), wheel.name, "", OwnWheel.MAX_NAME) { change(wheel.copy(name = it)) }
             }
@@ -244,7 +244,7 @@ class WheelActivity : ScreenActivity(R.string.wheel_title) {
             makeButton(getString(R.string.wheel_new), R.drawable.ic_add, Kind.TONAL) { sheet.create(::open) },
             top = 16,
         )
-        content.button(getString(R.string.wheel_delete), R.drawable.ic_delete, Kind.TEXT, top = 4) {
+        content.button(getString(R.string.wheel_delete), R.drawable.ic_delete, Kind.DELETE, top = 4) {
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle(getString(R.string.wheel_delete_ask, wheel.name))
                 .setPositiveButton(R.string.delete) { _, _ ->

@@ -2,7 +2,9 @@ package com.osscv.bleremote.ui
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -58,7 +60,7 @@ class PlannerActivity : ScreenActivity(R.string.planner_title) {
         val here = (planned.filter { it.day == day } + alarms.filter { it.date == null && it.enabled && (it.repeats && (it.days.isEmpty() || day.dayOfWeek.value in it.days) || !it.repeats && it.next(now).toLocalDate() == day) }
             // What was over before now is no plan any more.
             .filter { day > today || it.hour * 60 + it.minute >= now.hour * 60 + now.minute }).sortedBy { it.hour * 60 + it.minute }
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             val lines = here.map { it.hour * 60 + it.minute to it } + busy.filter { !it.allDay && it.busy }.map { b -> Instant.ofEpochMilli(b.startMs).atZone(zone).let { if (it.toLocalDate() < day) 0 else it.hour * 60 + it.minute } to b }
             if (lines.isEmpty()) soft(getString(R.string.plan_nothing), top = 0)
             for ((_, item) in lines.sortedBy { it.first }) when (item) {
@@ -76,14 +78,14 @@ class PlannerActivity : ScreenActivity(R.string.planner_title) {
         ideas(busy, now)
         calendar()
         content.header(getString(R.string.plan_repeating))
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             val repeating = alarms.count { it.repeats && it.enabled }
             row(R.drawable.ic_alarm, getString(R.string.alarm_title), if (repeating == 0) getString(R.string.plan_alarms_none) else resources.getQuantityString(R.plurals.plan_alarms, repeating, repeating)) {
                 startActivity(Intent(context, AutomaticActivity::class.java))
             }
         }
         val past = alarms.filter { it.date != null && it.isOver(now) }
-        if (past.isNotEmpty()) content.button(resources.getQuantityString(R.plurals.plan_past, past.size, past.size), R.drawable.ic_delete, Kind.TEXT, top = 6) {
+        if (past.isNotEmpty()) content.button(resources.getQuantityString(R.plurals.plan_past, past.size, past.size), R.drawable.ic_delete, Kind.DELETE, top = 6) {
             past.forEach { Scheduler.remove(this, it.id) }
             render()
         }
@@ -108,15 +110,19 @@ class PlannerActivity : ScreenActivity(R.string.planner_title) {
             }) {
                 gravity = Gravity.CENTER
                 minimumHeight = context.dp(72)
+                setPadding(0, context.dp(10), 0, context.dp(8))
                 text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), M.attr.textAppearanceLabelMedium, ink).gravity = Gravity.CENTER
                 text(d.dayOfMonth.toString(), M.attr.textAppearanceTitleMedium, ink).gravity = Gravity.CENTER
-                text(if (dot) "•" else " ", M.attr.textAppearanceLabelLarge, ink).gravity = Gravity.CENTER
+                add(
+                    View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (dot) color(ink) else 0) } },
+                    top = 4, width = context.dp(5), height = context.dp(5),
+                )
             }
             card.contentDescription = AlarmSheet.day(this, d) + if (dot) ", " + getString(R.string.plan_something) else ""
             card.isSelected = chosen
             line.addView(card, LinearLayout.LayoutParams(dp(56), LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
         }
-        val scroll = HorizontalScrollView(this).apply {
+        val scroll = HorizontalScrollView(this).fade(sideways = true).apply {
             isHorizontalScrollBarEnabled = false
             addView(line)
         }
@@ -149,7 +155,7 @@ class PlannerActivity : ScreenActivity(R.string.planner_title) {
 
     private fun calendar() {
         content.header(getString(R.string.plan_phone))
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             switchRow(R.drawable.ic_sync, getString(R.string.plan_use), getString(R.string.plan_use_text), usesCalendar) { on ->
                 when {
                     !on -> prefs.useCalendar = false

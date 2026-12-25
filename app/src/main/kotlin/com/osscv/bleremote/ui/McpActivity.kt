@@ -38,7 +38,7 @@ class McpActivity : ScreenActivity(R.string.mcp_title) {
         val state = SharedSession.state.value
         content.removeAllViews()
         state?.question?.let { content.question(it) }
-        content.card(top = 8, padding = 20) {
+        content.card(top = 8) {
             addView(badge(R.drawable.ic_auto_awesome, size = 56))
             text(getString(R.string.mcp_intro), M.attr.textAppearanceHeadlineSmall, top = 14)
             soft(getString(R.string.mcp_intro_text), top = 6)

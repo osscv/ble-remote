@@ -3,19 +3,24 @@ package com.osscv.bleremote.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.graphics.ColorUtils
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osscv.bleremote.R
 import com.osscv.bleremote.core.DataKind
 import com.osscv.bleremote.core.Durations
 import com.osscv.bleremote.core.Geo
 import com.osscv.bleremote.core.GeoPoint
+import com.osscv.bleremote.core.MapSource
 import com.osscv.bleremote.core.PlaceMode
 import com.osscv.bleremote.core.RecordFilter
 import com.osscv.bleremote.core.SessionRecord
@@ -38,6 +43,11 @@ class MapActivity : ScreenActivity(R.string.map_title) {
     private var days = 0
     private var picked: Spot? = null
     private var afterPermission: (() -> Unit)? = null
+    private var tiles: StreetTiles? = null
+    private var map: MapView? = null
+
+    /** The place whose spot the next tap on the map sets. */
+    private var choosing: PlaceMode? = null
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val then = afterPermission
@@ -52,7 +62,25 @@ class MapActivity : ScreenActivity(R.string.map_title) {
         permission.launch(Whereabouts.permissions)
     }
 
+    private fun streets(): StreetTiles? {
+        if (!prefs.streets) return null.also { closeStreets() }
+        tiles?.let { if (it.source == prefs.mapServer) return it }
+        closeStreets()
+        return StreetTiles(this, prefs.mapServer).also { tiles = it }
+    }
+
+    private fun closeStreets() {
+        tiles?.close()
+        tiles = null
+    }
+
+    override fun onDestroy() {
+        closeStreets()
+        super.onDestroy()
+    }
+
     override fun render() {
+        val look = map?.look
         content.removeAllViews()
         val all = RecordStore.get(this).value
         val one = intent?.getStringExtra(EXTRA_RECORD)?.let { id -> all.firstOrNull { it.id == id } }
@@ -63,24 +91,21 @@ class MapActivity : ScreenActivity(R.string.map_title) {
             content.choice(listOf(getString(R.string.map_all) to 0, getString(R.string.map_year) to 365, getString(R.string.map_month) to 30), days, top = 0) {
                 days = it
                 picked = null
+                map = null
                 render()
             }
         }
-        if (located.isNotEmpty()) map(located) else if (prefs.locationUse != LocationUse.OFF) {
-            content.card(top = 4, padding = 20) {
-                text(getString(R.string.map_empty), M.attr.textAppearanceTitleMedium)
-                soft(getString(R.string.map_empty_text))
-            }
-        }
+        if (located.isNotEmpty() || prefs.streets || store.places.value.any { it.spot != null }) map(located, look.takeIf { map != null })
         remembering()
         places()
+        behind()
         if (all.any { it.located }) {
-            content.button(getString(R.string.map_forget), R.drawable.ic_delete, Kind.TEXT, top = 14) {
+            content.button(getString(R.string.map_forget), R.drawable.ic_delete, Kind.DELETE, top = 14) {
                 MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.map_forget)
                     .setMessage(R.string.map_forget_text)
                     .setPositiveButton(R.string.delete) { _, _ ->
-                        // Only what the sessions know; the person's own places stay.
+                        // Only what the sessions know and the kept pictures; the person's own places stay.
                         val kept = store.places.value
                         store.clear(setOf(DataKind.LOCATIONS), null, null)
                         store.places.value = kept
@@ -90,33 +115,76 @@ class MapActivity : ScreenActivity(R.string.map_title) {
                     .show()
             }
         }
-        content.soft(getString(R.string.map_privacy), top = 12)
+        content.soft(getString(if (prefs.streets) R.string.map_privacy else R.string.map_privacy_plain), top = 12)
     }
 
-    private fun canvas(map: MapView, height: Int) {
+    private fun canvas(view: MapView, share: Float) {
+        map = view
+        val height = (resources.displayMetrics.heightPixels * share).toInt().coerceIn(dp(240), dp(560))
         content.card(top = 8, padding = 0) {
             val box = FrameLayout(context)
-            box.addView(map, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, context.dp(height)))
-            val zoom = LinearLayout(context)
-            zoom.addView(context.iconButton(R.drawable.ic_add, getString(R.string.map_closer)) { map.zoomBy(2f) }, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
-            zoom.addView(context.iconButton(R.drawable.ic_remove, getString(R.string.map_farther)) { map.zoomBy(0.5f) }, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
-            box.addView(zoom, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(0, context.dp(6), context.dp(6), 0) })
+            box.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, height))
+            val tools = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            tools.background = pane(24, box)
+            fun tool(icon: Int, label: Int, onClick: () -> Unit) = tools.addView(context.iconButton(icon, getString(label), onClick), LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
+            tool(R.drawable.ic_add, R.string.map_closer) { view.zoomBy(2f) }
+            tool(R.drawable.ic_remove, R.string.map_farther) { view.zoomBy(0.5f) }
+            tool(R.drawable.ic_fit, R.string.map_fit) { view.fit() }
+            if (intent?.getStringExtra(EXTRA_RECORD) == null) tool(R.drawable.ic_locate, R.string.map_where) { whereAmI() }
+            box.addView(tools, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(0, context.dp(10), context.dp(10), 0) })
+            if (prefs.streets) {
+                val missing = note(getString(R.string.map_trouble), box)
+                missing.visibility = View.GONE
+                view.onTrouble = { missing.visibility = if (it) View.VISIBLE else View.GONE }
+                box.addView(missing, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply { setMargins(context.dp(64), 0, context.dp(64), 0) })
+                // Who made the map must always be readable on it.
+                val credit = note(if (prefs.mapServer == MapSource.OPEN_STREET_MAP) getString(R.string.map_credit) else "${getString(R.string.map_credit)} · ${MapSource.name(prefs.mapServer)}", box)
+                credit.setOnClickListener { browse(MapSource.COPYRIGHT) }
+                box.addView(credit, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(context.dp(10), 0, context.dp(10), context.dp(10)) })
+            }
             add(box)
         }
     }
 
-    private fun map(records: List<SessionRecord>) {
+    /** A see-through plate that keeps what is on it readable on any map. */
+    private fun pane(corner: Int, view: View) = GradientDrawable().apply {
+        cornerRadius = dp(corner).toFloat()
+        setColor(ColorUtils.setAlphaComponent(view.color(M.attr.colorSurfaceContainerLowest), 225))
+    }
+
+    private fun note(text: String, box: View) = TextView(this).apply {
+        this.text = text
+        setTextAppearance(context.resolve(M.attr.textAppearanceLabelSmall))
+        setTextColor(box.color(M.attr.colorOnSurface))
+        setPadding(dp(8), dp(4), dp(8), dp(4))
+        background = pane(10, box)
+    }
+
+    private fun map(records: List<SessionRecord>, look: Pair<GeoPoint, Double>?) {
         val spots = Spot.of(records, store.places.value)
+        choosing?.let { place ->
+            content.card(top = 8, fill = M.attr.colorPrimaryContainer) {
+                val cancel = context.iconButton(R.drawable.ic_close, getString(android.R.string.cancel)) {
+                    choosing = null
+                    render()
+                }
+                row(R.drawable.ic_touch, getString(R.string.map_choose, place.name), getString(R.string.map_choose_text), cancel).onTint()
+            }
+        }
         lateinit var details: LinearLayout
         fun show(s: Spot?) {
             picked = s
             details.removeAllViews()
-            if (s == null) details.soft(getString(R.string.map_touch), top = 10) else details.spot(s)
+            if (s == null) details.soft(getString(if (spots.isEmpty()) R.string.map_hold else R.string.map_touch), top = 10) else details.spot(s)
         }
-        canvas(MapView(this, spots, records.map { Geo.decode(it.track) }.filter { it.size > 1 }, ::show), 320)
+        val view = MapView(this, spots, records.map { Geo.decode(it.track) }.filter { it.size > 1 }, store.places.value, streets(), look)
+        view.onTap = { spot, ground -> choosing?.let { setSpot(it, ground.rounded(5)) } ?: show(spot) }
+        view.onHold = { ground -> if (choosing == null) nameIt(ground.rounded(5)) }
+        canvas(view, 0.48f)
         details = column()
         content.add(details)
         show(null)
+        if (spots.isEmpty()) return
         val walks = records.filter { it.meters >= 100 }
         if (walks.isNotEmpty()) content.statLine(
             Triple(Geo.metres(walks.sumOf { it.meters }), R.string.map_walked, R.drawable.ic_walk to Hue.MINT),
@@ -178,8 +246,53 @@ class MapActivity : ScreenActivity(R.string.map_title) {
     private fun setSpot(place: PlaceMode, p: GeoPoint) {
         store.savePlace(place.copy(spot = p))
         picked = null
+        choosing = null
         Toast.makeText(this, getString(R.string.map_place_set, place.name), Toast.LENGTH_SHORT).show()
         render()
+    }
+
+    private fun whereAmI() = withLocation {
+        Toast.makeText(this, R.string.map_looking, Toast.LENGTH_SHORT).show()
+        Whereabouts.once(this) { at ->
+            if (isDestroyed) return@once
+            if (at == null) Toast.makeText(this, R.string.map_not_found, Toast.LENGTH_LONG).show() else map?.run {
+                here = at
+                go(at)
+            }
+        }
+    }
+
+    private fun browse(address: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, address, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** What is behind the spots: streets from a server, or nothing. */
+    private fun behind() {
+        content.header(getString(R.string.map_streets_header))
+        content.card(top = 2) {
+            switchRow(R.drawable.ic_place, getString(R.string.map_streets), getString(R.string.map_streets_text), prefs.streets) {
+                prefs.streets = it
+                render()
+            }
+            if (!prefs.streets) return@card
+            row(R.drawable.ic_server, getString(R.string.map_server), MapSource.name(prefs.mapServer)) { server() }
+            row(R.drawable.ic_edit, getString(R.string.map_mistake), getString(R.string.map_mistake_text)) { browse(MapSource.REPORT) }
+        }
+    }
+
+    private fun server() {
+        val own = prefs.mapServer.takeIf { it != MapSource.OPEN_STREET_MAP }.orEmpty()
+        Dialogs.text(this, getString(R.string.map_server), own, getString(R.string.map_server_hint), 500) { typed ->
+            val source = if (typed.isBlank()) MapSource.OPEN_STREET_MAP else MapSource.parse(typed)
+            if (source == null) Toast.makeText(this, R.string.map_server_wrong, Toast.LENGTH_LONG).show() else {
+                prefs.mapServer = source
+                render()
+            }
+        }
     }
 
     private fun remembering() {
@@ -209,7 +322,7 @@ class MapActivity : ScreenActivity(R.string.map_title) {
 
     private fun places() {
         content.header(getString(R.string.map_places), getString(R.string.place_new), R.drawable.ic_add) { PlaceSheet.edit(this, null) { render() } }
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             switchRow(R.drawable.ic_place, getString(R.string.map_auto), getString(R.string.map_auto_text), prefs.placeByLocation && Whereabouts.allowed(context)) { on ->
                 if (!on) prefs.placeByLocation = false else withLocation { prefs.placeByLocation = true }
                 if (on && !Whereabouts.allowed(context)) render()
@@ -224,6 +337,11 @@ class MapActivity : ScreenActivity(R.string.map_title) {
     private fun placeMenu(p: PlaceMode) {
         val options = listOfNotNull(
             getString(R.string.map_here) to { here(p) },
+            (getString(R.string.map_on_map) to {
+                choosing = p
+                render()
+                findViewById<View>(R.id.screen_scroll)?.scrollTo(0, 0)
+            }).takeIf { prefs.streets },
             (getString(R.string.map_radius) to {
                 Dialogs.number(this, getString(R.string.map_radius), p.radius, 50..5_000, "m") { store.savePlace(p.copy(radius = it)); render() }
             }).takeIf { p.spot != null },
@@ -247,7 +365,7 @@ class MapActivity : ScreenActivity(R.string.map_title) {
         val spots = Spot.of(listOf(r), store.places.value)
         content.text(r.title.ifBlank { getString(R.string.records_untitled) }, M.attr.textAppearanceHeadlineSmall)
         content.soft(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(java.time.Instant.ofEpochMilli(r.startedAt).atZone(ZoneId.systemDefault())))
-        canvas(MapView(this, spots, listOfNotNull(track.takeIf { it.size > 1 })), 380)
+        canvas(MapView(this, spots, listOfNotNull(track.takeIf { it.size > 1 }), streets = streets(), start = map?.look), 0.55f)
         content.statLine(
             Triple(Durations.short(r.activeSeconds), R.string.records_active, R.drawable.ic_timer to Hue.LILAC),
             Triple(if (r.meters >= 50) Geo.metres(r.meters) else "–", R.string.records_walked, R.drawable.ic_walk to Hue.MINT),

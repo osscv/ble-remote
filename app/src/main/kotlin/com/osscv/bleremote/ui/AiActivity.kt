@@ -67,12 +67,12 @@ class AiActivity : ScreenActivity(R.string.ai_title) {
         downloadBar = null
         downloadText = null
         val label = AiSetup.label(this)
-        content.card(top = 4, padding = 20, fill = if (label == null) M.attr.colorSurfaceContainer else M.attr.colorPrimaryContainer) {
+        content.card(top = 4, fill = if (label == null) M.attr.colorSurfaceContainer else M.attr.colorPrimaryContainer) {
             val tint = if (label == null) M.attr.colorOnSurface else M.attr.colorOnPrimaryContainer
             text(getString(if (label == null) R.string.ai_none_title else R.string.ai_on_title), M.attr.textAppearanceTitleMedium, tint)
             text(label ?: getString(R.string.ai_none_detail), if (label == null) M.attr.textAppearanceBodyMedium else M.attr.textAppearanceHeadlineSmall, tint, top = 4)
         }
-        content.card(top = 10, padding = 12) {
+        content.card(top = 10) {
             val user = UserStore.get(this@AiActivity)
             row(R.drawable.ic_person, getString(R.string.persona_title), user.persona.name) {
                 PersonaSheet.pick(this@AiActivity, prefs.personaId) {
@@ -139,7 +139,7 @@ class AiActivity : ScreenActivity(R.string.ai_title) {
                 render()
             }
         }
-        content.card(top = 10, padding = 12) {
+        content.card(top = 10) {
             row(R.drawable.ic_wifi, getString(R.string.ai_computer_same), getString(R.string.ai_computer_same_text))
             row(R.drawable.ic_lock, getString(R.string.ai_privacy), getString(R.string.ai_computer_privacy))
         }
@@ -152,7 +152,7 @@ class AiActivity : ScreenActivity(R.string.ai_title) {
 
     /** The model in use, with a test and a way out. */
     private fun using(model: String, remove: () -> Unit) {
-        content.card(top = 10, padding = 12) {
+        content.card(top = 10) {
             row(R.drawable.ic_auto_awesome, getString(R.string.ai_model), model)
             buttons(
                 makeButton(getString(R.string.remove), R.drawable.ic_delete, Kind.OUTLINED) {
@@ -331,7 +331,7 @@ class AiActivity : ScreenActivity(R.string.ai_title) {
         }
         if (installed.isNotEmpty()) {
             content.header(getString(R.string.ai_installed), top = 16)
-            content.card(top = 2, padding = 12) {
+            content.card(top = 2) {
                 for (model in installed) {
                     val remove = iconButton(R.drawable.ic_delete, getString(R.string.ai_remove_named, model.title)) { confirmRemove(model) }
                     row(R.drawable.ic_check, model.title, getString(R.string.ai_phone_size, (model.sizeBytes / 1_000_000).toInt()), remove)
@@ -352,7 +352,7 @@ class AiActivity : ScreenActivity(R.string.ai_title) {
         content.header(getString(R.string.ai_get_models), top = 16)
         content.soft(getString(R.string.ai_get_models_text, ModelFiles.memoryGb(this)), top = 0)
         for (option in fitting) modelCard(option, !loading)
-        content.card(top = 10, padding = 12) {
+        content.card(top = 10) {
             row(R.drawable.ic_import, getString(R.string.ai_choose), getString(R.string.ai_choose_text)) { pickModel.launch(arrayOf("*/*")) }
             row(R.drawable.ic_lock, getString(R.string.ai_privacy), getString(R.string.ai_phone_privacy))
         }

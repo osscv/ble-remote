@@ -26,7 +26,7 @@ class LegalActivity : ScreenActivity(R.string.privacy_title) {
     override fun render() {
         content.removeAllViews()
         val text = assets.open(if (terms) "TERMS.md" else "PRIVACY.md").bufferedReader().use { it.readText() }
-        content.card(top = 4, padding = 20) {
+        content.card(top = 4) {
             for (line in text.lines()) when {
                 line.startsWith("# ") || line.isBlank() -> {}
                 line.startsWith("## ") -> text(line.drop(3), M.attr.textAppearanceTitleMedium, top = 20).typeface = Typeface.DEFAULT_BOLD
@@ -38,7 +38,7 @@ class LegalActivity : ScreenActivity(R.string.privacy_title) {
 
     companion object {
         /** Goes up when the terms or the policy change in a way the person should see. */
-        const val VERSION = 2
+        const val VERSION = 3
         private const val EXTRA_TERMS = "terms"
 
         fun show(context: Context, terms: Boolean) = context.startActivity(Intent(context, LegalActivity::class.java).putExtra(EXTRA_TERMS, terms))

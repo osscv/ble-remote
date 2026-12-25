@@ -104,7 +104,7 @@ class AutomaticActivity : ScreenActivity(R.string.auto_title) {
             content.card(top = 4) { row(R.drawable.ic_alarm, getString(R.string.alarms_none), getString(R.string.alarms_none_text)) }
             return
         }
-        content.card(top = 4, padding = 12) {
+        content.card(top = 4) {
             list.forEachIndexed { i, alarm ->
                 if (i > 0) divider()
                 val toggle = MaterialSwitch(context)
@@ -116,7 +116,7 @@ class AutomaticActivity : ScreenActivity(R.string.auto_title) {
                     toggle.post { if (Scheduler.all(context).firstOrNull { it.id == alarm.id }?.enabled != on) render() }
                 }
                 val row = row(0, time(alarm.hour, alarm.minute), "${dayText(alarm)} · ${label(alarm)}", toggle)
-                row.title.setTextAppearance(M.style.TextAppearance_Material3_HeadlineSmall)
+                row.title.setTextAppearance(context.resolve(M.attr.textAppearanceHeadlineSmall))
                 row.title.alpha = if (alarm.enabled) 1f else 0.5f
                 row.root.isClickable = true
                 row.root.setOnClickListener { AlarmSheet.edit(this@AutomaticActivity, gate, alarm, isNew = false, ::render) }
@@ -224,7 +224,7 @@ class AutomaticActivity : ScreenActivity(R.string.auto_title) {
         texts.forEachIndexed { i, id ->
             val t = TextView(context)
             t.setText(id)
-            t.setTextAppearance(M.style.TextAppearance_Material3_LabelMedium)
+            t.setTextAppearance(context.resolve(M.attr.textAppearanceLabelMedium))
             t.setTextColor(color(M.attr.colorOnSurfaceVariant))
             t.gravity = if (i == 0) android.view.Gravity.START else android.view.Gravity.END
             line.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))

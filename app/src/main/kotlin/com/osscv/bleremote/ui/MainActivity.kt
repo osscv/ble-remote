@@ -1,5 +1,6 @@
 package com.osscv.bleremote.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -103,6 +104,10 @@ class MainActivity : BaseActivity() {
                 tabs.selectedItemId = R.id.tab_library
                 library.showPrograms()
             }
+            TAB_SCENES -> {
+                tabs.selectedItemId = R.id.tab_library
+                library.showScenes()
+            }
             TAB_ACTIVITY -> tabs.selectedItemId = R.id.tab_activity
             TAB_SHARE -> {
                 tabs.selectedItemId = R.id.tab_library
@@ -110,6 +115,10 @@ class MainActivity : BaseActivity() {
             }
         }
         intent.removeExtra(EXTRA_TAB)
+        intent.getStringExtra(EXTRA_ASK)?.let { text ->
+            intent.removeExtra(EXTRA_ASK)
+            assistant.write(text)
+        }
     }
 
     fun openTab(name: String) = openTab(Intent().putExtra(EXTRA_TAB, name))
@@ -185,9 +194,16 @@ class MainActivity : BaseActivity() {
         const val EXTRA_TAB = "tab"
         const val TAB_ASSISTANT = "assistant"
         const val TAB_PROGRAMS = "programs"
+        const val TAB_SCENES = "scenes"
         const val TAB_ACTIVITY = "activity"
         const val TAB_SHARE = "share"
+        private const val EXTRA_ASK = "ask"
         private const val STATE_TAB = "tab"
+
+        /** Opens the Assistant with [text] written into its field, not sent. */
+        fun ask(context: Context, text: String): Intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_TAB, TAB_ASSISTANT).putExtra(EXTRA_ASK, text)
     }
 }
 

@@ -3,168 +3,347 @@ package com.osscv.bleremote.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-import android.view.ViewConfiguration
+import android.widget.OverScroller
+import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import com.osscv.bleremote.R
-import com.osscv.bleremote.core.Geo
 import com.osscv.bleremote.core.GeoPoint
-import com.osscv.bleremote.core.MapFrame
+import com.osscv.bleremote.core.MapCamera
+import com.osscv.bleremote.core.Mercator
+import com.osscv.bleremote.core.PlaceMode
+import com.osscv.bleremote.core.PlacedTile
 import com.osscv.bleremote.core.Spot
 import kotlin.math.hypot
 import kotlin.math.sqrt
 import com.google.android.material.R as M
 
 /**
- * The person's own spots and ways, drawn by the app itself. There is no map behind them on
- * purpose: every online map would learn from its own server where the person is. North is up;
- * two fingers zoom, one moves it.
+ * The person's own spots, places and ways on a street map. Spots and ways are drawn here and never
+ * leave the phone; [streets] only gets to know which part of the world is in view. Without it
+ * there is a plain grid. North is up; one finger moves, two fingers or a double tap zoom.
  */
-class MapView(context: Context, private val spots: List<Spot>, private val tracks: List<List<GeoPoint>>, private val onPick: (Spot?) -> Unit = {}) : View(context) {
+class MapView(
+    context: Context,
+    private val spots: List<Spot>,
+    tracks: List<List<GeoPoint>>,
+    private val places: List<PlaceMode> = emptyList(),
+    private val streets: StreetTiles? = null,
+    /** Where to start, as [look] gave it; otherwise everything fits in. */
+    private val start: Pair<GeoPoint, Double>? = null,
+) : View(context) {
+    /** A tap: the spot that was hit, if any, and the point on the ground. */
+    var onTap: (Spot?, GeoPoint) -> Unit = { _, _ -> }
+    var onHold: (GeoPoint) -> Unit = {}
+
+    /** Street pictures are missing because they could not be loaded, or are there again. */
+    var onTrouble: (Boolean) -> Unit = {}
+
+    /** Where the person is right now, once they asked for it. */
+    var here: GeoPoint? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    /** The middle and the zoom. */
+    val look: Pair<GeoPoint, Double>? get() = camera?.let { it.center to it.zoom }
+
+    private val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val picture = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(if (night) dark() else ColorMatrix().apply { setSaturation(0.85f) }) }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 12f * resources.displayMetrics.scaledDensity
         typeface = ResourcesCompat.getFont(context, R.font.jakarta_medium)
+        strokeJoin = Paint.Join.ROUND
     }
-    private val points = spots.map { it.center } + tracks.flatten()
-    private var frame: MapFrame? = null
-    private var zoom = 1f
-    private var dx = 0f
-    private var dy = 0f
+    private val ways = tracks.map { t -> DoubleArray(t.size) { Mercator.x(t[it].lon) } to DoubleArray(t.size) { Mercator.y(t[it].lat) } }
+    private val points = spots.map { it.center } + places.mapNotNull { it.spot } + tracks.flatten()
+    private var camera: MapCamera? = null
     private var picked: Spot? = null
-    private var lastX = 0f
-    private var lastY = 0f
-    private var moved = false
-    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val path = Path()
+    private val from = Rect()
+    private val to = RectF()
+
+    private val scroller = OverScroller(context)
+    private var flingX = 0
+    private var flingY = 0
 
     private val pinch = ScaleGestureDetector(
         context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(d: ScaleGestureDetector): Boolean {
                 zoomAt(d.scaleFactor, d.focusX, d.focusY)
-                moved = true
                 return true
+            }
+        },
+    ).apply { isQuickScaleEnabled = false }
+
+    private val gestures = GestureDetector(
+        context,
+        object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean {
+                scroller.forceFinished(true)
+                return true
+            }
+
+            override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+                camera?.pan(-distanceX, -distanceY)
+                invalidate()
+                return true
+            }
+
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                flingX = 0
+                flingY = 0
+                scroller.fling(0, 0, velocityX.toInt(), velocityY.toInt(), -FAR, FAR, -FAR, FAR)
+                postInvalidateOnAnimation()
+                return true
+            }
+
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                val ground = camera?.at(e.x, e.y) ?: return false
+                picked = spots.map { it to camera!!.place(it.center).let { (a, b) -> hypot(a - e.x, b - e.y) } }
+                    .filter { (s, d) -> d <= maxOf(radius(s), context.dp(24).toFloat()) }.minByOrNull { it.second }?.first
+                onTap(picked, ground)
+                invalidate()
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                zoomAt(2f, e.x, e.y)
+                return true
+            }
+
+            override fun onLongPress(e: MotionEvent) {
+                if (pinch.isInProgress) return
+                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                camera?.let { onHold(it.at(e.x, e.y)) }
             }
         },
     )
 
     init {
-        contentDescription = spots.joinToString(". ") { "${it.name ?: context.getString(R.string.map_unnamed)}: ${it.sessions}" }.ifEmpty { context.getString(R.string.chart_nothing) }
+        contentDescription = spots.joinToString(". ") { "${it.name ?: context.getString(R.string.map_unnamed)}: ${it.sessions}" }.ifEmpty { context.getString(R.string.map_title) }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        streets?.onChange = {
+            post {
+                onTrouble(streets?.trouble == true)
+                invalidate()
+            }
+            if (streets?.trouble == true) postInvalidateDelayed(StreetTiles.RETRY_MS + 500)
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        streets?.want(emptyList())
+        super.onDetachedFromWindow()
     }
 
     fun zoomBy(factor: Float) = zoomAt(factor, width / 2f, height / 2f)
 
-    private fun zoomAt(factor: Float, x: Float, y: Float) {
-        val next = (zoom * factor).coerceIn(1f, 60f)
-        dx = x - (x - dx) * next / zoom
-        dy = y - (y - dy) * next / zoom
-        zoom = next
-        if (zoom == 1f) {
-            dx = 0f
-            dy = 0f
-        }
+    /** Everything in view again. */
+    fun fit() {
+        camera?.let(::fitIn)
         invalidate()
     }
 
-    private fun at(p: GeoPoint): Pair<Float, Float> = frame!!.place(p).let { (x, y) -> x * zoom + dx to y * zoom + dy }
+    fun go(at: GeoPoint, zoom: Double = 15.0) {
+        camera?.look(at, zoom)
+        invalidate()
+    }
 
-    private fun radius(s: Spot) = context.dp(8) + context.dp(16) * sqrt(s.sessions / spots.maxOf { it.sessions }.toFloat())
+    private fun fitIn(c: MapCamera) = if (points.isEmpty()) c.look(WORLD, MapCamera.FARTHEST) else c.fit(points, context.dp(44).toFloat(), covered = context.dp(TOOLS).toFloat())
+
+    private fun zoomAt(factor: Float, x: Float, y: Float) {
+        camera?.zoomBy(factor, x, y)
+        invalidate()
+    }
+
+    private fun radius(s: Spot) = context.dp(8) + context.dp(14) * sqrt(s.sessions / spots.maxOf { it.sessions }.toFloat())
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (points.isNotEmpty() && w > 0 && h > 0) frame = MapFrame(points, w.toFloat(), h.toFloat(), context.dp(44).toFloat())
+        if (w <= 0 || h <= 0) return
+        val before = look ?: start
+        camera = MapCamera(w.toFloat(), h.toFloat(), resources.displayMetrics.density).also { c -> if (before != null) c.look(before.first, before.second) else fitIn(c) }
+    }
+
+    override fun computeScroll() {
+        if (!scroller.computeScrollOffset()) return
+        camera?.pan((scroller.currX - flingX).toFloat(), (scroller.currY - flingY).toFloat())
+        flingX = scroller.currX
+        flingY = scroller.currY
+        postInvalidateOnAnimation()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val f = frame ?: return
+        val c = camera ?: return
         val primary = color(androidx.appcompat.R.attr.colorPrimary)
         val ink = color(M.attr.colorOnSurface)
-        // A faint grid as wide as the scale bar gives a feeling for distance.
-        val (metres, base) = f.bar(width * 0.3f / zoom)
-        val bar = base * zoom
+        val paper = color(M.attr.colorSurfaceContainerLowest)
+        // The bar shows how far things are apart; without streets a grid as wide helps with that too.
+        val (metres, bar) = c.bar(width * 0.3f)
+        if (streets == null) grid(canvas, bar) else streets(canvas, c)
+
+        for (p in places) {
+            val spot = p.spot ?: continue
+            val (x, y) = c.place(spot)
+            val r = c.pixels(p.radius.toDouble(), spot)
+            paint.style = Paint.Style.FILL
+            paint.color = ColorUtils.setAlphaComponent(primary, 36)
+            canvas.drawCircle(x, y, r, paint)
+        }
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        for ((xs, ys) in ways) {
+            path.rewind()
+            for (i in xs.indices) if (i == 0) path.moveTo(c.left(xs[i]), c.top(ys[i])) else path.lineTo(c.left(xs[i]), c.top(ys[i]))
+            paint.strokeWidth = context.dp(6).toFloat()
+            paint.color = ColorUtils.setAlphaComponent(paper, 200)
+            canvas.drawPath(path, paint)
+            paint.strokeWidth = context.dp(3).toFloat()
+            paint.color = ColorUtils.setAlphaComponent(primary, if (ways.size > 1) 190 else 255)
+            canvas.drawPath(path, paint)
+        }
+
+        label.textAlign = Paint.Align.CENTER
+        for (p in places) {
+            // Those with sessions are drawn as spots below.
+            if (p.spot == null || spots.any { it.name == p.name }) continue
+            val (x, y) = c.place(p.spot!!)
+            dot(canvas, x, y, context.dp(5).toFloat(), paper, primary)
+            name(canvas, p.name, x, y + context.dp(9), ink, paper)
+        }
+        for (s in spots.sortedByDescending { it.sessions }) {
+            val (x, y) = c.place(s.center)
+            val r = radius(s)
+            dot(canvas, x, y, r, paper, if (picked == null || s == picked) primary else ColorUtils.blendARGB(paper, primary, 0.45f))
+            s.name?.let { name(canvas, it, x, y + r + context.dp(4), ink, paper) }
+        }
+        here?.let {
+            val (x, y) = c.place(it)
+            dot(canvas, x, y, context.dp(7).toFloat(), paper, ContextCompat.getColor(context, Hue.MINT.ink))
+        }
+
+        val left = context.dp(16).toFloat()
+        val top = context.dp(16).toFloat() - label.ascent()
+        label.textAlign = Paint.Align.LEFT
+        halo(canvas, if (metres < 1_000) "$metres m" else "${metres / 1_000} km", left, top, ink, paper)
+        val line = top + context.dp(8)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = context.dp(5).toFloat()
+        paint.color = ColorUtils.setAlphaComponent(paper, 220)
+        canvas.drawLine(left, line, left + bar, line, paint)
+        paint.strokeWidth = context.dp(2).toFloat()
+        paint.color = ink
+        canvas.drawLine(left, line, left + bar, line, paint)
+    }
+
+    private fun grid(canvas: Canvas, step: Float) {
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 1f
         paint.color = color(M.attr.colorOutlineVariant)
-        var x = ((dx % bar) + bar) % bar
-        while (x < width) { canvas.drawLine(x, 0f, x, height.toFloat(), paint); x += bar }
-        var y = ((dy % bar) + bar) % bar
-        while (y < height) { canvas.drawLine(0f, y, width.toFloat(), y, paint); y += bar }
+        val (x0, y0) = points.firstOrNull()?.let { camera!!.place(it) } ?: (0f to 0f)
+        var x = ((x0 % step) + step) % step
+        while (x < width) { canvas.drawLine(x, 0f, x, height.toFloat(), paint); x += step }
+        var y = ((y0 % step) + step) % step
+        while (y < height) { canvas.drawLine(0f, y, width.toFloat(), y, paint); y += step }
+    }
 
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeJoin = Paint.Join.ROUND
-        paint.strokeWidth = context.dp(3).toFloat()
-        paint.color = ColorUtils.setAlphaComponent(primary, if (tracks.size > 1) 150 else 255)
-        for (t in tracks) {
-            val path = Path()
-            t.forEachIndexed { i, p -> at(p).let { (a, b) -> if (i == 0) path.moveTo(a, b) else path.lineTo(a, b) } }
-            canvas.drawPath(path, paint)
+    private fun streets(canvas: Canvas, c: MapCamera) {
+        val tiles = c.tiles()
+        streets!!.want(tiles.map { it.tile })
+        for (t in tiles) tile(canvas, t)
+    }
+
+    /** The picture itself, or a part of the one farther out until it is there. */
+    private fun tile(canvas: Canvas, t: PlacedTile) {
+        var at = t.tile
+        var parts = 1
+        to.set(t.left, t.top, t.left + t.size, t.top + t.size)
+        while (parts <= 32) {
+            val bitmap = streets!![at]
+            if (bitmap != null) {
+                val w = bitmap.width / parts
+                val h = bitmap.height / parts
+                val x = t.tile.x % parts * w
+                val y = t.tile.y % parts * h
+                from.set(x, y, x + w, y + h)
+                canvas.drawBitmap(bitmap, from, to, picture)
+                return
+            }
+            at = at.parent ?: return
+            parts *= 2
         }
-        for (s in spots.sortedByDescending { it.sessions }) {
-            val (cx, cy) = at(s.center)
-            val r = radius(s)
-            paint.style = Paint.Style.FILL
-            paint.color = color(M.attr.colorSurfaceContainerLowest)
-            canvas.drawCircle(cx, cy, r + context.dp(2), paint)
-            paint.color = if (picked == null || s == picked) primary else ColorUtils.blendARGB(color(M.attr.colorSurfaceContainerLowest), primary, 0.45f)
-            canvas.drawCircle(cx, cy, r, paint)
-            val name = s.name ?: continue
-            label.textAlign = Paint.Align.CENTER
-            label.color = ink
-            canvas.drawText(name, cx.coerceIn(label.measureText(name) / 2, (width - label.measureText(name) / 2).coerceAtLeast(label.measureText(name) / 2)), cy + r + context.dp(4) - label.ascent(), label)
-        }
-        // Scale
-        val left = context.dp(14).toFloat()
-        val bottom = height - context.dp(14).toFloat()
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = context.dp(2).toFloat()
-        paint.color = ink
-        canvas.drawLine(left, bottom, left + bar, bottom, paint)
-        label.textAlign = Paint.Align.LEFT
+    }
+
+    private fun dot(canvas: Canvas, x: Float, y: Float, r: Float, rim: Int, fill: Int) {
+        paint.style = Paint.Style.FILL
+        paint.color = rim
+        canvas.drawCircle(x, y, r + context.dp(2), paint)
+        paint.color = fill
+        canvas.drawCircle(x, y, r, paint)
+    }
+
+    private fun name(canvas: Canvas, text: String, x: Float, top: Float, ink: Int, paper: Int) {
+        val half = label.measureText(text) / 2 + context.dp(6)
+        // Kept readable at the edge, but only while its spot is in view.
+        val at = if (x in 0f..width.toFloat()) x.coerceIn(half, (width - half).coerceAtLeast(half)) else x
+        halo(canvas, text, at, top - label.ascent(), ink, paper)
+    }
+
+    /** Letters with a light rim, so they can be read on any street. */
+    private fun halo(canvas: Canvas, text: String, x: Float, y: Float, ink: Int, paper: Int) {
+        label.style = Paint.Style.STROKE
+        label.strokeWidth = context.dp(4).toFloat()
+        label.color = ColorUtils.setAlphaComponent(paper, 230)
+        canvas.drawText(text, x, y, label)
+        label.style = Paint.Style.FILL
         label.color = ink
-        canvas.drawText(Geo.metres(metres), left, bottom - context.dp(6), label)
+        canvas.drawText(text, x, y, label)
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (frame == null) return false
+        if (camera == null) return false
+        // The map moves, not the page it is on.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
         pinch.onTouchEvent(event)
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                lastX = event.x
-                lastY = event.y
-                moved = false
-                // Unzoomed, one finger scrolls the page.
-                parent?.requestDisallowInterceptTouchEvent(zoom > 1f)
-            }
-            MotionEvent.ACTION_POINTER_DOWN -> parent?.requestDisallowInterceptTouchEvent(true)
-            MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1 && !pinch.isInProgress && zoom > 1f) {
-                if (!moved && hypot(event.x - lastX, event.y - lastY) < slop) return true
-                moved = true
-                dx += event.x - lastX
-                dy += event.y - lastY
-                lastX = event.x
-                lastY = event.y
-                invalidate()
-            }
-            MotionEvent.ACTION_POINTER_UP -> {
-                // The finger that stays goes on from where it is.
-                val i = if (event.actionIndex == 0) 1 else 0
-                lastX = event.getX(i)
-                lastY = event.getY(i)
-            }
-            MotionEvent.ACTION_UP -> if (!moved && hypot(event.x - lastX, event.y - lastY) < slop) {
-                picked = spots.map { it to at(it.center).let { (a, b) -> hypot(a - event.x, b - event.y) } }
-                    .filter { (s, d) -> d <= maxOf(radius(s), context.dp(24).toFloat()) }.minByOrNull { it.second }?.first
-                onPick(picked)
-                invalidate()
-            }
-        }
+        gestures.onTouchEvent(event)
         return true
+    }
+
+    private companion object {
+        const val FAR = 100_000
+
+        /** The buttons that lie on the right of the map, in dp. */
+        const val TOOLS = 48
+
+        /** Shows all lived-in parts when there is nothing to fit in. */
+        val WORLD = GeoPoint(25.0, 15.0)
+
+        /** Light streets for a dark screen: brightness turned around, colours kept. */
+        fun dark() = ColorMatrix(floatArrayOf(-1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)).apply {
+            postConcat(ColorMatrix(floatArrayOf(-0.574f, 1.43f, 0.144f, 0f, 0f, 0.426f, 0.43f, 0.144f, 0f, 0f, 0.426f, 1.43f, -0.856f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
+            postConcat(ColorMatrix().apply { setSaturation(0.5f) })
+            postConcat(ColorMatrix(floatArrayOf(0.78f, 0f, 0f, 0f, 16f, 0f, 0.78f, 0f, 0f, 20f, 0f, 0f, 0.78f, 0f, 16f, 0f, 0f, 0f, 1f, 0f)))
+        }
     }
 }

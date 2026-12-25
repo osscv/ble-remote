@@ -78,18 +78,6 @@ class ReportTest {
         assertNull(Places.at(places, far))
     }
 
-    @Test
-    fun `the map keeps proportions and everything stays inside`() {
-        val points = listOf(home, GeoPoint(52.53, 13.405), GeoPoint(52.52, 13.43))
-        val m = MapFrame(points, 400f, 200f, 20f)
-        points.map(m::place).forEach { (x, y) -> assertTrue(x in 19f..381f && y in 19f..181f) }
-        assertTrue("north is up", m.place(points[1]).second < m.place(points[0]).second)
-        assertTrue("east is right", m.place(points[2]).first > m.place(points[0]).first)
-        val (metres, px) = m.bar(100f)
-        assertTrue(metres >= 50 && px <= 100f)
-        assertEquals("one spot sits in the middle", 200f to 100f, MapFrame(listOf(home), 400f, 200f, 20f).place(home))
-    }
-
     // --- Reports ---
 
     private val year = listOf(

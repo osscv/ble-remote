@@ -10,7 +10,6 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -32,6 +31,7 @@ import com.osscv.bleremote.core.SceneGenerator
 import com.osscv.bleremote.core.SceneInfo
 import com.osscv.bleremote.core.SceneTuning
 import com.osscv.bleremote.core.StatusFormatter
+import com.osscv.bleremote.core.StartTarget
 import com.osscv.bleremote.core.Strength
 import com.osscv.bleremote.core.withName
 import com.osscv.bleremote.data.Prefs
@@ -134,29 +134,18 @@ object Sheets {
         view.findViewById<TextView>(R.id.scene_sheet_category).text = scene.category.label
         view.findViewById<TextView>(R.id.scene_sheet_description).text = scene.description
         view.findViewById<ImageView>(R.id.scene_sheet_icon).setImageResource(iconFor(scene.spec))
+        view.findViewById<StarButton>(R.id.scene_sheet_star).show(StartTarget.Scene(scene.id))
         val timeline = view.findViewById<TimelineView>(R.id.scene_sheet_timeline)
         val stats = view.findViewById<TextView>(R.id.scene_sheet_stats)
         val summary = view.findViewById<TextView>(R.id.scene_sheet_summary)
-        val strengthGroup = view.findViewById<MaterialButtonToggleGroup>(R.id.strength_group)
-        val paceGroup = view.findViewById<MaterialButtonToggleGroup>(R.id.pace_group)
-        strengthGroup.check(R.id.strength_original)
-        paceGroup.check(R.id.pace_original)
+        val strengthGroup = view.findViewById<Segments>(R.id.strength_group)
+        val paceGroup = view.findViewById<Segments>(R.id.pace_group)
+        val strengths = listOf(Strength.SOFTER to R.string.scene_softer, Strength.ORIGINAL to R.string.scene_original, Strength.STRONGER to R.string.scene_stronger)
+        val paces = listOf(Pace.SHORTER to R.string.scene_shorter, Pace.ORIGINAL to R.string.scene_original, Pace.LONGER to R.string.scene_longer)
         var lengthMinutes = 0
 
         fun current(): ProgramSpec {
-            val tuned = SceneTuning.tune(
-                scene.spec,
-                when (strengthGroup.checkedButtonId) {
-                    R.id.strength_softer -> Strength.SOFTER
-                    R.id.strength_stronger -> Strength.STRONGER
-                    else -> Strength.ORIGINAL
-                },
-                when (paceGroup.checkedButtonId) {
-                    R.id.pace_shorter -> Pace.SHORTER
-                    R.id.pace_longer -> Pace.LONGER
-                    else -> Pace.ORIGINAL
-                },
-            )
+            val tuned = SceneTuning.tune(scene.spec, strengths[strengthGroup.selected].first, paces[paceGroup.selected].first)
             if (lengthMinutes == 0) return tuned
             val seconds = lengthMinutes * 60
             return ProgramLength.fit(tuned, seconds).withName(ProgramLength.nameWith(tuned.name, seconds))
@@ -166,10 +155,10 @@ object Sheets {
             val spec = current()
             timeline.setTimeline(spec.timeline())
             stats.text = activity.getString(R.string.scene_stats, SceneInfo.lengthLabel(spec), SceneInfo.strengthLabel(spec))
-            summary.text = spec.describe(names)
+            summary.text = keepUnits(spec.describe(names))
         }
-        strengthGroup.addOnButtonCheckedListener { _, _, checked -> if (checked) refresh() }
-        paceGroup.addOnButtonCheckedListener { _, _, checked -> if (checked) refresh() }
+        strengthGroup.show(strengths.map { activity.getString(it.second) }, 1) { refresh() }
+        paceGroup.show(paces.map { activity.getString(it.second) }, 1) { refresh() }
         lengthChoice(activity, view.findViewById(R.id.length_chips), 0, allowAsDesigned = true) {
             lengthMinutes = it
             refresh()

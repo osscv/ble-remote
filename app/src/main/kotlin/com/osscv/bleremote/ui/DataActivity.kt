@@ -48,7 +48,7 @@ class DataActivity : ScreenActivity(R.string.data_title) {
     override fun render() {
         content.removeAllViews()
         val data = store.snapshot()
-        content.card(top = 4, padding = 20) {
+        content.card(top = 4) {
             text(getString(R.string.data_here), M.attr.textAppearanceTitleMedium)
             soft(getString(R.string.data_here_text))
             for (kind in DataKind.entries) {
@@ -59,13 +59,13 @@ class DataActivity : ScreenActivity(R.string.data_title) {
             }
         }
         content.header(getString(R.string.data_take), top = 16)
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             row(R.drawable.ic_share, getString(R.string.data_export), getString(R.string.data_export_text)) { export() }
             row(R.drawable.ic_import, getString(R.string.data_import), getString(R.string.data_import_text)) { openFile.launch(arrayOf("*/*")) }
         }
         sync()
         content.header(getString(R.string.data_clear), top = 16)
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             row(R.drawable.ic_delete, getString(R.string.data_clear_day), getString(R.string.data_clear_day_text)) { pickDay() }
             row(R.drawable.ic_delete, getString(R.string.data_clear_month), getString(R.string.data_clear_month_text)) { pickMonth() }
             row(R.drawable.ic_delete, getString(R.string.data_clear_range), getString(R.string.data_clear_range_text)) { pickRange() }
@@ -185,7 +185,7 @@ class DataActivity : ScreenActivity(R.string.data_title) {
 
     private fun sync() {
         content.header(getString(R.string.sync_title), top = 16)
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             if (!Sync.isOn(context)) {
                 soft(getString(R.string.sync_text), top = 4)
                 buttons(

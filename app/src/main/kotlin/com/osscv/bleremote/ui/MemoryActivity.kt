@@ -19,7 +19,7 @@ class MemoryActivity : ScreenActivity(R.string.memory_title) {
 
     override fun render() {
         content.removeAllViews()
-        content.card(top = 4, padding = 12) {
+        content.card(top = 4) {
             switchRow(R.drawable.ic_star, getString(R.string.memory_on), getString(R.string.memory_on_text), prefs.memoryOn) {
                 prefs.memoryOn = it
                 render()
@@ -42,7 +42,7 @@ class MemoryActivity : ScreenActivity(R.string.memory_title) {
             val some = notes.filter { it.kind == kind }
             if (some.isEmpty()) continue
             content.header(kind.label, top = 16)
-            content.card(top = 2, padding = 12) {
+            content.card(top = 2) {
                 for (note in some) {
                     val time = DateUtils.getRelativeTimeSpanString(note.at, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS)
                     row(icon(kind), note.text, getString(if (note.byHand) R.string.memory_by_you else R.string.memory_picked_up, time), iconButton(R.drawable.ic_delete, getString(R.string.memory_forget, note.text)) {

@@ -141,26 +141,3 @@ data class Spot(val name: String?, val center: GeoPoint, val sessions: Int, val 
         }
     }
 }
-
-/** Fits points into a picture, north up, with the same scale both ways. */
-class MapFrame(points: List<GeoPoint>, private val width: Float, private val height: Float, padding: Float) {
-    private val origin = GeoPoint((points.minOf { it.lat } + points.maxOf { it.lat }) / 2, (points.minOf { it.lon } + points.maxOf { it.lon }) / 2)
-    private val scale: Double
-
-    init {
-        val xy = points.map { Geo.flat(it, origin) }
-        // At least 300 m across, so a single spot is not blown up.
-        val w = max(300.0, xy.maxOf { it.first } - xy.minOf { it.first })
-        val h = max(300.0, xy.maxOf { it.second } - xy.minOf { it.second })
-        scale = minOf((width - 2 * padding) / w, (height - 2 * padding) / h)
-    }
-
-    fun place(p: GeoPoint): Pair<Float, Float> = Geo.flat(p, origin).let { (x, y) -> (width / 2 + x * scale).toFloat() to (height / 2 - y * scale).toFloat() }
-
-    /** A round length for the scale bar that is at most [most] wide: metres to pixels. */
-    fun bar(most: Float): Pair<Int, Float> {
-        val steps = listOf(50, 100, 200, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000)
-        val m = steps.lastOrNull { it * scale <= most } ?: steps.first()
-        return m to (m * scale).toFloat()
-    }
-}

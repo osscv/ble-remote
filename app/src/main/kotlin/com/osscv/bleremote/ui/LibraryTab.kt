@@ -23,6 +23,7 @@ import com.osscv.bleremote.core.SceneInfo
 import com.osscv.bleremote.core.Scenes
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
+import com.osscv.bleremote.core.StartTarget
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
 
@@ -48,7 +49,7 @@ class LibraryTab(private val activity: MainActivity, private val gate: CommandGa
         }
         add(toggle, top = 16)
         (toggle.layoutParams as LinearLayout.LayoutParams).apply { marginStart = context.dp(16); marginEnd = context.dp(16) }
-        scroll = NestedScrollView(context).apply {
+        scroll = NestedScrollView(context).fade().apply {
             clipToPadding = false
             addView(
                 activity.column {
@@ -77,18 +78,15 @@ class LibraryTab(private val activity: MainActivity, private val gate: CommandGa
             }
             if (category == null) chips.check(chip.id)
         }
-        card(top = 4, padding = 12, fill = M.attr.colorPrimaryContainer, onClick = { Sheets.generate(activity, gate) { renderPrograms() } }) {
-            row(R.drawable.ic_auto_awesome, context.getString(R.string.generate_title), context.getString(R.string.generate_hint)).also {
-                it.title.setTextColor(color(M.attr.colorOnPrimaryContainer))
-                it.subtitle.setTextColor(color(M.attr.colorOnPrimaryContainer))
-            }
+        card(top = 4, fill = M.attr.colorPrimaryContainer, onClick = { Sheets.generate(activity, gate) { renderPrograms() } }) {
+            row(R.drawable.ic_auto_awesome, context.getString(R.string.generate_title), context.getString(R.string.generate_hint)).onTint()
         }
         scenes = context.column()
         add(scenes)
     }
 
     private fun LinearLayout.chipRow(): com.google.android.material.chip.ChipGroup {
-        val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
+        val scroll = HorizontalScrollView(context).fade(sideways = true).apply { isHorizontalScrollBarEnabled = false }
         val group = com.google.android.material.chip.ChipGroup(context).apply {
             isSingleLine = true
             isSingleSelection = true
@@ -110,6 +108,8 @@ class LibraryTab(private val activity: MainActivity, private val gate: CommandGa
     }
 
     fun showPrograms() = toggle.select(1)
+
+    fun showScenes() = toggle.select(0)
 
     fun refresh() {
         renderPrograms()
@@ -148,9 +148,11 @@ class LibraryTab(private val activity: MainActivity, private val gate: CommandGa
         card.findViewById<View>(R.id.scene_picture).background = activity.picture(hue.deep)
         card.findViewById<TextView>(R.id.scene_title).text = scene.title
         card.findViewById<TextView>(R.id.scene_description).text = scene.description
-        card.findViewById<TextView>(R.id.scene_meta).text = activity.getString(
-            R.string.scene_meta, "●".repeat(scene.strength) + "○".repeat(3 - scene.strength), SceneInfo.lengthLabel(scene.spec),
-        )
+        card.findViewById<TextView>(R.id.scene_meta).apply {
+            text = SceneInfo.shortLength(scene.spec)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(StrengthDots(activity, scene.strength), null, null, null)
+            compoundDrawablePadding = activity.dp(8)
+        }
         card.findViewById<TimelineView>(R.id.scene_timeline).apply {
             tint = activity.getColor(R.color.white)
             setTimeline(scene.spec.timeline())
@@ -191,7 +193,7 @@ class LibraryTab(private val activity: MainActivity, private val gate: CommandGa
             val card = LayoutInflater.from(activity).inflate(R.layout.item_program, programs, false) as MaterialCardView
             val active = playing != null && playing == spec.title
             card.findViewById<TextView>(R.id.program_name).text = spec.name
-            card.findViewById<TextView>(R.id.program_description).text = if (active) activity.getString(R.string.playing_now) else spec.describe(names)
+            card.findViewById<TextView>(R.id.program_description).text = if (active) activity.getString(R.string.playing_now) else keepUnits(spec.describe(names))
             card.findViewById<ImageView>(R.id.program_icon).setImageResource(iconFor(spec))
             card.findViewById<TimelineView>(R.id.program_timeline).setTimeline(spec.timeline())
             mark(card, active)
@@ -199,9 +201,15 @@ class LibraryTab(private val activity: MainActivity, private val gate: CommandGa
                 activity.startActivity(Intent(activity, ProgramEditorActivity::class.java).putExtra(ProgramEditorActivity.EXTRA_PRESET_ID, preset.id))
             }
             card.setOnLongClickListener {
-                val items = listOfNotNull(R.string.share, R.string.program_draw.takeIf { spec is ProgramSpec.Custom })
+                val target = StartTarget.Program(preset.id)
+                val star = if (target in prefs.favourites) R.string.favourites_remove else R.string.favourites_add
+                val items = listOfNotNull(star, R.string.share, R.string.program_draw.takeIf { spec is ProgramSpec.Custom })
                 MaterialAlertDialogBuilder(activity).setTitle(spec.name).setItems(items.map(activity::getString).toTypedArray()) { _, i ->
-                    if (items[i] == R.string.share) ShareSheet.shareProgram(activity, spec) else activity.startActivity(WaveActivity.intent(activity, preset.id))
+                    when (items[i]) {
+                        star -> StarButton.toggle(activity, target)
+                        R.string.share -> ShareSheet.shareProgram(activity, spec)
+                        else -> activity.startActivity(WaveActivity.intent(activity, preset.id))
+                    }
                 }.show()
                 true
             }

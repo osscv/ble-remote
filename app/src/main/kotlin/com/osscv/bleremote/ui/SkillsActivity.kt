@@ -26,7 +26,7 @@ class SkillsActivity : ScreenActivity(R.string.skills_rules) {
     override fun render() {
         content.removeAllViews()
         content.header(getString(R.string.rules_title), getString(R.string.rule_new), R.drawable.ic_add, top = 0) { rule(null) }
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             soft(getString(R.string.rules_text), top = 0)
             val rules = store.rules.value
             for (r in rules) {
@@ -45,7 +45,7 @@ class SkillsActivity : ScreenActivity(R.string.skills_rules) {
             }
         }
         content.header(getString(R.string.skills_title), getString(R.string.skill_new), R.drawable.ic_add) { skill(null) }
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             soft(getString(R.string.skills_text), top = 0)
             for (s in store.skills.value) {
                 val edit = iconButton(if (s.on) R.drawable.ic_check else R.drawable.ic_add, getString(if (s.on) R.string.skill_turn_off else R.string.skill_turn_on, s.name)) {
@@ -95,7 +95,7 @@ class SkillsActivity : ScreenActivity(R.string.skills_rules) {
                 dialog.dismiss()
                 render()
             }
-            if (rule != null) button(getString(R.string.delete), R.drawable.ic_delete, Kind.TEXT, top = 4) {
+            if (rule != null) button(getString(R.string.delete), R.drawable.ic_delete, Kind.DELETE, top = 4) {
                 store.deleteRule(rule.id)
                 dialog.dismiss()
                 render()
@@ -125,7 +125,7 @@ class SkillsActivity : ScreenActivity(R.string.skills_rules) {
             }
             if (skill != null) buttons(
                 makeButton(getString(R.string.share), R.drawable.ic_share, Kind.TEXT) { ShareSheet.shareText(this@SkillsActivity, SkillFile.write(skill), "skill.md", "text/markdown") },
-                makeButton(getString(if (skill.builtIn) R.string.reset_name else R.string.delete), R.drawable.ic_delete, Kind.TEXT) {
+                makeButton(getString(if (skill.builtIn) R.string.reset_name else R.string.delete), R.drawable.ic_delete, Kind.DELETE) {
                     store.deleteSkill(skill.id)
                     dialog.dismiss()
                     render()

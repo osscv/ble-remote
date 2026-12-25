@@ -36,7 +36,7 @@ class UsageActivity : ScreenActivity(R.string.usage_title) {
         }
         val totals = log.totals(if (days == 0) null else today.minusDays(days - 1L))
         val shown = if (days == 0) 30 else days
-        content.card(top = 8, padding = 20) {
+        content.card(top = 8) {
             text(AiCall.count(totals.all.tokens), M.attr.textAppearanceDisplaySmall)
             text(getString(R.string.usage_tokens), M.attr.textAppearanceBodyMedium, M.attr.colorOnSurfaceVariant)
             text(describe(totals.all), top = 8)
@@ -57,16 +57,16 @@ class UsageActivity : ScreenActivity(R.string.usage_title) {
             )
         }
         content.header(getString(R.string.usage_models), top = 16)
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             for (m in totals.models) row(placeIcon(m.place), m.model, "${place(m.place)} · ${AiCall.count(m.sum.tokens)} tokens\n${describe(m.sum)}").subtitle.maxLines = 3
         }
         content.header(getString(R.string.usage_jobs), top = 16)
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             for ((job, sum) in totals.jobs) row(R.drawable.ic_auto_awesome, getString(jobName(job)), "${AiCall.count(sum.tokens)} tokens · ${describe(sum)}")
         }
         if (log.recent.isNotEmpty()) {
             content.header(getString(R.string.usage_recent), top = 16)
-            content.card(top = 2, padding = 12) {
+            content.card(top = 2) {
                 for (call in log.recent.take(20)) {
                     val time = DateUtils.getRelativeTimeSpanString(call.at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
                     row(0, "${call.model} · ${getString(jobName(call.job))}", "$time · ${call.line()}")
@@ -74,7 +74,7 @@ class UsageActivity : ScreenActivity(R.string.usage_title) {
             }
         }
         if (totals.all.estimated) content.soft(getString(R.string.usage_estimated), top = 12)
-        content.button(getString(R.string.usage_clear), R.drawable.ic_delete, Kind.TEXT, top = 8) {
+        content.button(getString(R.string.usage_clear), R.drawable.ic_delete, Kind.DELETE, top = 8) {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.usage_clear)
                 .setMessage(R.string.usage_clear_text)

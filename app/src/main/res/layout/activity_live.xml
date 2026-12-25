@@ -24,15 +24,18 @@
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:clipToPadding="false"
-            android:paddingHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:fadingEdgeLength="28dp"
+            android:requiresFadingEdge="horizontal"
             android:scrollbars="none">
 
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/live_source"
+                app:chipSpacingHorizontal="8dp"
+                app:chipSpacingVertical="0dp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp"
                 app:selectionRequired="true"
                 app:singleLine="true"
                 app:singleSelection="true" />
@@ -52,6 +55,8 @@
                 android:layout_height="match_parent" />
 
             <androidx.core.widget.NestedScrollView
+                android:fadingEdgeLength="20dp"
+                android:requiresFadingEdge="vertical"
                 android:id="@+id/voice_panel"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"

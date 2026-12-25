@@ -53,7 +53,7 @@ Example: a scene set to 20 minutes.
 
 **How a program runs**: `RunService` expands the program lazily into steps (send a
 command for a time, or pause), advertises each step, and waits on a monotonic clock
-with a wake lock. A pause sends STOP and lasts at least as long as the STOP packet
+with a wake lock. `ProgramPlayer` (in `core`) holds where it is, so level, pause and length can change on the way. A pause sends STOP and lasts at least as long as the STOP packet
 (about 3 s). The session limit is checked throughout. For the live wave, the service
 records recent level changes and looks up to 80 steps or 10 minutes ahead, then
 publishes both with the session state.
@@ -77,6 +77,7 @@ Everything goes through `RemoteCommands`:
 |---|---|
 | `open(program)` → session id, or `start(…)` | A person tapped or said something, or an alarm went off |
 | `update(program, id)` | Whatever keeps sending: sensors, drawing, video, the guide, autopilot, guests |
+| `tune(…)` | Softer, stronger, pause, more time, wind down: changes what is playing without starting it anew. Refused once it was stopped |
 | `stop()` | Anyone, any time. From the person at the phone it also puts everyone who joined on hold |
 | `end(id)` | A game, the guide or autopilot that is over; puts nobody on hold |
 | `state` | Observing the session |
@@ -138,6 +139,20 @@ AI programs that start local servers, over Wi-Fi or through the link.
 - Rules with numbers (level, minutes, ask first) are applied to the result, not only written into the prompt.
 - `AiUsage` counts tokens and time per answer. Engines that do not report tokens are estimated from the text length and marked so.
 
+## Map
+
+`MapCamera` and `Mercator` (in `core`) work out what is where, `TileCache` loads and keeps the street pictures, `StreetTiles` and `MapView`
+(in `app`) draw them. There is no map library.
+
+- Spots, places and walks are drawn on the phone. The server only gets `/{z}/{x}/{y}.png` requests.
+- As the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks: only tiles in view are loaded, nothing ahead or for offline
+  use; the app names itself (`BLE-Remote/<version> (Android)`); tiles are kept as long as `Cache-Control` says, otherwise a week, and then
+  asked for again with `If-None-Match`; the credit is always on the map.
+- At most 60 MB in the cache folder, removed together with "Forget all locations".
+- Another server needs an address with `{z}`, `{x}` and `{y}`, over https unless it is in the own network. If many people use the app, please
+  switch to one that is meant for that: the public server is run on donations.
+- In dark mode the pictures are recoloured on the phone.
+
 ## Data
 
 - Records, chats, memory, programs, characters, skills, rules, places and devices are one `UserData`. `UserData.merge` brings two devices
@@ -151,6 +166,8 @@ AI programs that start local servers, over Wi-Fi or through the link.
 - `Platform.kt` says what the device has (TV, Bluetooth, touch, movement); screens offer only that.
 - `FocusRing` draws one focus indicator for all screens when a remote or keyboard is used.
 - Keys are handled in `BaseActivity.dispatchKeyEvent`.
+- `Finder` lists every screen and setting for the search, `Lookup` (in `core`) ranks them; tests check that every result leads somewhere.
+- `Favourites` (in `core`) are the starred modes, scenes and programs; they sync with the rest.
 
 ## Project layout
 
@@ -178,7 +195,7 @@ server/   Relay for playing from anywhere and the MCP bridge. Node.js, no depend
 ./gradlew :core:test               # unit tests (run by every build)
 ./gradlew assembleDebug            # one APK per processor in app/build/outputs/apk/debug/
 node --test server/*.test.mjs     # the server and the MCP bridge
-./gradlew :app:testDebugUnitTest   # Robolectric tests: run service and screens (not run in CI)
+./gradlew :app:testDebugUnitTest   # Robolectric tests: run service and screens
 ```
 
 The version is `1.0.N`, where N is the GitHub Actions run number. For local builds, set
@@ -188,7 +205,8 @@ each other.
 ## Releases
 
 `.github/workflows/build.yml` runs on every push to `main` (except when only Markdown changed) and
-by hand. It runs the unit tests, builds the APKs and publishes them as a release.
+by hand. It runs the unit tests, builds the APKs and publishes them as a release. A second job, `app-tests`, runs the Robolectric tests next to it;
+it does not hold up the release.
 
 | File | Processor |
 |---|---|
@@ -200,4 +218,6 @@ by hand. It runs the unit tests, builds the APKs and publishes them as a release
 
 MediaPipe and LiteRT-LM (on-device models, face landmarks), including Google's `face_landmarker.task` model,
 CameraX, Material Components and ZXing (QR codes), all under the Apache License 2.0. The typeface is
-Plus Jakarta Sans, under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/`).
+Plus Jakarta Sans, under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/`), changed for this app: slightly wider
+word spaces, and line metrics that centre the text. Map pictures and data are © OpenStreetMap contributors, under the
+[Open Database License](https://www.openstreetmap.org/copyright).

@@ -18,6 +18,7 @@ import com.google.android.material.button.MaterialButton
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.control.Tune
 import com.osscv.bleremote.core.DoublePress
 import com.osscv.bleremote.core.Interruption
 import com.osscv.bleremote.data.Look
@@ -94,12 +95,27 @@ abstract class BaseActivity : AppCompatActivity() {
                     if (prefs.guardCloses) RemoteCommands.close(this)
                     return true
                 }
+                KeyEvent.KEYCODE_SEARCH -> if (openSearch()) return true
+                KeyEvent.KEYCODE_F -> if (event.isCtrlPressed && openSearch()) return true
+                KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD, KeyEvent.KEYCODE_EQUALS -> if (tuneKey(Tune.STRONGER)) return true
+                KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> if (tuneKey(Tune.SOFTER)) return true
+                KeyEvent.KEYCODE_MEDIA_PLAY -> if (tuneKey(Tune.RESUME)) return true
+                KeyEvent.KEYCODE_MEDIA_PAUSE -> if (tuneKey(Tune.PAUSE)) return true
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (tuneKey(if (SessionStore.state.value.tuned?.paused == true) Tune.RESUME else Tune.PAUSE)) return true
                 in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (levelKeyAllowed() && onLevelKey(event.keyCode - KeyEvent.KEYCODE_0)) return true
                 in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> if (levelKeyAllowed() && onLevelKey(event.keyCode - KeyEvent.KEYCODE_NUMPAD_0)) return true
             }
         }
         return super.dispatchKeyEvent(event)
     }
+
+    private fun openSearch(): Boolean {
+        if (this is SearchActivity || !::content.isInitialized || content.visibility != View.VISIBLE) return false
+        SearchActivity.open(this)
+        return true
+    }
+
+    private fun tuneKey(what: Tune) = levelKeyAllowed() && RemoteCommands.tune(this, what)
 
     private fun levelKeyAllowed() = currentFocus !is EditText && ::content.isInitialized && content.visibility == View.VISIBLE
 

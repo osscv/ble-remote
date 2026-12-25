@@ -60,6 +60,9 @@ data class UserData(
     val places: List<PlaceMode> = emptyList(),
     val modeNames: Map<Int, String> = emptyMap(),
     val modeNamesAt: Long = 0,
+    /** What is on Home to play with one tap ([Favourites]); goes with the programs. */
+    val favourites: List<String> = emptyList(),
+    val favouritesAt: Long = 0,
     val skills: List<Skill> = emptyList(),
     val rules: List<Rule> = emptyList(),
     val devices: List<KnownDevice> = emptyList(),
@@ -91,6 +94,8 @@ data class UserData(
         places = if (DataKind.PLACES in kinds) places.map { if (DataKind.LOCATIONS in kinds) it else it.copy(spot = null) } else emptyList(),
         modeNames = if (DataKind.NAMES in kinds) modeNames else emptyMap(),
         modeNamesAt = if (DataKind.NAMES in kinds) modeNamesAt else 0,
+        favourites = if (DataKind.PROGRAMS in kinds) favourites else emptyList(),
+        favouritesAt = if (DataKind.PROGRAMS in kinds) favouritesAt else 0,
         skills = if (DataKind.SKILLS in kinds) skills else emptyList(),
         rules = if (DataKind.SKILLS in kinds) rules else emptyList(),
         devices = if (DataKind.DEVICES in kinds) devices else emptyList(),
@@ -124,6 +129,8 @@ data class UserData(
             devices = devices.keep(DataKind.DEVICES, { it.id }) { all },
             modeNames = if (DataKind.NAMES in kinds && all) emptyMap() else modeNames,
             modeNamesAt = if (DataKind.NAMES in kinds && all) now else modeNamesAt,
+            favourites = if (DataKind.PROGRAMS in kinds && all) favourites.filterNot { it.startsWith("preset:") } else favourites,
+            favouritesAt = if (DataKind.PROGRAMS in kinds && all) now else favouritesAt,
         )
         return next.copy(deleted = remember(deleted + gone))
     }
@@ -159,6 +166,7 @@ data class UserData(
                     rules = back(DataKind.SKILLS, backup.rules, { it.id }) { it.copy(changedAt = now) },
                     devices = back(DataKind.DEVICES, backup.devices, { it.id }) { it.copy(changedAt = now) },
                     modeNamesAt = if (backup.modeNames.isNotEmpty() && here.modeNames.isEmpty()) now else backup.modeNamesAt,
+                    favouritesAt = if (backup.favourites.isNotEmpty() && here.favourites.isEmpty()) now else backup.favouritesAt,
                     deleted = emptyMap(),
                 ),
             )
@@ -190,6 +198,7 @@ data class UserData(
                     .filter { (deleted[prefix(kind) + id(it)] ?: -1) < at(it) }
             val located = (a.records + b.records).filter { it.located }.associateBy { it.id }
             val names = listOf(a, b).maxWith(compareBy<UserData> { it.modeNamesAt }.thenBy { it.modeNames.size }.thenBy { it.modeNames.toString() })
+            val stars = listOf(a, b).maxWith(compareBy<UserData> { it.favouritesAt }.thenBy { it.favourites.size }.thenBy { it.favourites.toString() })
             return UserData(
                 savedAt = maxOf(a.savedAt, b.savedAt),
                 records = join(DataKind.RECORDS, a.records, b.records, { it.id }, { maxOf(it.changedAt, it.startedAt) }, { it.toString() })
@@ -207,6 +216,8 @@ data class UserData(
                 devices = join(DataKind.DEVICES, a.devices, b.devices, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
                 modeNames = names.modeNames,
                 modeNamesAt = names.modeNamesAt,
+                favourites = stars.favourites,
+                favouritesAt = stars.favouritesAt,
                 deleted = deleted,
             )
         }
@@ -276,6 +287,7 @@ object DataFile {
                 rules = data.rules.map { it.copy(text = it.text.trim().take(Rule.MAX_TEXT)) }.filter { it.text.isNotEmpty() }.take(Rule.MAX),
                 devices = data.devices.map { it.copy(name = it.name.trim().take(KnownDevice.MAX_NAME)) }.filter { it.name.isNotEmpty() },
                 modeNames = data.modeNames.filterKeys { it in 1..Command.MODE_COUNT }.mapValues { it.value.trim().take(ModeNames.MAX_LENGTH) }.filterValues { it.isNotEmpty() },
+                favourites = Favourites.encode(Favourites.decode(data.favourites)),
             ),
         )
     }

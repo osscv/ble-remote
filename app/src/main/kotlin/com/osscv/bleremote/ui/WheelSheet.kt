@@ -61,7 +61,7 @@ class WheelSheet(private val activity: BaseActivity) {
             text(activity.getString(if (old == null) R.string.wheel_add else R.string.wheel_change), M.attr.textAppearanceHeadlineSmall)
             val label = field(activity.getString(R.string.wheel_label), f.label, WheelField.MAX_LABEL)
 
-            card(top = 12, padding = 12) {
+            card(top = 12) {
                 val any = activity.getString(R.string.wheel_nothing)
                 lateinit var plays: Row
                 plays = row(R.drawable.ic_play, activity.getString(R.string.alarm_plays), f.program?.name ?: StartTarget.decode(f.target)?.let { Targets.label(activity, it) } ?: any) {

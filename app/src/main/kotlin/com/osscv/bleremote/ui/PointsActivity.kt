@@ -63,7 +63,7 @@ class PointsActivity : ScreenActivity(R.string.points_title) {
 
     private fun LinearLayout.firstDevice() {
         header(getString(R.string.points_first), top = 16)
-        card(top = 2, padding = 12) {
+        card(top = 2) {
             val status = DeviceSheet.status(this@PointsActivity)
             row(status.icon, status.title, status.detail) { DeviceSheet.show(this@PointsActivity, gate) { render() } }
             val broadcast = prefs.deviceKind == DeviceKind.BROADCAST
@@ -78,7 +78,7 @@ class PointsActivity : ScreenActivity(R.string.points_title) {
     private fun LinearLayout.secondDevice() {
         header(getString(R.string.points_second), top = 16)
         if (second.address == null && !adding) {
-            card(top = 2, padding = 12) {
+            card(top = 2) {
                 row(R.drawable.ic_add, getString(R.string.points_add), getString(R.string.points_add_text)) {
                     adding = true
                     render()
@@ -86,7 +86,7 @@ class PointsActivity : ScreenActivity(R.string.points_title) {
             }
             return
         }
-        card(top = 2, padding = 12) {
+        card(top = 2) {
             finder(this@PointsActivity, gate, second, showAll, { showAll = !showAll; render() }) {
                 if (second.address == null) prefs.splitSecond = false
                 adding = second.address == null && adding

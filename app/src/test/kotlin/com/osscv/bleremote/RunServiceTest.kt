@@ -6,7 +6,9 @@ import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
+import com.osscv.bleremote.control.Tune
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.ProgramCodec
 import com.osscv.bleremote.core.ProgramSpec
@@ -331,5 +333,130 @@ class RunServiceTest {
         start(ProgramSpec.Timer(Command.mode(1).code))
         update(ProgramSpec.Live(Command.mode(9).code), old)
         assertEquals(1, activeCode())
+    }
+
+    private val chain = ProgramSpec.Custom("Chain", listOf(SeqStep(3, 60), SeqStep(5, 60)))
+
+    /** What a press on the player sends. */
+    private fun tune(what: Tune, id: Long, ms: Long = 0) =
+        deliver(RemoteCommands.tuneIntent(app, what, id).putExtra(RunService.EXTRA_MS, ms))
+
+    @Test
+    fun strongerAndSofter_moveTheWholeProgram() {
+        val id = start(chain)
+        tune(Tune.STRONGER, id)
+        assertEquals(4, activeCode())
+        assertEquals(1, SessionStore.state.value.tuned?.shift)
+        advance(61)
+        assertEquals(6, activeCode())
+        tune(Tune.SOFTER, id)
+        tune(Tune.SOFTER, id)
+        assertEquals(4, activeCode())
+        advance(64)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertNull(SessionStore.state.value.tuned)
+        assertEquals(listOf(3, 4, 6, 5, 4, 0), history)
+    }
+
+    @Test
+    fun pause_isSilentAndKeepsTheRestOfTheProgram() {
+        val id = start(chain)
+        advance(20)
+        tune(Tune.PAUSE, id)
+        assertTrue(SessionStore.phase is SessionPhase.Paused)
+        assertEquals(0, history.last())
+        advance(300)
+        assertTrue(SessionStore.phase is SessionPhase.Paused)
+        tune(Tune.RESUME, id)
+        assertEquals(3, activeCode())
+        advance(38)
+        assertEquals(3, activeCode())
+        advance(3)
+        assertEquals(5, activeCode())
+    }
+
+    @Test
+    fun aForgottenPause_endsByItself() {
+        val id = start(chain)
+        tune(Tune.PAUSE, id)
+        advance(31 * 60)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertEquals(0, history.last())
+        assertNotNull(SessionStore.state.value.notice)
+    }
+
+    @Test
+    fun moreTime_neverMovesTheLimit() {
+        prefs.maxSessionMinutes = 1
+        val id = start(ProgramSpec.Timer(Command.mode(2).code, runMinutes = 1))
+        val limit = SessionStore.state.value.limitAtMs
+        tune(Tune.LONGER, id, 10 * 60_000L)
+        assertEquals(limit, SessionStore.state.value.limitAtMs)
+        assertEquals(listOf(2), history) // Nothing changed for the device: nothing is sent again.
+        advance(66)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+    }
+
+    @Test
+    fun aRunWithoutAnEnd_canBeGivenOne() {
+        val id = start(ProgramSpec.Timer(Command.mode(2).code))
+        advance(100)
+        tune(Tune.END_IN, id, 5 * 60_000L)
+        advance(299)
+        assertEquals(2, activeCode())
+        advance(6)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+    }
+
+    @Test
+    fun windDown_goesDownAndStops() {
+        val id = start(ProgramSpec.Timer(Command.mode(4).code))
+        tune(Tune.WIND_DOWN, id)
+        advance(70)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        val sent = history.drop(1)
+        assertEquals(sent.sortedDescending(), sent)
+        assertEquals(0, sent.last())
+    }
+
+    @Test
+    fun afterStop_thePlayerCannotStartItAgain() {
+        val id = start(chain)
+        tune(Tune.PAUSE, id)
+        deliver(toldStop())
+        for (what in Tune.entries) tune(what, id, 60_000)
+        advance(10)
+        for (what in Tune.entries) tune(what, id, 60_000)
+        advance(10)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertEquals(0, history.last())
+        assertFalse(app.remoteController.isAdvertising)
+    }
+
+    @Test
+    fun aLateTap_doesNotTouchTheNextSession() {
+        val old = start(chain)
+        val new = start(chain)
+        assertTrue(old != new)
+        tune(Tune.STRONGER, old)
+        assertEquals(3, activeCode())
+        tune(Tune.STRONGER, new)
+        assertEquals(4, activeCode())
+    }
+
+    @Test
+    fun liveControl_isNotTunedFromThePlayer() {
+        val id = start(ProgramSpec.Live(Command.mode(4).code))
+        assertNull(SessionStore.state.value.tuned)
+        tune(Tune.STRONGER, id)
+        assertEquals(4, activeCode())
+    }
+
+    @Test
+    fun strongerStaysUnderTheLimitOfThePlace() {
+        val id = start(ProgramSpec.Timer(Command.mode(9).code))
+        assertFalse(SessionStore.state.value.tuned!!.canStrengthen)
+        tune(Tune.STRONGER, id)
+        assertEquals(9, activeCode())
     }
 }

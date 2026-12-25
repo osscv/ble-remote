@@ -10,7 +10,6 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -60,9 +59,9 @@ class ProgramEditorActivity : BaseActivity() {
     // Ramp
     private lateinit var rampRange: RangeSlider
     private lateinit var rampRangeLabel: TextView
-    private lateinit var rampDirection: MaterialButtonToggleGroup
+    private lateinit var rampDirection: Segments
     private lateinit var rampStepChoice: ChipChoice
-    private lateinit var rampEnding: MaterialButtonToggleGroup
+    private lateinit var rampEnding: Segments
 
     // Random
     private lateinit var modeChips: ChipGroup
@@ -258,20 +257,6 @@ class ProgramEditorActivity : BaseActivity() {
         val from = spec?.fromMode ?: 1
         val to = spec?.toMode ?: Command.MODE_COUNT
         rampRange.values = listOf(minOf(from, to).toFloat(), maxOf(from, to).toFloat())
-        rampDirection.check(
-            when {
-                spec?.andBack == true -> R.id.dir_up_down
-                from > to -> R.id.dir_down
-                else -> R.id.dir_up
-            },
-        )
-        rampEnding.check(
-            when (spec?.ending ?: RampEnding.STOP) {
-                RampEnding.STOP -> R.id.end_stop
-                RampEnding.HOLD -> R.id.end_hold
-                RampEnding.REPEAT -> R.id.end_repeat
-            },
-        )
         rampStepChoice = ChipChoice(
             findViewById(R.id.ramp_step_chips),
             presets = listOf(5, 10, 15, 30, 60, 120, 300).map { Durations.short(it) to it },
@@ -283,8 +268,26 @@ class ProgramEditorActivity : BaseActivity() {
         ) { refresh() }
 
         rampRange.addOnChangeListener { _, _, _ -> refresh() }
-        rampDirection.addOnButtonCheckedListener { _, _, checked -> if (checked) refresh() }
-        rampEnding.addOnButtonCheckedListener { _, _, checked -> if (checked) refresh() }
+        rampDirection.show(
+            listOf(getString(R.string.dir_up), getString(R.string.dir_down), getString(R.string.dir_up_down)),
+            when {
+                spec?.andBack == true -> UP_DOWN
+                from > to -> DOWN
+                else -> UP
+            },
+        ) { refresh() }
+        rampEnding.show(
+            ENDINGS.map {
+                getString(
+                    when (it) {
+                        RampEnding.STOP -> R.string.end_stop
+                        RampEnding.HOLD -> R.string.end_hold
+                        RampEnding.REPEAT -> R.string.end_repeat
+                    },
+                )
+            },
+            ENDINGS.indexOf(spec?.ending ?: RampEnding.STOP),
+        ) { refresh() }
     }
 
     // --- Random ---
@@ -354,18 +357,14 @@ class ProgramEditorActivity : BaseActivity() {
         TYPE_RAMP -> {
             val low = rampRange.values[0].toInt()
             val high = rampRange.values[1].toInt()
-            val direction = rampDirection.checkedButtonId
+            val direction = rampDirection.selected
             ProgramSpec.Ramp(
                 name = name,
-                fromMode = if (direction == R.id.dir_down) high else low,
-                toMode = if (direction == R.id.dir_down) low else high,
+                fromMode = if (direction == DOWN) high else low,
+                toMode = if (direction == DOWN) low else high,
                 stepSeconds = rampStepChoice.value,
-                andBack = direction == R.id.dir_up_down,
-                ending = when (rampEnding.checkedButtonId) {
-                    R.id.end_hold -> RampEnding.HOLD
-                    R.id.end_repeat -> RampEnding.REPEAT
-                    else -> RampEnding.STOP
-                },
+                andBack = direction == UP_DOWN,
+                ending = ENDINGS[rampEnding.selected],
             )
         }
         TYPE_RANDOM -> ProgramSpec.RandomMix(
@@ -447,6 +446,7 @@ class ProgramEditorActivity : BaseActivity() {
                 store.delete(id)
                 val target = StartTarget.Program(id)
                 if (prefs.favourite == target) prefs.favourite = StartTarget.DEFAULT
+                if (target in prefs.favourites) prefs.favourites -= target
                 if (prefs.autoTarget == target) prefs.autoTarget = StartTarget.DEFAULT
                 // Its alarms stay, switched off, so nothing unexpected plays.
                 Scheduler.all(this).filter { it.target == target.encode() }
@@ -459,6 +459,10 @@ class ProgramEditorActivity : BaseActivity() {
     }
 
     companion object {
+        private const val UP = 0
+        private const val DOWN = 1
+        private const val UP_DOWN = 2
+        private val ENDINGS = listOf(RampEnding.STOP, RampEnding.HOLD, RampEnding.REPEAT)
         const val EXTRA_TYPE = "type"
         const val EXTRA_PRESET_ID = "preset_id"
         const val TYPE_CUSTOM = "custom"

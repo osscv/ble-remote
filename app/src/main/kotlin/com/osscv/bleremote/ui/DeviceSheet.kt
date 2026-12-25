@@ -142,7 +142,7 @@ object DeviceSheet {
         }
         row(R.drawable.ic_tune, context.getString(R.string.device_id), prefs.deviceId.hex, top = 12) {
             dialog.dismiss()
-            activity.startActivity(Intent(activity, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SECTION, SettingsActivity.SECTION_DEVICE))
+            activity.startActivity(ScreenActivity.at(activity, SettingsActivity::class.java, R.string.section_device))
         }
         more(activity, dialog)
     }
@@ -159,7 +159,7 @@ object DeviceSheet {
         val state = device.state.value
         if (device.address != null) {
             val status = linkedStatus(activity, device)
-            card(top = 16, padding = 12, fill = if (state.link == LinkedDevice.Link.CONNECTED) M.attr.colorPrimaryContainer else M.attr.colorSurfaceContainer) {
+            card(top = 16, fill = if (state.link == LinkedDevice.Link.CONNECTED) M.attr.colorPrimaryContainer else M.attr.colorSurfaceContainer) {
                 row(status.icon, status.title, status.detail)
                 buttons(
                     context.makeButton(context.getString(R.string.linked_forget), kind = Kind.TEXT) {

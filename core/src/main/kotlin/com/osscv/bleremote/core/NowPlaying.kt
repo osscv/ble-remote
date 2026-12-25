@@ -63,7 +63,19 @@ data class NowPlaying(
                         command = phase.command,
                     )
                 }
-                is SessionPhase.Paused -> {
+                is SessionPhase.Paused -> if (state.tuned?.paused == true) {
+                    // By the person: time stands still until they go on.
+                    NowPlaying(
+                        kind = Kind.PAUSED,
+                        title = phase.title ?: "Paused",
+                        clock = state.tuned.leftMs?.let(Durations::countdown),
+                        clockLabel = state.tuned.leftMs?.let { "left" },
+                        detail = if (phase.title != null) "Paused" else null,
+                        progress = null,
+                        limit = limit,
+                        command = null,
+                    )
+                } else {
                     val programEnd = state.programEndsAtMs
                     val resume = phase.resumesAtMs
                     if (programEnd != null) {

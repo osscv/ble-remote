@@ -21,6 +21,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.osscv.bleremote.R
 import com.osscv.bleremote.ble.LegacyAdvertiser
 import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.control.PilotRunner
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.NowPlaying
@@ -57,6 +58,10 @@ class SessionPanel(
     private val progress: ProgressLine = activity.findViewById(R.id.np_progress)
     private val waveView: LiveWaveView = activity.findViewById(R.id.np_wave)
     private val limitText: TextView = activity.findViewById(R.id.np_limit)
+    private val foot: View = activity.findViewById(R.id.np_foot)
+    private val controls: PlayerControls = PlayerControls(
+        activity, activity.findViewById(R.id.np_controls), activity.findViewById(R.id.np_softer), activity.findViewById(R.id.np_pause), activity.findViewById(R.id.np_stronger),
+    )
     private val header: View = activity.findViewById(R.id.np_header)
     private val stopButton: StopButton = activity.findViewById(R.id.stop_button)
     private val banner: View = activity.findViewById(R.id.np_banner)
@@ -72,6 +77,12 @@ class SessionPanel(
     }
 
     init {
+        card.setOnClickListener { when {
+                !SessionStore.isActive -> Unit
+                // The autopilot has a view of its own.
+                PilotRunner.state.value != null -> if (activity !is AutopilotActivity) activity.startActivity(Intent(activity, AutopilotActivity::class.java))
+                else -> NowSheet(activity).show()
+            } }
         stopButton.setOnClickListener {
             it.stopTap()
             // STOP is never blocked by Bluetooth being off: the session still ends.
@@ -126,9 +137,19 @@ class SessionPanel(
         clockText.visibility = View.VISIBLE
         clockText.setTextOrHide(np.clock)
         clockLabel.setTextOrHide(np.clockLabel)
-        limitText.setTextOrHide(np.limit)
-        // While something plays, the animated wave replaces the progress line.
-        val wave = state.wave?.takeIf { np.kind != NowPlaying.Kind.IDLE }
+        // It keeps its place while the controls are there, so that they do not move.
+        limitText.text = np.limit.orEmpty()
+        limitText.visibility = if (np.limit == null) View.INVISIBLE else View.VISIBLE
+        controls.render(state.tuned.takeIf { np.kind == NowPlaying.Kind.RUNNING || np.kind == NowPlaying.Kind.PAUSED })
+        foot.visibility = if (np.limit == null && !controls.shown) View.GONE else View.VISIBLE
+        val opens = np.kind == NowPlaying.Kind.RUNNING || np.kind == NowPlaying.Kind.PAUSED
+        if (card.isClickable != opens) {
+            card.isClickable = opens
+            card.isFocusable = opens
+        }
+        // While something plays, the animated wave replaces the progress line. A small phone
+        // only has room for the line; the wave is in the large view.
+        val wave = state.wave?.takeIf { np.kind != NowPlaying.Kind.IDLE && !activity.isShort }
         val p = np.progress
         if (wave != null) {
             waveView.playing = np.kind == NowPlaying.Kind.RUNNING
@@ -205,6 +226,7 @@ class SessionPanel(
         listOf(stateText, titleText, detailText, clockText, clockLabel, limitText).forEach { it.setTextColor(fg) }
         TextViewCompat.setCompoundDrawableTintList(limitText, ColorStateList.valueOf(fg))
         progress.color = fg
+        controls.colours(fg, MaterialColors.getColor(card, container))
         waveView.color = fg
         bannerIcon.imageTintList = ColorStateList.valueOf(MaterialColors.getColor(card, com.google.android.material.R.attr.colorOnErrorContainer))
     }

@@ -4,11 +4,13 @@ import android.content.Intent
 import android.view.Gravity
 import android.view.View
 import android.widget.GridLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.R as M
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import com.osscv.bleremote.R
@@ -17,19 +19,24 @@ import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.core.Channel
 import com.osscv.bleremote.core.Command
+import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.Durations
+import com.osscv.bleremote.core.Favourites
 import com.osscv.bleremote.core.Moment
 import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.Planner
+import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.ProgramLength
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionRecord
 import com.osscv.bleremote.core.SessionState
+import com.osscv.bleremote.core.StartTarget
 import com.osscv.bleremote.core.StatusFormatter
 import com.osscv.bleremote.core.Suggestions
 import com.osscv.bleremote.data.PhoneCalendar
 import com.osscv.bleremote.data.Prefs
+import com.osscv.bleremote.data.ProgramStore
 import com.osscv.bleremote.data.RecordStore
 import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.hasBluetooth
@@ -38,7 +45,6 @@ import com.osscv.bleremote.surfaces.Surfaces
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.google.android.material.R as M
 
 /** The nine modes with their timer, and the other ways to control it. */
 class HomeTab(private val activity: BaseActivity, private val gate: CommandGate) {
@@ -46,26 +52,21 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
     private val prefs = Prefs(activity)
     private lateinit var modeGrid: ModeGrid
     private lateinit var timer: MaterialButton
-    private lateinit var intro: View
+    private lateinit var steps: LinearLayout
+    private lateinit var stars: LinearLayout
     private lateinit var together: LinearLayout
     private lateinit var checkIn: LinearLayout
     private lateinit var ideas: LinearLayout
     private var playing = false
 
-    val view: View = NestedScrollView(activity).apply {
+    val view: View = NestedScrollView(activity).fade().apply {
         clipToPadding = false
         addView(activity.column { build() }.apply { setPadding(activity.dp(16), 0, activity.dp(16), activity.dp(16)) })
     }
 
     private fun LinearLayout.build() {
-        intro = card(top = 8, fill = M.attr.colorPrimaryContainer) {
-            text(context.getString(R.string.intro_title), M.attr.textAppearanceTitleMedium, M.attr.colorOnPrimaryContainer)
-            text(context.getString(R.string.intro_body), tint = M.attr.colorOnPrimaryContainer, top = 4)
-            button(context.getString(R.string.got_it), kind = Kind.TEXT, top = 4) {
-                prefs.introDismissed = true
-                intro.visibility = View.GONE
-            }
-        }
+        steps = context.column()
+        add(steps)
         if (!context.hasBluetooth) {
             // A TV or emulator without Bluetooth: say what does work, right away.
             card(top = 8, fill = M.attr.colorPrimaryContainer) {
@@ -90,6 +91,8 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
         // The buttons have a small margin of their own; line the outer ones up with everything else.
         (grid.layoutParams as LinearLayout.LayoutParams).apply { marginStart = -context.dp(4); marginEnd = -context.dp(4) }
         modeGrid = ModeGrid(grid, ::onModeTapped, ::renameMode)
+        stars = context.column()
+        add(stars)
         ideas = context.column()
         add(ideas)
         header(context.getString(R.string.more_ways), top = 18)
@@ -118,7 +121,7 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
         together.removeAllViews()
         val state = SharedSession.state.value ?: return
         state.question?.let { together.question(it) }
-        together.card(top = 8, padding = 12) {
+        together.card(top = 8) {
             val turn = state.line.firstOrNull { it.now }?.name
             val text = when {
                 state.held -> context.getString(R.string.connect_held)
@@ -135,8 +138,75 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
     fun refresh() {
         modeGrid.setNames(prefs.modeNames)
         timer.text = StatusFormatter.timerSummary(prefs.runPlan)
-        intro.visibility = if (prefs.introDismissed) View.GONE else View.VISIBLE
+        firstSteps()
+        favourites()
         suggest()
+    }
+
+    /** The way to a first session. Each step ticks itself off once it was done. */
+    private fun firstSteps() {
+        steps.removeAllViews()
+        if (prefs.introDismissed) return
+        val ready = prefs.playOn == PlayOn.PHONE || prefs.deviceConfirmedAt > 0 || prefs.deviceKind == DeviceKind.LINKED && prefs.linkedAddress != null
+        val done = listOf(ready, prefs.playedOnce, prefs.stoppedOnce)
+        if (done.all { it }) {
+            prefs.introDismissed = true
+            return
+        }
+        steps.card(top = 16) {
+            val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            top.addView(
+                context.column {
+                    text(context.getString(R.string.steps_title), M.attr.textAppearanceTitleMedium)
+                    soft(context.getString(R.string.steps_count, done.count { it }, done.size), top = 0)
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            clipChildren = false
+            top.addAtEdge(context.makeButton(context.getString(R.string.steps_skip), kind = Kind.TEXT) {
+                prefs.introDismissed = true
+                firstSteps()
+            })
+            add(top)
+            val next = done.indexOf(false)
+            fun step(i: Int, icon: Int, title: Int, text: Int, onClick: (() -> Unit)?) {
+                val row = row(if (done[i]) R.drawable.ic_check else icon, context.getString(title), context.getString(text).takeIf { i == next }, top = if (i == 0) 8 else 0, onClick = onClick.takeIf { i == next })
+                row.title.alpha = if (done[i]) 0.6f else 1f
+                row.root.contentDescription = if (done[i]) context.getString(R.string.steps_done, context.getString(title)) else null
+            }
+            step(0, R.drawable.ic_stat_remote, R.string.steps_device, R.string.steps_device_text) { DeviceSheet.show(activity, gate) { firstSteps() } }
+            step(1, R.drawable.ic_play, R.string.steps_play, R.string.steps_play_text) { play(1) }
+            step(2, R.drawable.ic_stop, R.string.steps_stop, R.string.steps_stop_text, null)
+        }
+    }
+
+    /** One tap plays it; a long press takes it off. In front, what was played last. */
+    private fun favourites() {
+        stars.removeAllViews()
+        val starred = prefs.favourites.filter { Targets.resolve(activity, it) != null }
+        val last = RecordStore.get(activity).value.firstOrNull { !it.byHand }
+            ?.let { Favourites.played(it.title, prefs.modeNames, ProgramStore(activity).all()) }?.takeIf { it !in starred && it !is StartTarget.Mode }
+        if (starred.isEmpty() && last == null) return
+        stars.header(activity.getString(R.string.favourites_title), top = 18)
+        val scroll = HorizontalScrollView(activity).fade(sideways = true).apply { isHorizontalScrollBarEnabled = false }
+        val line = LinearLayout(activity)
+        scroll.addView(line)
+        stars.add(scroll, top = 2)
+        fun pill(target: StartTarget, icon: Int, text: String) {
+            val button = activity.makeButton(text, icon, Kind.TONAL) {
+                val spec = Targets.resolve(activity, target) ?: return@makeButton
+                gate.run(needsBluetooth = true) { RemoteCommands.start(activity, spec, if (target is StartTarget.Mode) Origin.MODES else Origin.PROGRAM) }
+            }
+            button.contentDescription = activity.getString(R.string.start_program, Targets.label(activity, target))
+            if (target in starred) button.setOnLongClickListener {
+                StarButton.toggle(activity, target)
+                favourites()
+                true
+            }
+            line.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = activity.dp(8) })
+        }
+        if (last != null) pill(last, R.drawable.ic_refresh, activity.getString(R.string.favourites_again, Targets.label(activity, last)))
+        starred.forEach { pill(it, R.drawable.ic_play, Targets.label(activity, it)) }
     }
 
     /** What would fit right now, with the reason. Only suggests; a tap plays it. */
@@ -153,7 +223,7 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
         val fits = Suggestions.now(Moment(now, records, store.habits(), store.place, free, battery = battery), most = 2)
         if (fits.isEmpty()) return
         ideas.header(activity.getString(R.string.now_title), top = 18)
-        ideas.card(top = 2, padding = 12) {
+        ideas.card(top = 2) {
             for (s in fits) {
                 val program = Targets.resolve(context, s.target) ?: continue
                 row(R.drawable.ic_auto_awesome, s.title, "${s.why} · ${Durations.short(s.minutes * 60)}") {
@@ -196,8 +266,14 @@ class HomeTab(private val activity: BaseActivity, private val gate: CommandGate)
         val now = state.phase !is SessionPhase.Idle
         if (now != playing) {
             playing = now
+            if (now) prefs.playedOnce = true
+            favourites()
             askAbout(RecordStore.get(activity).records.value)
             suggest()
+        }
+        if (!prefs.introDismissed && now) {
+            if (state.phase is SessionPhase.Stopping) prefs.stoppedOnce = true
+            firstSteps()
         }
         // Only plain modes light up a button; programs show in the player instead.
         val plain = (state.phase as? SessionPhase.Active)?.takeIf { it.title == null }?.command

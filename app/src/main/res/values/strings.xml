@@ -14,7 +14,6 @@
     <string name="close">Close</string>
     <string name="dismiss">Dismiss</string>
     <string name="not_now">Not now</string>
-    <string name="got_it">Got it</string>
     <string name="custom">Custom…</string>
     <string name="off">Off</string>
     <string name="mode_label">Mode %1$d</string>
@@ -37,8 +36,6 @@
     <string name="banner_turn_on">Turn on</string>
 
     <!-- Main screen -->
-    <string name="intro_title">How it works</string>
-    <string name="intro_body">• Tap a mode to start it. Tap another to switch.\n• STOP ends everything. It is also in the notification, and you can shake the phone.\n• Set how long modes run with the timer button.\n• The Assistant builds programs from your own words.</string>
     <string name="modes_title">Modes</string>
     <string name="mode_button_description">Start %1$s</string>
     <string name="timer_button_description">Timer for modes</string>
@@ -158,7 +155,7 @@
     <string name="section_safety">Safety</string>
     <string name="section_privacy">Privacy</string>
     <string name="section_device">Device</string>
-    <string name="favourite">Favourite</string>
+    <string name="favourite">Tile and widget start</string>
     <string name="auto_stop">Auto-stop</string>
     <string name="auto_stop_help">Ends any session after this long, whatever the timer or program says. Switching modes does not reset it.</string>
     <string name="discreet">Discreet notification</string>
@@ -213,12 +210,11 @@
     <!-- Scenes -->
     <string name="scenes_title">Scenes</string>
     <string name="scenes_all">All</string>
-    <string name="scene_meta">%1$s · %2$s</string>
     <string name="scene_stats">%1$s · %2$s</string>
     <string name="scene_strength">Strength</string>
     <string name="scene_speed">Speed</string>
     <string name="length_title">How long</string>
-    <string name="length_as_designed">As designed</string>
+    <string name="length_as_designed">As is</string>
     <string name="length_play_for">Play for</string>
     <string name="scene_softer">Softer</string>
     <string name="scene_original">Original</string>
@@ -630,7 +626,7 @@
     <string name="status_access_text">Tap to see how</string>
     <string name="status_off">Bluetooth is off</string>
     <string name="status_off_text">Turn it on to reach your device</string>
-    <string name="status_unchecked">Not checked yet. Tap to check your device.</string>
+    <string name="status_unchecked">Not checked yet. Tap to check.</string>
     <string name="status_confirmed">Worked %1$s</string>
     <string name="check_title">Check the device</string>
     <string name="check_text">Plays a short pattern so you can see whether it responds.</string>
@@ -1178,7 +1174,7 @@
     <string name="find_remove">Remove %1$s</string>
     <string name="find_reset">Clear filters</string>
     <string name="find_time">Time of day</string>
-    <string name="find_title">Search</string>
+    <string name="find_title">Find sessions</string>
     <string name="find_weekday">Weekday</string>
     <string name="find_when">When</string>
     <string name="find_year">This year</string>
@@ -1187,11 +1183,8 @@
     <string name="map_auto_text">Opening the app looks once where you are and picks the matching place. Anywhere else counts as Outdoors.</string>
     <string name="map_closer">Closer</string>
     <string name="map_denied">Without location access the app cannot remember places.</string>
-    <string name="map_empty">No spots yet</string>
-    <string name="map_empty_text">The next session you start with the app open appears here.</string>
     <string name="map_farther">Farther</string>
     <string name="map_forget">Forget all locations</string>
-    <string name="map_forget_text">Removes the spots and ways from all records. The records themselves and your own places stay.</string>
     <string name="map_here">I am there now, use this spot</string>
     <string name="map_location_off">Location is switched off on this phone</string>
     <string name="map_longest">Longest walk</string>
@@ -1202,11 +1195,10 @@
     <string name="map_no_app">No map app found</string>
     <string name="map_not_found">Could not find out where you are. Try again near a window or outside.</string>
     <string name="map_not_set">No spot set yet</string>
-    <string name="map_open">Open in map app</string>
+    <string name="map_open">Map app</string>
     <string name="map_place_rules">Highest level and other rules</string>
     <string name="map_place_set">%1$s is set</string>
     <string name="map_places">Home, work and other places</string>
-    <string name="map_privacy">Everything on this map stays on this phone. The app draws it itself, because an online map would tell its owner where you are. Only \"Open in map app\" hands one spot to another app.</string>
     <string name="map_radius">How far around it counts</string>
     <string name="map_remember">Remember where</string>
     <string name="map_remember_text">Off unless you want it. Spots are rounded to about 100 m. Locations are left out of exports unless you tick them.</string>
@@ -1217,7 +1209,6 @@
     <string name="map_spot_only">Spot only</string>
     <string name="map_spots">Most used</string>
     <string name="map_title">Map</string>
-    <string name="map_touch">Tap a circle to see what happened there. Two fingers zoom.</string>
     <string name="map_unnamed">Unnamed spot</string>
     <string name="map_unset">Forget this spot</string>
     <string name="map_walked">Walked</string>
@@ -1242,8 +1233,8 @@
         <item quantity="one">%1$d session</item>
         <item quantity="other">%1$d sessions</item>
     </plurals>
-    <string name="report_active">active</string>
-    <string name="report_active_time">active time</string>
+    <string name="report_active">Active</string>
+    <string name="report_active_time">Active time</string>
     <string name="report_after">Later</string>
     <string name="report_before">Earlier</string>
     <string name="report_best">Felt best</string>
@@ -1259,7 +1250,7 @@
     <string name="report_fullest">Most active day: %1$s</string>
     <string name="report_labels">Labels</string>
     <string name="report_less">%1$d%% less than the %2$s before</string>
-    <string name="report_level">average level</string>
+    <string name="report_level">Average level</string>
     <string name="report_levels">Time on each level</string>
     <string name="report_more">%1$d%% more than the %2$s before</string>
     <string name="report_none">Nothing in this time</string>
@@ -1267,7 +1258,7 @@
     <string name="report_open">Show these sessions</string>
     <string name="report_origins">How it started</string>
     <string name="report_places">Places</string>
-    <string name="report_sessions">sessions</string>
+    <string name="report_sessions">Sessions</string>
     <plurals name="report_titles">
         <item quantity="one">%1$d thing</item>
         <item quantity="other">%1$d different things</item>
@@ -1575,4 +1566,78 @@
         <item quantity="one">%1$d wrong PIN was entered. New people can try again in %2$s. Whoever is in already stays.</item>
         <item quantity="other">%1$d wrong PINs were entered. New people can try again in %2$s. Whoever is in already stays.</item>
     </plurals>
+    <string name="tune_softer">Softer</string>
+    <string name="tune_stronger">Stronger</string>
+    <string name="tune_pause">Pause</string>
+    <string name="tune_resume">Go on</string>
+    <string name="notice_paused_long">It was paused for 30 minutes, so it was stopped</string>
+    <string name="guest_paused_here">It is paused on the other phone. Only the person there can go on.</string>
+    <string name="player_steered">You control this where you started it.</string>
+    <string name="player_winding">On its way down. It stops at the end.</string>
+    <string name="player_above">%1$d above the program</string>
+    <string name="player_below">%1$d below the program</string>
+    <string name="player_more_title">More time</string>
+    <string name="player_more">+ %1$s</string>
+    <string name="player_end_title">Stop by itself in</string>
+    <string name="player_wind_down">Wind down</string>
+    <string name="player_wind_down_text">One level after the other down to the lowest, then it stops. Takes about a minute.</string>
+    <string name="player_limit">%1$s. More time does not move that limit.</string>
+    <string name="search_title">Find anything</string>
+    <string name="search_hint">What are you looking for?</string>
+    <string name="search_play">Play</string>
+    <string name="search_ai">AI</string>
+    <string name="search_together">Together</string>
+    <string name="search_training">Your sessions</string>
+    <string name="search_plan">Plan and start by itself</string>
+    <string name="search_safety">Safety and discretion</string>
+    <string name="search_device">Device</string>
+    <string name="search_data">Data and rules</string>
+    <string name="search_look">Look and general</string>
+    <string name="search_device_now">Choose and check the device</string>
+    <string name="search_scene">Scene · %1$s</string>
+    <string name="search_none">Nothing in the app has that name. Try another word, or:</string>
+    <string name="search_records">Look for “%1$s” in your sessions</string>
+    <string name="search_ask">Ask the Assistant</string>
+    <string name="search_ask_text">Puts your words into its field</string>
+    <plurals name="search_found">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <string name="favourites_title">Favourites</string>
+    <string name="favourites_again">Again: %1$s</string>
+    <string name="favourites_add">Put on Home</string>
+    <string name="favourites_remove">Take off Home</string>
+    <string name="favourites_added">%1$s is on Home now</string>
+    <string name="favourites_removed">%1$s is no longer on Home</string>
+    <string name="favourites_full">There is room for 12. Take one off first.</string>
+    <string name="steps_title">First steps</string>
+    <string name="steps_count">%1$d of %2$d done</string>
+    <string name="steps_skip">Skip</string>
+    <string name="steps_done">%1$s. Done.</string>
+    <string name="steps_device">Choose your device</string>
+    <string name="steps_device_text">And check that it responds. No device? This phone can play, too.</string>
+    <string name="steps_play">Play something gentle</string>
+    <string name="steps_play_text">Tap here for the lowest mode. Another tap on a mode switches.</string>
+    <string name="steps_stop">Stop it</string>
+    <string name="steps_stop_text">The red button ends everything, at once. Shaking the phone and the notification do, too.</string>
+    <string name="map_touch">Tap a circle to see what happened there. Hold anywhere on the map to name that spot.</string>
+    <string name="map_hold">Hold anywhere on the map to make that spot home, work or another place.</string>
+    <string name="map_forget_text">Removes the spots and ways from all records, and the kept map pictures. The records themselves and your own places stay.</string>
+    <string name="map_privacy">Your spots and walks stay on this phone. The streets behind them are loaded only while a map is open. Their server sees your internet address and which area you look at, not your spots. \"Map app\" hands one spot to another app.</string>
+    <string name="map_privacy_plain">Everything on this map stays on this phone. Without the street map the app asks nobody. Only \"Map app\" hands one spot to another app.</string>
+    <string name="map_credit">© OpenStreetMap contributors</string>
+    <string name="map_trouble">No street pictures right now. Is the phone online?</string>
+    <string name="map_fit">Show everything</string>
+    <string name="map_where">Show where I am</string>
+    <string name="map_choose">Tap where %1$s is</string>
+    <string name="map_choose_text">Move and zoom the map until you see the spot.</string>
+    <string name="map_on_map">Choose on the map</string>
+    <string name="map_streets_header">Street map</string>
+    <string name="map_streets">Show streets</string>
+    <string name="map_streets_text">Free maps made by volunteers. No Google, no account, no key.</string>
+    <string name="map_server">Map server</string>
+    <string name="map_server_hint">https://…/{z}/{x}/{y}.png, empty = OpenStreetMap</string>
+    <string name="map_server_wrong">The address needs {z}, {x} and {y}, and https unless it is in your own network.</string>
+    <string name="map_mistake">Something wrong on the map?</string>
+    <string name="map_mistake_text">Tell OpenStreetMap, or fix it yourself</string>
 </resources>

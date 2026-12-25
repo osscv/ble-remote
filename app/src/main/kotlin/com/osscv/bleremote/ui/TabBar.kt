@@ -15,7 +15,7 @@ import com.google.android.material.R as M
 /** The floating bar with the four places of the app. The current one sits on a light pill. */
 class TabBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
 
-    private class Item(val id: Int, val root: LinearLayout, val icon: ImageView, val label: TextView)
+    private class Item(val id: Int, val root: LinearLayout, val icon: ImageView, val label: FitTextView)
 
     private val items: List<Item>
 
@@ -43,13 +43,17 @@ class TabBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = 
         style()
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        FitTextView.evenOut(items.map { it.label }) { super.onMeasure(widthMeasureSpec, heightMeasureSpec) }
+
     private fun item(id: Int, icon: Int, name: Int): Item {
         val image = ImageView(context).apply { setImageResource(icon) }
-        val label = TextView(context).apply {
+        val label = FitTextView(context).apply {
+            least = 0.55f
             setTextAppearance(context.style(M.attr.textAppearanceLabelMedium))
             setText(name)
-            maxLines = 1
             gravity = Gravity.CENTER
+            setPadding(context.dp(8), 0, context.dp(8), 0)
         }
         val root = LinearLayout(context).apply {
             this.id = id
@@ -86,18 +90,11 @@ class TabBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = 
     }
 }
 
-/** Two or three choices in one pill, for switching what is shown below. */
-class Segments(context: Context, labels: List<String>, private val onSelect: (Int) -> Unit) : LinearLayout(context) {
+/** Two or three choices in one pill. */
+class Segments @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
 
-    private val buttons = labels.mapIndexed { i, label ->
-        TextView(context).apply {
-            setTextAppearance(context.style(M.attr.textAppearanceLabelLarge))
-            text = label
-            gravity = Gravity.CENTER
-            isFocusable = true
-            setOnClickListener { select(i) }
-        }
-    }
+    private var buttons: List<FitTextView> = emptyList()
+    private var onSelect: (Int) -> Unit = {}
 
     var selected = -1
         private set
@@ -106,7 +103,34 @@ class Segments(context: Context, labels: List<String>, private val onSelect: (In
         background = pill(color(M.attr.colorSurfaceContainerHigh))
         val pad = context.dp(4)
         setPadding(pad, pad, pad, pad)
-        buttons.forEach { addView(it, LayoutParams(0, context.dp(48), 1f)) }
+    }
+
+    constructor(context: Context, labels: List<String>, onSelect: (Int) -> Unit) : this(context) {
+        show(labels, -1, height = 48, onSelect)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = FitTextView.evenOut(buttons) { super.onMeasure(widthMeasureSpec, heightMeasureSpec) }
+
+    /** Shows [labels] with [chosen] selected; [onSelect] is called for every later change. */
+    fun show(labels: List<String>, chosen: Int, height: Int = 40, onSelect: (Int) -> Unit) {
+        removeAllViews()
+        buttons = labels.mapIndexed { i, label ->
+            FitTextView(context).apply {
+                setTextAppearance(context.style(M.attr.textAppearanceLabelLarge))
+                least = 0.6f
+                text = label
+                gravity = Gravity.CENTER
+                isFocusable = true
+                val side = context.dp(6)
+                setPadding(side, 0, side, 0)
+                setOnClickListener { select(i) }
+            }
+        }
+        buttons.forEach { addView(it, LayoutParams(0, context.dp(height), 1f)) }
+        this.onSelect = {}
+        selected = -1
+        select(chosen)
+        this.onSelect = onSelect
     }
 
     fun select(index: Int) {

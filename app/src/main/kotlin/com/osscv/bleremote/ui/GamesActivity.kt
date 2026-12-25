@@ -96,11 +96,11 @@ class GamesActivity : ScreenActivity(R.string.games_title) {
                     },
                     kind.title, kind.howTo,
                 )
-                soft(if (best == 0) getString(R.string.games_not_played) else getString(R.string.games_best, best), top = 6)
+                soft(if (best == 0) getString(R.string.games_not_played) else getString(R.string.games_best, best), top = 2).setPaddingRelative(context.dp(54), 0, 0, 0)
             }
         }
         if (prefs.playOn != PlayOn.PHONE) {
-            content.card(top = 10, padding = 12) {
+            content.card(top = 10) {
                 switchRow(R.drawable.ic_stat_remote, getString(R.string.games_device), getString(R.string.games_device_text), withDevice) { withDevice = it }
             }
         }

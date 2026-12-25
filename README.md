@@ -38,6 +38,8 @@ Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 | | |
 |---|---|
 | 🎛️ **Nine modes** | One tap to start, one to switch, and **STOP** on every screen. Your own names and timers. |
+| ⏯️ **Player** | Softer, pause, stronger, more time or a slow wind-down, with the wave as it plays. |
+| ⭐ **Favourites** | Star a mode, scene or program and it waits on Home. |
 | ✍️ **Live control** | Slide, draw, tilt, follow sound or your steps, or use voice keywords. |
 | 🌊 **Programs** | 19 scenes, endless new ones, sequences, ramps, and waves you draw yourself. |
 | 🎬 **Video and music** | The sound of a file becomes levels that play in sync. |
@@ -71,8 +73,8 @@ Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 |---|---|
 | ⏰ **Automatic** | Alarms, a planner that knows when you are busy, or start on noise or walking. |
 | 📊 **Reports** | Training log, streaks, week, month and year, and report cards to share. |
-| 🗺️ **Map** | Where it was used and walks with distance. Off by default, stays on the phone. |
-| 🔎 **Search** | Finds any session by words, device, place, time, level or feeling. |
+| 🗺️ **Map** | Where it was used, walks with distance, home and work, on real streets from [OpenStreetMap](https://www.openstreetmap.org/about). Remembering places is off until you want it. |
+| 🔎 **Find anything** | One search for every function, setting, scene and program, and for sessions by words, device, place, time, level or feeling. |
 
 **Safe and private**
 
@@ -110,9 +112,11 @@ You need Android 8.0 or newer.
 New builds install over old ones and keep your settings, **except from 1.0.8 or older**:
 the app's internal name changed, so 1.0.9 installs as a separate app. Uninstall the old one.
 
+Every change to the app makes a new release there by itself. You can also [build it yourself](#build).
+
 > [!NOTE]
-> The releases page is filled by GitHub Actions on every push to `main`. If it is empty,
-> build the app yourself: `./gradlew assembleDebug`.
+> Checked with automatic tests and previews of every screen. Connectable devices and TVs have not been
+> tried on real hardware yet, so [tell us](https://github.com/osscv/ble-remote/issues) what does not work.
 
 ## Quick start
 
@@ -122,6 +126,8 @@ the app's internal name changed, so 1.0.9 installs as a separate app. Uninstall 
    - **Connectable**: tap **Search for devices** and choose yours.
    - **This phone**: nothing to set up.
 3. Tap **Mode 1**. Tap **STOP** to end.
+
+**First steps** on Home leads you through this and disappears when you are done. Later, the magnifier at the top finds everything else.
 
 Everything else is in the [**Guide**](docs/GUIDE.md).
 
@@ -142,14 +148,16 @@ Everything else is in the [**Guide**](docs/GUIDE.md).
 ## Privacy
 
 Everything stays on your phone unless you send it somewhere: no account, no tracking, and no server
-of ours. What goes where, in plain words: [**Privacy policy**](app/src/main/assets/PRIVACY.md).
+of ours. The street map is loaded from OpenStreetMap only while a map is open, and you can switch it off.
+What goes where, in plain words: [**Privacy policy**](app/src/main/assets/PRIVACY.md).
 
 ## Build
 
 ```
-./gradlew :core:test        # unit tests, also run by every build
-./gradlew assembleDebug     # one APK per processor in app/build/outputs/apk/debug/
-node --test server/*.test.mjs # tests of the server and the MCP bridge
+./gradlew :core:test                # 337 unit tests, run before every release
+./gradlew :app:testDebugUnitTest    # tests of the service and the screens, on a simulated phone
+./gradlew assembleDebug             # one APK per processor in app/build/outputs/apk/debug/
+node --test server/*.test.mjs       # tests of the server and the MCP bridge
 ```
 
 JDK 17 or newer and the Android SDK (platform 35). How it works inside:
@@ -157,4 +165,6 @@ JDK 17 or newer and the Android SDK (platform 35). How it works inside:
 
 ## License
 
-No licence has been chosen, so all rights are reserved.
+No licence has been chosen, so all rights are reserved. Map pictures and data: ©
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Other parts and their licences:
+[Technical reference](docs/TECHNICAL.md#third-party-parts).

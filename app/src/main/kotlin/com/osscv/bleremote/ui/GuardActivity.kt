@@ -33,13 +33,13 @@ class GuardActivity : ScreenActivity(R.string.guard_title) {
                 }
             }
         }
-        content.card(top = 4, padding = 20) {
+        content.card(top = 4) {
             row(R.drawable.ic_power, getString(R.string.emergency_title), getString(R.string.emergency_text))
             button(getString(R.string.emergency_try), kind = Kind.TONAL, top = 10) { RemoteCommands.emergency(context) }
         }
         content.header(getString(R.string.guard_stops))
         content.soft(getString(R.string.guard_stops_text), top = 0)
-        content.card(top = 8, padding = 12) {
+        content.card(top = 8) {
             item(Interruption.RINGING, R.drawable.ic_phone, R.string.guard_ringing, R.string.guard_ringing_text)
             item(Interruption.CALL, R.drawable.ic_mic, R.string.guard_call, R.string.guard_call_text)
             item(Interruption.MEETING, R.drawable.ic_calendar, R.string.guard_meeting, R.string.guard_meeting_text)

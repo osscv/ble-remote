@@ -81,7 +81,7 @@ object PersonaSheet {
                     context.makeButton(context.getString(R.string.share), R.drawable.ic_share, Kind.TEXT) {
                         ShareSheet.shareCode(activity, persona.name, ShareBundle(personas = listOf(persona)))
                     },
-                    context.makeButton(context.getString(if (persona.builtIn) R.string.reset_name else R.string.delete), R.drawable.ic_delete, Kind.TEXT) {
+                    context.makeButton(context.getString(if (persona.builtIn) R.string.reset_name else R.string.delete), R.drawable.ic_delete, Kind.DELETE) {
                         dialog.dismiss()
                         store.deletePersona(persona.id)
                         onSaved(store.persona(persona.id))

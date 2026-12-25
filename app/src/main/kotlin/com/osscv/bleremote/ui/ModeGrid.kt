@@ -84,6 +84,8 @@ class ModeGrid(
         button.backgroundTintList = ColorStateList.valueOf(bg)
         button.setTextColor(fgColor)
         button.icon = if (isActive) AppCompatResources.getDrawable(button.context, R.drawable.ic_stat_remote) else null
+        // With large text there is no room next to the name.
+        button.iconGravity = if (button.resources.configuration.fontScale > 1.1f) MaterialButton.ICON_GRAVITY_TEXT_TOP else MaterialButton.ICON_GRAVITY_TEXT_START
         button.iconTint = ColorStateList.valueOf(fgColor)
         button.isSelected = isActive
     }

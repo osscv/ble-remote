@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.StateFlow
  * use only this; a future remote bridge can call the same functions. All work happens in
  * [RunService].
  */
+/** What the controls on the player do. */
+enum class Tune { SOFTER, STRONGER, PAUSE, RESUME, LONGER, END_IN, WIND_DOWN }
+
 object RemoteCommands {
 
     val state: StateFlow<SessionState> get() = SessionStore.state
@@ -41,8 +44,11 @@ object RemoteCommands {
     fun start(context: Context, program: ProgramSpec, origin: Origin = Origin.OTHER, deviceId: DeviceId? = null): Boolean =
         open(context, program, origin, deviceId) != 0L
 
-    /** Like [start], but returns the session id that [update] needs (0 if it failed). */
-    fun open(context: Context, program: ProgramSpec, origin: Origin = Origin.OTHER, deviceId: DeviceId? = null): Long {
+    /**
+     * Like [start], but returns the session id that [update] needs (0 if it failed).
+     * [steered]: something else decides what comes next, so the player offers no controls.
+     */
+    fun open(context: Context, program: ProgramSpec, origin: Origin = Origin.OTHER, deviceId: DeviceId? = null, steered: Boolean = false): Long {
         val problem = program.validate()
         if (problem != null) {
             SessionStore.setError(problem)
@@ -50,6 +56,7 @@ object RemoteCommands {
         }
         val intent = playIntent(context, program).putExtra(RunService.EXTRA_ORIGIN, origin.name)
         if (deviceId != null) intent.putExtra(RunService.EXTRA_DEVICE_ID, deviceId.hex)
+        intent.putExtra(RunService.EXTRA_STEERED, steered)
         // It arrives a moment later; if STOP is pressed before that, it no longer counts.
         intent.putExtra(RunService.EXTRA_SESSION, SessionStore.gate.next)
         return if (launch(context, intent)) SessionStore.gate.open() else 0
@@ -145,6 +152,19 @@ object RemoteCommands {
             .putExtra(RunService.EXTRA_TOLD, true)
         return deliver(context, intent)
     }
+
+    /** Changes the program that plays, if it can be changed ([SessionState.tuned]). */
+    fun tune(context: Context, what: Tune, ms: Long = 0): Boolean {
+        val id = SessionStore.gate.current
+        if (SessionStore.state.value.tuned == null || !SessionStore.gate.mayContinue(id)) return false
+        return deliver(context, tuneIntent(context, what, id).putExtra(RunService.EXTRA_MS, ms))
+    }
+
+    /** [id] makes sure that a late tap never reaches another session. */
+    fun tuneIntent(context: Context, what: Tune, id: Long): Intent = Intent(context, RunService::class.java)
+        .setAction(RunService.ACTION_TUNE)
+        .putExtra(RunService.EXTRA_TUNE, what.name)
+        .putExtra(RunService.EXTRA_SESSION, id)
 
     /** Lets people on the same Wi-Fi join (see WifiShare). Must be called with the app open. */
     fun share(context: Context, on: Boolean): Boolean {

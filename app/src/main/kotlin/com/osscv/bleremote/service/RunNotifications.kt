@@ -11,12 +11,15 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.osscv.bleremote.R
+import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.control.Tune
 import com.osscv.bleremote.core.Alarm
 import com.osscv.bleremote.core.NowPlaying
 import com.osscv.bleremote.core.PartyQuestion
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.StatusFormatter
+import com.osscv.bleremote.core.Tuned
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.surfaces.ActionActivity
 import com.osscv.bleremote.surfaces.Disguise
@@ -99,11 +102,11 @@ object RunNotifications {
      * [programEndsAtMs]: when the whole program ends, if known; the clock then counts down
      * to it. [waiting]: what to say while no session runs (guests, waiting for noise…).
      */
-    fun build(context: Context, phase: SessionPhase, programEndsAtMs: Long? = null, waiting: String? = null): Notification {
+    fun build(context: Context, phase: SessionPhase, programEndsAtMs: Long? = null, waiting: String? = null, tuned: Tuned? = null, session: Long = 0): Notification {
         val prefs = Prefs(context)
         val discreet = prefs.discreetNotifications
         val now = SystemClock.elapsedRealtime()
-        val np = NowPlaying.from(SessionState(phase, programEndsAtMs = programEndsAtMs), now, prefs.modeNames)
+        val np = NowPlaying.from(SessionState(phase, programEndsAtMs = programEndsAtMs, tuned = tuned), now, prefs.modeNames)
 
         val title = when {
             phase is SessionPhase.Idle -> if (discreet || waiting == null) context.getString(R.string.notif_starting) else waiting
@@ -156,6 +159,14 @@ object RunNotifications {
 
         if (phase !is SessionPhase.Stopping) {
             builder.addAction(R.drawable.ic_stop, context.getString(R.string.action_stop), stop)
+            if (tuned != null) {
+                fun action(code: Int, icon: Int, label: Int, what: Tune) = builder.addAction(
+                    icon, context.getString(label),
+                    PendingIntent.getService(context, code, RemoteCommands.tuneIntent(context, what, session), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                )
+                if (tuned.paused) action(5, R.drawable.ic_play, R.string.tune_resume, Tune.RESUME) else action(6, R.drawable.ic_pause, R.string.tune_pause, Tune.PAUSE)
+                if (tuned.canSoften) action(7, R.drawable.ic_remove, R.string.tune_softer, Tune.SOFTER)
+            }
         }
         return builder.build()
     }

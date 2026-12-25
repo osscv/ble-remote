@@ -108,16 +108,16 @@ class JoinActivity : BaseActivity() {
         layout = null
         content.keepScreenOn = false
         stop.state = StopButton.State.IDLE
-        content.card(top = 8, padding = 20) {
+        content.card(top = 8) {
             addView(badge(R.drawable.ic_phone, size = 56))
             text(getString(R.string.join_intro), M.attr.textAppearanceHeadlineSmall, top = 14)
             soft(getString(R.string.join_intro_text), top = 6)
         }
         content.header(getString(R.string.join_found), top = 16)
-        phones = content.card(top = 2, padding = 12) {}.getChildAt(0) as LinearLayout
+        phones = content.card(top = 2) {}.getChildAt(0) as LinearLayout
         showPhones()
         content.header(getString(R.string.join_far), top = 16)
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             val last = SecretStore(context).read(SecretStore.JOIN_LINK)?.let(RelayLink::parse)
             if (last != null) row(R.drawable.ic_link, getString(R.string.join_last), last.server.substringAfter("://")) { join(last.text) }
             row(R.drawable.ic_edit, getString(R.string.join_link), getString(R.string.join_link_text)) {
@@ -171,7 +171,7 @@ class JoinActivity : BaseActivity() {
         val s = view.state
         layout = layoutOf(view)
         content.keepScreenOn = true
-        content.card(top = 8, padding = 18, fill = M.attr.colorPrimaryContainer) {
+        content.card(top = 8, fill = M.attr.colorPrimaryContainer) {
             titleView = text(getString(R.string.join_connecting), M.attr.textAppearanceHeadlineSmall, M.attr.colorOnPrimaryContainer)
             detailView = text("", tint = M.attr.colorOnPrimaryContainer, top = 2)
             clockView = text("", M.attr.textAppearanceTitleLarge, M.attr.colorOnPrimaryContainer, top = 4)
@@ -190,7 +190,7 @@ class JoinActivity : BaseActivity() {
         line = null
         if (s?.turns == true) {
             content.header(getString(R.string.party_line), top = 16)
-            val card = content.card(top = 2, padding = 10) {}.getChildAt(0) as LinearLayout
+            val card = content.card(top = 2) {}.getChildAt(0) as LinearLayout
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             card.add(list)
             line = LineCard(list, onEnd = { l -> Joined.send { it.leaveTurn(l.id) } })
@@ -199,6 +199,12 @@ class JoinActivity : BaseActivity() {
         content.header(getString(R.string.join_modes), top = 16)
         val modes = GridLayout(this).apply { columnCount = 3 }
         content.add(modes, top = 2)
+        // The space around each button must not push the outer ones in.
+        val gap = resources.getDimensionPixelSize(R.dimen.mode_button_margin)
+        (modes.layoutParams as LinearLayout.LayoutParams).run {
+            marginStart = -gap
+            marginEnd = -gap
+        }
         grid = ModeGrid(modes, { level(it) }, {})
         steps = listOf(
             makeButton(getString(R.string.guide_less), kind = Kind.TONAL) { step(-1) },
@@ -222,7 +228,7 @@ class JoinActivity : BaseActivity() {
         }
         if (view.items.isNotEmpty()) {
             content.header(getString(R.string.join_scenes), top = 16)
-            content.card(top = 2, padding = 12) {
+            content.card(top = 2) {
                 view.items.forEach { item -> row(R.drawable.ic_play, item.title, item.length) { Joined.send { it.play(item.id) } } }
             }
         }

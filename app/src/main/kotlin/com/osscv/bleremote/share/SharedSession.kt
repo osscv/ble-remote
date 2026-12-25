@@ -167,6 +167,8 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
         override fun busy() = SessionStore.gate.state == SessionGate.State.OPEN && !playsForOthers
 
         override fun blocked(): String? = Situation.blocks(app, Starter.GUEST)
+            // Paused at the phone itself: only the person there goes on.
+            ?: app.getString(R.string.guest_paused_here).takeIf { SessionStore.state.value.tuned?.paused == true }
     }
 
     private val party = PartyRun(player) { SystemClock.elapsedRealtime() }

@@ -50,7 +50,7 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
         day = it
         segments.select(1)
     }
-    private val scroll = NestedScrollView(activity).apply {
+    private val scroll = NestedScrollView(activity).fade().apply {
         clipToPadding = false
         addView(content)
     }
@@ -213,7 +213,7 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
             if (d != current) {
                 current = d
                 if (picked == null) content.soft(dayName(d), top = 12)
-                content.card(top = 6, padding = 10) { list = this }
+                content.card(top = 6) { list = this }
             } else {
                 list!!.divider()
             }
@@ -226,7 +226,7 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
             }
         }
         if (picked != null || wanted != null) return
-        content.button(activity.getString(R.string.records_clear), R.drawable.ic_delete, Kind.TEXT, top = 16) {
+        content.button(activity.getString(R.string.records_clear), R.drawable.ic_delete, Kind.DELETE, top = 16) {
             MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.records_clear_title)
                 .setMessage(R.string.records_clear_text)

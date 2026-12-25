@@ -45,4 +45,6 @@ data class SessionState(
     val wave: LiveWave? = null,
     /** What every point is doing, when there is more than one. */
     val points: List<PointLevel> = emptyList(),
+    /** What the person changed about the program, or null when it cannot be changed from the player. */
+    val tuned: Tuned? = null,
 )

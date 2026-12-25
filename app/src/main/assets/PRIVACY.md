@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last changed: 24 December 2026
+Last changed: 25 December 2026
 
 BLE Remote has no account, no ads and no tracking. The developers run no server for it and receive nothing: not your name, not what you do in the app, not even that you use it. What you make in the app stays on your device unless you send it somewhere yourself.
 
@@ -23,8 +23,9 @@ The app works without your location, and remembering it is off until you switch 
 
 - Spots of sessions are rounded to about 100 metres. A walk is drawn with points of about 10 metres, and only while a session you started with the app open is running.
 - Home, work and other places have a location only if you set one.
-- The map is drawn by the app itself. No map service is asked, so nobody learns where you are. Only "Open in map app" hands one spot to an app of your choice.
-- Locations are never synced, and are left out of exports unless you tick them. "Forget all locations" removes them from all records.
+- Your spots and walks are drawn on the map by the app itself and are not sent to anyone. The streets behind them are pictures from OpenStreetMap, or from another map server if you set one. They are loaded only while a map is open, and only for the area in view. The server sees your internet address and which area that is, as with any online map. The pictures are kept on the device for a while so they need not be loaded again.
+- You can switch the streets off on the map screen. Then the map asks nobody. "Map app" hands one spot to an app of your choice.
+- Locations are never synced, and are left out of exports unless you tick them. "Forget all locations" removes them from all records, together with the kept map pictures.
 
 On Android 8 to 11, the system asks for the location permission just to search for Bluetooth devices. The app does not read your location for that.
 
@@ -49,6 +50,7 @@ They are used only while a feature you started needs them, and only after you al
 Only in these cases, each of which you start yourself:
 
 - Downloading an AI model: the file comes from huggingface.co, which sees your network address, as any website does. For models that need an account, your Hugging Face token is sent there.
+- Looking at the map with the streets switched on: the pictures of that area come from openstreetmap.org, whose privacy policy applies, or from the map server you set.
 - An AI service with your own key: what you write, the names of your modes, the state of the session and, if you allow it, what the AI remembers and a summary of your records go to the service you chose. Its privacy policy applies. Without a key nothing is sent.
 - An AI on your own computer: the same goes to that computer, over your own network.
 - Your device: levels go to it over Bluetooth. Broadcast devices are addressed by a public signal that others nearby could receive, without anything about you in it.

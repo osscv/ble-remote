@@ -91,7 +91,7 @@ object AlarmSheet {
                 }
                 page.soft(getString(R.string.alarm_days_help), top = 0)
             } else {
-                page.card(top = 14, padding = 10) {
+                page.card(top = 14) {
                     row(R.drawable.ic_calendar, day(activity, on), getString(R.string.plan_change_day)) {
                         val picker = MaterialDatePicker.Builder.datePicker().setTitleText(R.string.plan_day)
                             .setSelection(on.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
@@ -106,7 +106,7 @@ object AlarmSheet {
             }
 
             val target = StartTarget.decode(alarm.target) ?: StartTarget.DEFAULT
-            page.card(top = 14, padding = 10) {
+            page.card(top = 14) {
                 row(R.drawable.ic_play, getString(R.string.alarm_plays), Targets.label(context, target)) {
                     pickTarget(activity, target) { alarm = alarm.copy(target = it.encode()); build() }
                 }
@@ -132,7 +132,7 @@ object AlarmSheet {
                 gate.run(needsBluetooth = false) { change(alarm.copy(enabled = true)) }
                 dialog.dismiss()
             }
-            val other = activity.makeButton(getString(if (isNew) android.R.string.cancel else R.string.delete), kind = Kind.OUTLINED) {
+            val other = activity.makeButton(getString(if (isNew) android.R.string.cancel else R.string.delete), kind = if (isNew) Kind.OUTLINED else Kind.DELETE) {
                 if (!isNew) {
                     Scheduler.remove(activity, alarm.id)
                     onChanged()

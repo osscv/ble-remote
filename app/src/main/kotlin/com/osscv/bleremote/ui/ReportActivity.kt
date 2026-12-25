@@ -98,7 +98,7 @@ class ReportActivity : ScreenActivity(R.string.report_title) {
     }
 
     private fun hero(r: Report) {
-        content.card(top = 8, padding = 20) {
+        content.card(top = 8) {
             text(minutesText(r.minutes), M.attr.textAppearanceDisplaySmall)
             soft(
                 r.change?.let { c -> getString(if (c >= 0) R.string.report_more else R.string.report_less, (kotlin.math.abs(c) * 100).roundToInt(), span.label.lowercase()) }
@@ -256,7 +256,7 @@ class ReportActivity : ScreenActivity(R.string.report_title) {
 
     private fun facts(r: Report) {
         content.header(getString(R.string.report_facts))
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             r.favourite?.let { row(R.drawable.ic_star, it, getString(R.string.report_favourite)) { find(filter().copy(text = it)) } }
             r.feltBest?.let { row(R.drawable.ic_trophy, it, getString(R.string.report_best)) { find(filter().copy(text = it)) } }
             r.fullestDay?.let { (d, m) -> row(R.drawable.ic_calendar, DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(d), getString(R.string.report_fullest, minutesText(m))) { find(RecordFilter(from = d, to = d)) } }

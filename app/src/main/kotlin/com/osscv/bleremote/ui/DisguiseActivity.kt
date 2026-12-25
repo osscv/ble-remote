@@ -41,7 +41,7 @@ class DisguiseActivity : ScreenActivity(R.string.disguise_title) {
 
     override fun render() {
         content.removeAllViews()
-        content.card(top = 4, padding = 12) {
+        content.card(top = 4) {
             switchRow(R.drawable.ic_hide, getString(R.string.disguise_recents), getString(R.string.disguise_recents_text), prefs.hideFromRecents) {
                 prefs.hideFromRecents = it
                 getSystemService(android.app.ActivityManager::class.java).appTasks.forEach { t -> t.setExcludeFromRecents(it) }
@@ -49,9 +49,9 @@ class DisguiseActivity : ScreenActivity(R.string.disguise_title) {
         }
         content.header(getString(R.string.disguise_icon))
         content.soft(getString(R.string.disguise_icon_text), top = 0)
-        content.card(top = 8, padding = 12) { looks() }
+        content.card(top = 8) { looks() }
         content.header(getString(R.string.disguise_own))
-        content.card(top = 2, padding = 20) { own() }
+        content.card(top = 2) { own() }
         content.header(getString(R.string.disguise_honest))
         content.soft(getString(R.string.disguise_honest_text), top = 0)
     }

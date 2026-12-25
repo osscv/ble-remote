@@ -5,6 +5,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
 import com.osscv.bleremote.R
+import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
 import java.time.LocalTime
@@ -13,7 +14,7 @@ import java.time.LocalTime
 class MainHeader(private val activity: BaseActivity, gate: CommandGate, root: View) {
 
     private val small: TextView = root.findViewById(R.id.header_small)
-    private val title: TextView = root.findViewById(R.id.header_title)
+    private val title: FitTextView = root.findViewById<FitTextView>(R.id.header_title).apply { least = 0.55f }
     private val pill: View = root.findViewById(R.id.device_pill)
     private val icon: ImageView = root.findViewById(R.id.device_icon)
     private val name: TextView = root.findViewById(R.id.device_title)
@@ -24,6 +25,7 @@ class MainHeader(private val activity: BaseActivity, gate: CommandGate, root: Vi
         root.findViewById<View>(R.id.header_settings).setOnClickListener {
             activity.startActivity(Intent(activity, SettingsActivity::class.java))
         }
+        root.findViewById<View>(R.id.header_search).setOnClickListener { SearchActivity.open(activity) }
         pill.setOnClickListener { DeviceSheet.show(activity, gate) { refresh() } }
     }
 
@@ -41,7 +43,9 @@ class MainHeader(private val activity: BaseActivity, gate: CommandGate, root: Vi
     }
 
     fun refresh() {
-        pill.visibility = if (tab == R.id.tab_home) View.VISIBLE else View.GONE
+        // On a small phone the player takes this place, so that the modes stay in reach.
+        val taken = activity.isShort && SessionStore.phase !is SessionPhase.Idle
+        pill.visibility = if (tab == R.id.tab_home && !taken) View.VISIBLE else View.GONE
         val status = DeviceSheet.status(activity)
         icon.setImageResource(status.icon)
         name.text = status.title

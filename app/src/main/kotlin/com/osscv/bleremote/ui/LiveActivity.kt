@@ -525,7 +525,7 @@ class LiveActivity : BaseActivity() {
                 if (own.isEmpty()) {
                     soft(getString(R.string.voice_own_none))
                 } else {
-                    card(top = 2, padding = 10) {
+                    card(top = 2) {
                         for (k in own) row(R.drawable.ic_voice, "“${k.phrase}”", describe(VoiceAction.decode(k.action)), makeButton(getString(R.string.remove), kind = Kind.TEXT) {
                             prefs.voiceKeywords = prefs.voiceKeywords - k
                             showVoice()

@@ -162,7 +162,7 @@ class VideoActivity : ScreenActivity(R.string.video_title) {
         progress = null
         val file = uri
         if (file == null) {
-            content.card(top = 8, padding = 20) {
+            content.card(top = 8) {
                 addView(badge(R.drawable.ic_movie, size = 56))
                 text(getString(R.string.video_intro_title), M.attr.textAppearanceHeadlineSmall, top = 14)
                 soft(getString(R.string.video_intro_text), top = 6)
@@ -172,7 +172,7 @@ class VideoActivity : ScreenActivity(R.string.video_title) {
             return
         }
         if (track == null) {
-            content.card(top = 8, padding = 20) {
+            content.card(top = 8) {
                 text(title, M.attr.textAppearanceTitleLarge)
                 soft(getString(R.string.video_reading), top = 4)
                 progress = ProgressLine(context).also { add(it, top = 14, height = dp(8)) }

@@ -34,14 +34,14 @@ class DevicesActivity : ScreenActivity(R.string.devices_title) {
         noteCurrent()
         content.soft(getString(R.string.devices_text), top = 0)
         val devices = store.devices.value.sortedByDescending { DeviceBook.use(records, it.id).lastAt ?: it.addedAt }
-        content.card(top = 10, padding = 12) {
+        content.card(top = 10) {
             for (d in devices) device(d)
             val phone = DeviceBook.use(records, KnownDevice.PHONE)
             if (phone.sessions > 0 || prefs.playOn != PlayOn.DEVICE) row(R.drawable.ic_phone, getString(R.string.status_phone), used(KnownDevice.PHONE)) { history(KnownDevice.PHONE, getString(R.string.status_phone)) }
             if (devices.isEmpty()) soft(getString(R.string.devices_none), top = 4)
         }
         content.header(getString(R.string.devices_add))
-        content.card(top = 2, padding = 12) {
+        content.card(top = 2) {
             row(R.drawable.ic_search, getString(R.string.devices_add_linked), getString(R.string.devices_add_linked_text)) {
                 prefs.deviceKind = DeviceKind.LINKED
                 DeviceSheet.show(this@DevicesActivity, gate) { render() }
@@ -99,7 +99,7 @@ class DevicesActivity : ScreenActivity(R.string.devices_title) {
                 dialog.dismiss()
                 render()
             }
-            button(getString(R.string.devices_delete), R.drawable.ic_delete, Kind.TEXT, top = 4) {
+            button(getString(R.string.devices_delete), R.drawable.ic_delete, Kind.DELETE, top = 4) {
                 MaterialAlertDialogBuilder(context)
                     .setTitle(getString(R.string.devices_delete_sure, d.name))
                     .setMessage(R.string.devices_delete_text)

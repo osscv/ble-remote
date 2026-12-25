@@ -5,6 +5,7 @@ import com.osscv.bleremote.core.AiCall
 import com.osscv.bleremote.core.Chat
 import com.osscv.bleremote.core.Chats
 import com.osscv.bleremote.core.DataKind
+import com.osscv.bleremote.core.Favourites
 import com.osscv.bleremote.core.DeviceBook
 import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.Habits
@@ -19,9 +20,12 @@ import com.osscv.bleremote.core.Rule
 import com.osscv.bleremote.core.RuleBook
 import com.osscv.bleremote.core.Skill
 import com.osscv.bleremote.core.SkillShelf
+import com.osscv.bleremote.core.TileCache
 import com.osscv.bleremote.core.UsageLog
 import com.osscv.bleremote.core.UserData
 import kotlinx.serialization.json.Json
+import kotlin.concurrent.thread
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -199,6 +203,8 @@ class UserStore private constructor(private val context: Context) {
         places = places.value,
         modeNames = (1..9).associateWith { prefs.modeName(it) }.filterValues { it.isNotEmpty() },
         modeNamesAt = prefs.modeNamesAt,
+        favourites = Favourites.encode(prefs.favourites),
+        favouritesAt = prefs.favouritesAt,
         skills = skills.value.filter { !it.builtIn || it.changedAt > 0 },
         rules = rules.value,
         devices = devices.value,
@@ -219,16 +225,24 @@ class UserStore private constructor(private val context: Context) {
         places.value = Places.decode(Places.encode(data.places))
         for (mode in 1..9) if (prefs.modeName(mode) != data.modeNames[mode].orEmpty()) prefs.setModeName(mode, data.modeNames[mode].orEmpty())
         prefs.modeNamesAt = data.modeNamesAt
+        prefs.favourites = Favourites.decode(data.favourites)
+        prefs.favouritesAt = data.favouritesAt
         skills.value = SkillShelf.decode(SkillShelf.encode(data.skills))
         rules.value = data.rules.take(Rule.MAX)
         devices.value = data.devices
         deleted.value = data.deleted
     }
 
-    fun clear(kinds: Set<DataKind>, from: LocalDate?, to: LocalDate?) =
+    fun clear(kinds: Set<DataKind>, from: LocalDate?, to: LocalDate?) {
+        // Kept map pictures would still tell which area was looked at.
+        if (DataKind.LOCATIONS in kinds) thread { TileCache.forget(mapFolder(context)) }
         apply(snapshot().clear(kinds, from, to, ZoneId.systemDefault(), System.currentTimeMillis()))
+    }
 
     companion object {
+        /** Android may empty this folder whenever it needs the space. */
+        fun mapFolder(context: Context) = File(context.cacheDir, "map")
+
         private val json = Json { ignoreUnknownKeys = true }
 
         @Volatile
