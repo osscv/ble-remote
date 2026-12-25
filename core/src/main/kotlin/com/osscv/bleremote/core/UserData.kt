@@ -165,6 +165,20 @@ data class UserData(
         }
 
         /**
+         * What this device has after syncing with the file. Where someone was is not part of
+         * syncing: this device keeps exactly the locations it has, and gets none.
+         */
+        fun synced(mine: UserData, file: UserData): UserData {
+            val both = merge(mine, file.only(DataKind.usual))
+            val records = mine.records.associateBy { it.id }
+            val places = mine.places.associateBy { it.id }
+            return both.copy(
+                records = both.records.map { r -> records[r.id]?.let { r.copy(spot = it.spot, track = it.track) } ?: r.withoutLocation() },
+                places = both.places.map { p -> p.copy(spot = places[p.id]?.spot) },
+            )
+        }
+
+        /**
          * Two devices brought together: everything from both, the newer version of what is in
          * both, and without what was deleted on either after it was last changed. The order of
          * the two does not matter, and doing it again changes nothing.
@@ -187,7 +201,7 @@ data class UserData(
                 usage = join(DataKind.USAGE, a.usage, b.usage, { it.key }, { it.changedAt }, { it.toString() }).sortedWith(compareBy<UsageDay> { it.day }.thenBy { it.key }),
                 programs = join(DataKind.PROGRAMS, a.programs, b.programs, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
                 personas = join(DataKind.PERSONAS, a.personas, b.personas, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
-                places = join(DataKind.PLACES, a.places, b.places, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
+                places = join(DataKind.PLACES, a.places, b.places, { it.id }, { it.changedAt }, { (if (it.spot != null) "1" else "0") + it }).sortedBy { it.id },
                 skills = join(DataKind.SKILLS, a.skills, b.skills, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
                 rules = join(DataKind.SKILLS, a.rules, b.rules, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
                 devices = join(DataKind.DEVICES, a.devices, b.devices, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },

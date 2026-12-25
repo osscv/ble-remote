@@ -976,7 +976,7 @@
     <string name="kind_wave_help">With your finger: any shape, any length</string>
     <string name="program_draw">Change by drawing</string>
     <string name="place_title">Where are you?</string>
-    <string name="place_text">You choose; the app never looks up where you are. The limits count for everything it plays.</string>
+    <string name="place_text">You choose, or the map does when you open the app. The limits count for everything it plays.</string>
     <string name="place_max">up to %1$s</string>
     <string name="place_stops">stops after %1$s</string>
     <string name="place_quiet">quiet</string>

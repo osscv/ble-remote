@@ -302,4 +302,26 @@ class ReportTest {
         assertEquals(0, here.clear(DataKind.entries.toSet(), null, null, zone, r.startedAt + 5).let { d -> DataKind.entries.sumOf { d.count(it) } })
         assertEquals(here, (DataFile.read(DataFile.write(here, "pw"), "pw") as DataFile.Opened.Data).data)
     }
+
+    @Test
+    fun `syncing takes over changes and never a location`() {
+        val r = year[4].copy(spot = home, track = Geo.encode(listOf(home)))
+        val work = PlaceMode("work", "Work", spot = home, changedAt = 10)
+        val here = UserData(records = listOf(r), places = listOf(work))
+        // The other phone changed both later, and its file still has locations from an older version.
+        val away = GeoPoint(1.0, 2.0)
+        val other = year[5].copy(spot = away)
+        val file = UserData(records = listOf(r.copy(note = "later", spot = away, changedAt = r.startedAt + 9), other), places = listOf(work.copy(name = "Office", spot = null, changedAt = 20), PlaceMode("gym", "Gym", spot = away)))
+        val both = UserData.synced(here, file)
+        assertEquals("later", both.records.first { it.id == r.id }.note)
+        assertEquals(home, both.records.first { it.id == r.id }.spot)
+        assertEquals(r.track, both.records.first { it.id == r.id }.track)
+        assertTrue(both.records.first { it.id == other.id }.spot == null)
+        assertEquals(work.copy(name = "Office", changedAt = 20), both.places.first { it.id == "work" })
+        assertTrue(both.places.first { it.id == "gym" }.spot == null)
+        // Forgetting them here stays forgotten; importing a file without them keeps them.
+        assertEquals(0, UserData.synced(UserData.synced(here.clear(setOf(DataKind.LOCATIONS), null, null, zone, 30), file), file).count(DataKind.LOCATIONS))
+        assertEquals(home, UserData.merge(here, here.only(DataKind.usual)).places.single().spot)
+        assertEquals(home, UserData.merge(here.only(DataKind.usual), here).places.single().spot)
+    }
 }

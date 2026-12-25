@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.annotation.StringRes
 import com.osscv.bleremote.R
 import com.osscv.bleremote.core.DataFile
+import com.osscv.bleremote.core.DataKind
 import com.osscv.bleremote.core.UserData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -71,13 +72,15 @@ object Sync {
             }
         }
         val store = UserStore.get(app)
-        val both = UserData.merge(store.snapshot(), theirs)
+        val both = UserData.synced(store.snapshot(), theirs)
         store.apply(both)
+        // Where someone was stays on the phone, also with a password on the file.
+        val out = both.only(DataKind.usual)
         // Nothing new for the file: leave it alone, so a cloud drive has nothing to upload.
-        if (bytes.isEmpty() || both.copy(savedAt = 0) != UserData.merge(theirs, theirs).copy(savedAt = 0)) {
+        if (bytes.isEmpty() || out.copy(savedAt = 0) != UserData.merge(theirs, theirs).copy(savedAt = 0)) {
             val written = withContext(Dispatchers.IO) {
                 runCatching {
-                    val locked = DataFile.write(both, password)
+                    val locked = DataFile.write(out, password)
                     checkNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { it.write(locked) }
                 }.isSuccess
             }
