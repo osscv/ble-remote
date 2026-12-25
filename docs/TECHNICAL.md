@@ -153,6 +153,21 @@ AI programs that start local servers, over Wi-Fi or through the link.
   switch to one that is meant for that: the public server is run on donations.
 - In dark mode the pictures are recoloured on the phone.
 
+### Places and ways
+
+All of it is in `core` and works without the internet once the map data is there.
+
+- `PlaceFinder` (in `app`) loads vector tiles of zoom level 14 in the Shortbread schema from `vector.openstreetmap.org`, under its
+  [usage policy](https://operations.osmfoundation.org/policies/vector/): only for areas with sessions in them, at most 12 at a time, kept for two
+  weeks. The request names a whole tile; which point in it matters stays on the phone.
+- `VectorTile` reads them with fixed limits and refuses broken data. `PlaceMap.around` gives each `PlaceKind` a weight by distance and area.
+- At the start of a session the exact position is looked up once. Only the kind and "in a building or not" are kept, with the spot rounded to 100 m.
+- `PlaceLearner` weighs three things: what the map shows, at what times of the week the sessions were, and the person's answers. Answers change
+  both how far the map is trusted and which times are usual for a kind. Below 45 % it says that it does not know.
+- `Way.same` compares ways point by point at equal distances, in both directions, so the same way is found again although no two recordings match.
+- `WhereBook` puts it together, `WhereStats` turns it into numbers. Answers are `SpotLabel` and `WayLabel`; they count as locations, so they are
+  never synced and go with "Forget all locations".
+
 ## Data
 
 - Records, chats, memory, programs, characters, skills, rules, places and devices are one `UserData`. `UserData.merge` brings two devices

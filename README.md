@@ -16,7 +16,7 @@ Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 [![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey?style=flat-square)](#license)
 [![LINUX DO](https://img.shields.io/badge/LINUX-DO-F5B301?style=flat-square)](https://linux.do/)
 
-[Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Guide](docs/GUIDE.md) · [Technical](docs/TECHNICAL.md) · [Own server](server/README.md) · [Privacy](app/src/main/assets/PRIVACY.md) · [Terms](app/src/main/assets/TERMS.md)
+[Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Guide](docs/GUIDE.md) · [Technical](docs/TECHNICAL.md) · [Own server](server/README.md) · [Privacy](app/src/main/assets/PRIVACY.md) · [Terms](app/src/main/assets/TERMS.md) · [Disclaimer](app/src/main/assets/DISCLAIMER.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screens-dark.png">
@@ -28,8 +28,8 @@ Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 > [!IMPORTANT]
 > A hobby project, made for fun and to learn how Bluetooth Low Energy works. Not commercial, and not
 > made to get around anything. For adults, with consent, and within the law and rules where you are.
-> By downloading or using it you agree to the [terms](app/src/main/assets/TERMS.md): you are in
-> control and responsible, not the developers.
+> By downloading or using it you agree to the [terms](app/src/main/assets/TERMS.md) and the
+> [disclaimer](app/src/main/assets/DISCLAIMER.md): you are in control and responsible, not the developers.
 
 ## Features
 
@@ -74,6 +74,7 @@ Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 | ⏰ **Automatic** | Alarms, a planner that knows when you are busy, or start on noise or walking. |
 | 📊 **Reports** | Training log, streaks, week, month and year, and report cards to share. |
 | 🗺️ **Map** | Where it was used, walks with distance, home and work, on real streets from [OpenStreetMap](https://www.openstreetmap.org/about). Remembering places is off until you want it. |
+| 🏷️ **Places and ways** | Tells home, work, a café, a mall or a park apart by itself, names your usual ways, sees walk, run and ride, and learns from every correction. How much was indoors, outdoors or on the way, when, and where it felt best. |
 | 🔎 **Find anything** | One search for every function, setting, scene and program, and for sessions by words, device, place, time, level or feeling. |
 
 **Safe and private**
@@ -148,13 +149,15 @@ Everything else is in the [**Guide**](docs/GUIDE.md).
 ## Privacy
 
 Everything stays on your phone unless you send it somewhere: no account, no tracking, and no server
-of ours. The street map is loaded from OpenStreetMap only while a map is open, and you can switch it off.
+of ours. The street map and the data that recognises places come from OpenStreetMap, which sees the area
+but not your spots. You can switch both off.
 What goes where, in plain words: [**Privacy policy**](app/src/main/assets/PRIVACY.md).
+What the app cannot promise: [**Disclaimer**](app/src/main/assets/DISCLAIMER.md) · [**Terms of use**](app/src/main/assets/TERMS.md).
 
 ## Build
 
 ```
-./gradlew :core:test                # 337 unit tests, run before every release
+./gradlew :core:test                # 352 unit tests, run before every release
 ./gradlew :app:testDebugUnitTest    # tests of the service and the screens, on a simulated phone
 ./gradlew assembleDebug             # one APK per processor in app/build/outputs/apk/debug/
 node --test server/*.test.mjs       # tests of the server and the MCP bridge

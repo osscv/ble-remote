@@ -163,7 +163,7 @@ object MapSource {
     fun address(source: String, t: MapTile) = source.replace("{z}", "${t.z}").replace("{x}", "${t.x}").replace("{y}", "${t.y}")
 
     /** The name to show for [source]. */
-    fun name(source: String) = if (source == OPEN_STREET_MAP) "OpenStreetMap" else runCatching { URL(address(source, MapTile(1, 0, 0))).host }.getOrDefault(source)
+    fun name(source: String) = if (source == OPEN_STREET_MAP || source == PlaceKinds.OPEN_STREET_MAP) "OpenStreetMap" else runCatching { URL(address(source, MapTile(1, 0, 0))).host }.getOrDefault(source)
 }
 
 /**
@@ -177,6 +177,11 @@ class TileCache(
     /** Names the app to the server. Must not name the person. */
     private val agent: String,
     private val most: Long = 60_000_000,
+    /** What comes from there, and how large one piece may be. */
+    private val accept: String = "image/*",
+    private val largest: Int = 2_000_000,
+    /** Kept at least so long, whatever the server says; OpenStreetMap asks for a week where it says little. */
+    private val atLeast: Long = HOUR,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val own = File(folder, MessageDigest.getInstance("SHA-256").digest(source.toByteArray()).take(6).joinToString("") { "%02x".format(it) })
@@ -198,7 +203,7 @@ class TileCache(
             connection.connectTimeout = 10_000
             connection.readTimeout = 15_000
             connection.setRequestProperty("User-Agent", agent)
-            connection.setRequestProperty("Accept", "image/*")
+            connection.setRequestProperty("Accept", accept)
             if (file.isFile && tag.isFile) connection.setRequestProperty("If-None-Match", tag.readText())
             val code = connection.responseCode
             val until = now() + lasts(connection)
@@ -228,15 +233,15 @@ class TileCache(
             val n = from.read(part)
             if (n < 0) break
             out.write(part, 0, n)
-            if (out.size() > LARGEST) break
+            if (out.size() > largest) break
         }
-        if (out.size() == 0 || out.size() > LARGEST) throw IOException("Not a map picture")
+        if (out.size() == 0 || out.size() > largest) throw IOException("Not a piece of map")
         return out.toByteArray()
     }
 
     private fun lasts(c: HttpURLConnection): Long {
         val said = c.getHeaderField("Cache-Control")?.let { AGE.find(it)?.groupValues?.get(1)?.toLongOrNull() }?.times(1000)
-        return (said ?: WEEK).coerceIn(HOUR, 365 * 24 * HOUR)
+        return (said ?: WEEK).coerceIn(atLeast, 365 * 24 * HOUR)
     }
 
     /** Makes room: those that ran out first go first. */
@@ -253,9 +258,8 @@ class TileCache(
 
     companion object {
         private const val TAG = ".tag"
-        private const val LARGEST = 2_000_000
         private const val HOUR = 3_600_000L
-        private const val WEEK = 7 * 24 * HOUR
+        const val WEEK = 7 * 24 * HOUR
         private val AGE = Regex("""max-age=(\d+)""")
 
         /** The kept pictures show where someone looked, so they go together with the locations. */

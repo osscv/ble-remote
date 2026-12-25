@@ -12,6 +12,7 @@ import com.osscv.bleremote.core.Geo
 import com.osscv.bleremote.core.RecordFilter
 import com.osscv.bleremote.core.Report
 import com.osscv.bleremote.core.ReportCard
+import com.osscv.bleremote.core.SessionRecord
 import com.osscv.bleremote.core.Span
 import com.osscv.bleremote.data.RecordStore
 import com.osscv.bleremote.data.UserStore
@@ -63,6 +64,7 @@ class ReportActivity : ScreenActivity(R.string.report_title) {
         )
         reportCard(r)
         heat(r)
+        where(all)
         levels(r)
         feelings(r)
         shares(R.string.report_origins, r.origins.map { (o, n) -> Triple(o.label, n.toFloat(), filter().copy(origin = o)) }) { count(it.roundToInt()) }
@@ -211,6 +213,20 @@ class ReportActivity : ScreenActivity(R.string.report_title) {
             line = soft(getString(R.string.report_touch_cell), top = 8)
             open = button(getString(R.string.report_open), kind = Kind.TEXT, top = 0) { filter?.let(::find) }
             open.isEnabled = false
+        }
+    }
+
+    /** Indoors or out and in what kinds of place, as far as that is known. */
+    private fun where(all: List<SessionRecord>) {
+        val mine = filter().find(all, zone).map { it.id }.toSet()
+        val stats = WhereLook.book(this, all).stats { it.id in mine }
+        if (!stats.known) return
+        content.header(getString(R.string.report_where), getString(R.string.where_title), R.drawable.ic_place) { WhereActivity.open(this) }
+        content.card(top = 2) {
+            settings(stats)
+            if (stats.kinds.isEmpty()) return@card
+            divider()
+            for (k in stats.kinds.take(3)) row(WhereLook.icon(k.kind), k.kind.label, listOfNotNull(minutesText(k.minutes), k.part?.label, k.feeling?.let(WhereLook::face)).joinToString(" · ")) { WhereSheets.sessions(context, k.records, k.kind.label) }
         }
     }
 

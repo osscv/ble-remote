@@ -109,6 +109,8 @@ class ScreensTest {
     @Test
     fun appLockWithoutScreenLock_turnsItselfOff() {
         prefs.appLockEnabled = true
+        // Another test may have left it open.
+        com.osscv.bleremote.security.AppLock.lock()
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         // Robolectric has no screen lock, so the lock cannot work and is switched off.
         assertFalse(prefs.appLockEnabled)
@@ -163,7 +165,7 @@ class ScreensTest {
             com.osscv.bleremote.ui.LegalActivity::class.java, com.osscv.bleremote.ui.SearchActivity::class.java,
             com.osscv.bleremote.ui.AutopilotActivity::class.java, com.osscv.bleremote.ui.WheelActivity::class.java,
             com.osscv.bleremote.ui.PlannerActivity::class.java, com.osscv.bleremote.ui.ReportActivity::class.java,
-            com.osscv.bleremote.ui.FindActivity::class.java, com.osscv.bleremote.ui.MapActivity::class.java,
+            com.osscv.bleremote.ui.FindActivity::class.java, com.osscv.bleremote.ui.MapActivity::class.java, com.osscv.bleremote.ui.WhereActivity::class.java,
             com.osscv.bleremote.ui.DevicesActivity::class.java, com.osscv.bleremote.ui.PointsActivity::class.java,
             com.osscv.bleremote.ui.SkillsActivity::class.java, com.osscv.bleremote.ui.GuardActivity::class.java,
             com.osscv.bleremote.ui.DisguiseActivity::class.java, com.osscv.bleremote.ui.McpActivity::class.java,
@@ -177,12 +179,22 @@ class ScreensTest {
     }
 
     @Test
+    fun everyLegalPaper_isReadable() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        for (paper in com.osscv.bleremote.ui.LegalActivity.Paper.entries) {
+            val controller = Robolectric.buildActivity(com.osscv.bleremote.ui.LegalActivity::class.java, android.content.Intent().putExtra("paper", paper.name)).setup()
+            assertEquals(context.getString(paper.title), controller.get().findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar).title.toString())
+            val shown = descendants(controller.get().window.decorView).filterIsInstance<android.widget.TextView>().joinToString("\n") { it.text }
+            val last = context.assets.open(paper.file).bufferedReader().use { it.readText() }.trim().lines().last()
+            assertTrue(paper.file, last in shown)
+        }
+    }
+
+    @Test
     fun sheets_open() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
-        val gate = com.osscv.bleremote.ui.CommandGate::class.java
-        val field = MainActivity::class.java.getDeclaredField("gate").apply { isAccessible = true }
-        com.osscv.bleremote.ui.DeviceSheet.show(activity, gate.cast(field.get(activity))!!) {}
+        com.osscv.bleremote.ui.DeviceSheet.show(activity, gate(activity)) {}
         com.osscv.bleremote.ui.ShareSheet.show(activity) {}
         com.osscv.bleremote.ui.Sheets.timer(activity) {}
         com.osscv.bleremote.ui.Sheets.newProgram(activity) {}
@@ -194,11 +206,15 @@ class ScreensTest {
         assertTrue(org.robolectric.shadows.ShadowDialog.getShownDialogs().size >= 8)
     }
 
+    /** The screen's own one: they can only be made while a screen is being created. */
+    private fun gate(activity: MainActivity) =
+        MainActivity::class.java.getDeclaredField("gate").apply { isAccessible = true }.get(activity) as com.osscv.bleremote.ui.CommandGate
+
     /** What search offers must exist: each result opens, and a setting it points at is on that screen. */
     @Test
     fun everySearchResult_leadsSomewhere() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val finder = com.osscv.bleremote.ui.Finder(activity, com.osscv.bleremote.ui.CommandGate(activity))
+        val finder = com.osscv.bleremote.ui.Finder(activity, gate(activity))
         val started = org.robolectric.Shadows.shadowOf(app)
         assertTrue(finder.items.size > 60)
         for (item in finder.items.filter { it.group != com.osscv.bleremote.ui.Finder.Group.OWN }) {
@@ -268,6 +284,36 @@ class ScreensTest {
         view.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, 1000, 900)
         return view
+    }
+
+    @Test
+    fun placesAndWays_showTheNumbersAndLearnFromOneTap() {
+        val records = com.osscv.bleremote.data.RecordStore.get(app)
+        val store = UserStore.get(app)
+        val desk = GeoPoint(52.526, 13.41)
+        fun add(id: String, day: Long, spot: GeoPoint, kind: String, inside: Boolean?) = records.add(
+            com.osscv.bleremote.core.SessionRecord(id, System.currentTimeMillis() - day * 86_400_000, 600, 600, "Slow tide", 3f, 5, feeling = 4, spot = spot, kind = kind, inside = inside),
+        )
+        for (i in 1L..3L) add("cafe$i", i, GeoPoint(52.513, 13.419), "cafe", true)
+        for (i in 1L..2L) add("desk$i", i + 3, desk, "", null)
+        try {
+            val activity = Robolectric.buildActivity(com.osscv.bleremote.ui.WhereActivity::class.java).setup().get()
+            fun texts() = descendants(activity.window.decorView).filterIsInstance<android.widget.TextView>()
+            assertTrue(texts().any { it.text.toString() == app.getString(R.string.where_mostly, "Indoors", 100) })
+            // Whatever it asks about, the first answer offered is taken and kept.
+            assertTrue(store.spotLabels.value.isEmpty())
+            val labels = com.osscv.bleremote.core.PlaceKind.entries.map { it.label }
+            val answer = texts().first { it.isClickable && it.text.toString() in labels }
+            answer.performClick()
+            assertEquals(answer.text.toString(), store.spotLabels.value.single().place.label)
+            assertTrue(texts().any { app.resources.getQuantityString(R.plurals.where_learned, 1, 1) in it.text })
+            // What was said goes with the locations, the sessions stay.
+            store.clear(setOf(com.osscv.bleremote.core.DataKind.LOCATIONS), null, null)
+            assertTrue(store.spotLabels.value.isEmpty())
+            assertTrue(records.value.any { it.id == "desk1" && it.spot == null })
+        } finally {
+            store.clear(setOf(com.osscv.bleremote.core.DataKind.RECORDS, com.osscv.bleremote.core.DataKind.LOCATIONS), null, null)
+        }
     }
 
     @Test

@@ -45,8 +45,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
             text(getString(R.string.about_text))
             soft(getString(R.string.about_use), top = 6)
             row(R.drawable.ic_link, getString(R.string.about_repo), getString(R.string.about_repo_text), top = 8) { openLink(REPO) }
-            row(R.drawable.ic_check, getString(R.string.terms_title)) { LegalActivity.show(context, terms = true) }
-            row(R.drawable.ic_lock, getString(R.string.privacy_title)) { LegalActivity.show(context, terms = false) }
+            for (paper in LegalActivity.Paper.entries) row(paper.icon, getString(paper.title)) { LegalActivity.show(context, paper) }
         }
         content.soft(getString(R.string.version_line, packageManager.getPackageInfo(packageName, 0).versionName), top = 12)
     }
@@ -114,7 +113,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
             }
             row(R.drawable.ic_skill, getString(R.string.skills_rules), getString(R.string.skills_row)) { startActivity(SkillsActivity.intent(context)) }
             row(R.drawable.ic_home, getString(R.string.place_title), UserStore.get(context).place.let { "${it.name} · ${PlaceSheet.describe(context, it)}" }) { PlaceSheet.pick(this@SettingsActivity) { render() } }
-            row(R.drawable.ic_place, getString(R.string.map_title), getString(R.string.map_row)) { MapActivity.open(context, null) }
+            row(R.drawable.ic_place, getString(R.string.map_title), getString(R.string.map_row)) { MapActivity.open(context, null as String?) }
             row(R.drawable.ic_voice, getString(R.string.voice_own), resources.getQuantityString(R.plurals.keywords, prefs.voiceKeywords.size, prefs.voiceKeywords.size)) {
                 prefs.liveSource = "voice"
                 startActivity(Intent(context, LiveActivity::class.java))

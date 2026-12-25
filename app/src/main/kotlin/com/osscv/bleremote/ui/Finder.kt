@@ -80,7 +80,8 @@ class Finder(private val activity: BaseActivity, private val gate: CommandGate) 
         item(Group.TRAINING, R.drawable.ic_chart, R.string.header_activity, "records history statistics log training calendar streak goal week") { tab(MainActivity.TAB_ACTIVITY) },
         item(Group.TRAINING, R.drawable.ic_trophy, R.string.report_title, "year month yearly summary card statistics habits") { screen(ReportActivity::class.java) },
         item(Group.TRAINING, R.drawable.ic_search, R.string.find_title, "history trace filter records past which when device") { FindActivity.open(activity, RecordFilter()) },
-        item(Group.TRAINING, R.drawable.ic_place, R.string.map_title, "location geography walk distance home work gps where") { MapActivity.open(activity, null) },
+        item(Group.TRAINING, R.drawable.ic_place, R.string.map_title, "location geography walk distance home work gps where street openstreetmap") { MapActivity.open(activity, null as String?) },
+        item(Group.TRAINING, R.drawable.ic_cafe, R.string.where_title, "indoor outdoor inside outside cafe restaurant mall shop park hotel station label tag route track run bike kind statistics analysis") { WhereActivity.open(activity) },
 
         item(Group.PLAN, R.drawable.ic_calendar, R.string.planner_title, "calendar schedule appointment google outlook plan free time") { screen(PlannerActivity::class.java) },
         inside(Group.PLAN, R.drawable.ic_alarm, R.string.alarms, R.string.auto_title, AutomaticActivity::class.java, "wake up clock morning repeat time"),
@@ -99,8 +100,9 @@ class Finder(private val activity: BaseActivity, private val gate: CommandGate) 
         item(Group.DATA, R.drawable.ic_library, R.string.data_title, "export import backup delete clear erase storage") { screen(DataActivity::class.java) },
         inside(Group.DATA, R.drawable.ic_sync, R.string.sync_title, R.string.data_title, DataActivity::class.java, "sync synchronise other phone tablet cloud drive"),
         inside(Group.DATA, R.drawable.ic_delete, R.string.data_clear, R.string.data_title, DataActivity::class.java, "delete erase remove day month all records"),
-        item(Group.DATA, R.drawable.ic_lock, R.string.privacy_title, "privacy data collected tracking") { LegalActivity.show(activity, terms = false) },
-        item(Group.DATA, R.drawable.ic_check, R.string.terms_title, "agreement legal age law responsible licence") { LegalActivity.show(activity, terms = true) },
+        item(Group.DATA, R.drawable.ic_lock, R.string.privacy_title, "privacy data collected tracking") { LegalActivity.show(activity, LegalActivity.Paper.PRIVACY) },
+        item(Group.DATA, R.drawable.ic_check, R.string.terms_title, "agreement legal age law responsible licence") { LegalActivity.show(activity, LegalActivity.Paper.TERMS) },
+        item(Group.DATA, R.drawable.ic_warning, R.string.disclaimer_title, "warranty liability responsible medical risk legal") { LegalActivity.show(activity, LegalActivity.Paper.DISCLAIMER) },
         item(Group.LOOK, R.drawable.ic_settings, R.string.settings_title, "options preferences") { screen(SettingsActivity::class.java) },
     )
 

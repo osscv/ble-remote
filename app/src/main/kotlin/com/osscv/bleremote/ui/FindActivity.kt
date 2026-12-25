@@ -113,7 +113,8 @@ class FindActivity : ScreenActivity(R.string.find_title) {
         if (labels.isNotEmpty()) chip(f.label ?: getString(R.string.find_label), f.label != null, f.copy(label = null)) { pick(R.string.find_label, labels) { change(f.copy(label = it)) } }
         chip(f.weekday?.getDisplayName(TextStyle.FULL, Locale.getDefault()) ?: getString(R.string.find_weekday), f.weekday != null, f.copy(weekday = null)) { pick(R.string.find_weekday, DayOfWeek.entries.map { it.getDisplayName(TextStyle.FULL, Locale.getDefault()) to it }) { change(f.copy(weekday = it)) } }
         chip(f.block?.let(RecordFilter::blockLabel) ?: getString(R.string.find_time), f.block != null, f.copy(block = null)) { pick(R.string.find_time, (0..7).map { RecordFilter.blockLabel(it) to it }) { change(f.copy(block = it)) } }
-        if (f.near != null) chip(getString(R.string.find_near), true, f.copy(near = null)) { MapActivity.open(this, null) }
+        if (f.ids != null) chip(f.idsLabel, true, f.copy(ids = null, idsLabel = "")) { WhereActivity.open(this) }
+        if (f.near != null) chip(getString(R.string.find_near), true, f.copy(near = null)) { MapActivity.open(this, null as String?) }
         if (f.copy(text = "") != RecordFilter()) chips.button(getString(R.string.find_reset), R.drawable.ic_close, Kind.TEXT, top = 0) { change(RecordFilter(text = f.text)) }
     }
 
@@ -199,6 +200,8 @@ class FindActivity : ScreenActivity(R.string.find_title) {
             putString("label", f.label)
             putInt("weekday", f.weekday?.value ?: 0)
             putInt("block", f.block ?: -1)
+            f.ids?.let { putStringArray("ids", it.toTypedArray()) }
+            putString("idsLabel", f.idsLabel)
             f.near?.let { putDoubleArray("near", doubleArrayOf(it.lat, it.lon)) }
         }
 
@@ -214,6 +217,8 @@ class FindActivity : ScreenActivity(R.string.find_title) {
             label = b.getString("label"),
             weekday = b.getInt("weekday").takeIf { it > 0 }?.let(DayOfWeek::of),
             block = b.getInt("block", -1).takeIf { it >= 0 },
+            ids = b.getStringArray("ids")?.toSet(),
+            idsLabel = b.getString("idsLabel").orEmpty(),
             near = b.getDoubleArray("near")?.let { GeoPoint(it[0], it[1]) },
         )
     }

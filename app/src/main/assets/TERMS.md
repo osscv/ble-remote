@@ -1,12 +1,12 @@
 # Terms of use
 
-Last changed: 24 December 2026
+Last changed: 25 December 2026
 
-By downloading, installing or using BLE Remote you agree to these terms and to the privacy policy. If you do not agree, do not use the app and remove it from your device.
+By downloading, installing or using BLE Remote you agree to these terms, to the disclaimer and to the privacy policy. If you do not agree, do not use the app and remove it from your device.
 
 ## What this app is
 
-BLE Remote is a hobby project. It was made for fun and to learn how Bluetooth Low Energy works: how devices announce themselves, how short radio messages are built, and how an app can send them. It is not a commercial product. It is not sold, earns no money, shows no ads, and comes with no support or promise.
+BLE Remote is a hobby project. It was made for fun and to learn how Bluetooth Low Energy works: how devices announce themselves, how short radio messages are built, and how an app can send them. It is not a commercial product. It is not sold, earns no money, shows no ads, and comes with no support or promise. Please keep it that way: do not sell it or use it to earn money.
 
 It is not made to get around anything: no lock, no protection, no payment, no account, no age check, no rule and no law. Do not use it, or parts of it, for that.
 
@@ -43,13 +43,19 @@ The developers and everyone who contributed are not responsible for how the app 
 
 Answers, programs and guesses about your mood come from language models and simple rules. They can be wrong, unsuitable or offensive. They are no advice, and they do not know how you really feel. The highest level, the time limit and STOP always apply, whatever the AI says. Models and services from others come with their own licences and rules, which you accept from them; models, skills and other AI programs you bring or connect yourself are your own choice.
 
+## Places, ways and statistics
+
+Remembering where a session was is your choice and off at first. If you switch it on, think about who else could look at your phone or at what you export. What the app says about a place or a way, indoors or outdoors, distances and speeds are estimates and can be wrong. Do not use the app to follow or watch other people, or to record where they are.
+
+The map and its data come from OpenStreetMap (openstreetmap.org/copyright), or from a server you set. Their rules apply, for example that nobody loads large areas in advance.
+
 ## Others in control
 
 Only let people or programs control your device that you trust, and only as long as you want. You can stop and shut them out at any time. If you run your own server for connecting from elsewhere, you are responsible for it and for the people who use it.
 
 ## Devices and names
 
-The app is an independent project. It is not made, checked or approved by the makers of any device, app or service it works with. Names belong to their owners and are only used to say what works together. Support for a device can be incomplete or stop working.
+The app is an independent project. It is not made, checked or approved by the makers of any device, app or service it works with. Names belong to their owners and are only used to say what works together. Support for a device can be incomplete or stop working. Follow the terms of the devices, apps and services you connect; that is up to you.
 
 ## As it is
 
@@ -59,4 +65,4 @@ Nothing here limits rights that the law gives you and that cannot be excluded, s
 
 ## Changes
 
-If these terms change, the app shows them to you again before you go on. The current text is also in the project's repository.
+If these terms change, the app shows them to you again before you go on. If you do not agree with the change, stop using the app and remove it. The current text is also in the project's repository.

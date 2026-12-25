@@ -101,4 +101,9 @@
     <color name="ink_on_player">#14181A</color>
     <color name="ring_days">#FF8A6E</color>
     <color name="ring_tasks">#7FD6FF</color>
+
+    <!-- Indoors, outdoors, on the way: told apart by everyone, always with their names next to them -->
+    <color name="where_in">#9479F0</color>
+    <color name="where_out">#3AA876</color>
+    <color name="where_way">#E8744F</color>
 </resources>

@@ -20,9 +20,13 @@ import com.osscv.bleremote.core.Rule
 import com.osscv.bleremote.core.RuleBook
 import com.osscv.bleremote.core.Skill
 import com.osscv.bleremote.core.SkillShelf
+import com.osscv.bleremote.core.SpotLabel
 import com.osscv.bleremote.core.TileCache
 import com.osscv.bleremote.core.UsageLog
 import com.osscv.bleremote.core.UserData
+import com.osscv.bleremote.core.WayLabel
+import com.osscv.bleremote.core.WhereLabels
+import com.osscv.bleremote.sense.PlaceFinder
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.thread
 import java.io.File
@@ -47,6 +51,10 @@ class UserStore private constructor(private val context: Context) {
     val skills = FileStore(context, "skills.json", SkillShelf::decode, SkillShelf::encode)
     val rules = FileStore(context, "rules.json", SkillShelf::decodeRules, SkillShelf::encodeRules)
     val devices = FileStore(context, "devices.json", DeviceBook::decode, DeviceBook::encode)
+
+    /** What the person said about spots and ways. */
+    val spotLabels = FileStore(context, "spots.json", WhereLabels::decodeSpots, WhereLabels::encodeSpots)
+    val wayLabels = FileStore(context, "ways.json", WhereLabels::decodeWays, WhereLabels::encodeWays)
 
     private val deleted = FileStore<Map<String, Long>>(
         context,
@@ -131,6 +139,22 @@ class UserStore private constructor(private val context: Context) {
         if (prefs.placeId == id) prefs.placeId = PlaceMode.HOME.id
     }
 
+    // --- What spots and ways are ---
+
+    fun saveLabel(label: SpotLabel) {
+        spotLabels.value = WhereLabels.checkSpots(listOf(label.copy(changedAt = System.currentTimeMillis())) + spotLabels.value.filterNot { it.id == label.id })
+    }
+
+    fun saveLabel(label: WayLabel) {
+        wayLabels.value = WhereLabels.checkWays(listOf(label.copy(changedAt = System.currentTimeMillis())) + wayLabels.value.filterNot { it.id == label.id })
+    }
+
+    fun deleteLabel(id: String) {
+        spotLabels.value = spotLabels.value.filterNot { it.id == id }
+        wayLabels.value = wayLabels.value.filterNot { it.id == id }
+        forget(DataKind.LOCATIONS, listOf(id))
+    }
+
     // --- Skills and rules ---
 
     fun saveSkill(skill: Skill) {
@@ -208,6 +232,8 @@ class UserStore private constructor(private val context: Context) {
         skills = skills.value.filter { !it.builtIn || it.changedAt > 0 },
         rules = rules.value,
         devices = devices.value,
+        spotLabels = spotLabels.value,
+        wayLabels = wayLabels.value,
         deleted = deleted.value,
     )
 
@@ -230,12 +256,17 @@ class UserStore private constructor(private val context: Context) {
         skills.value = SkillShelf.decode(SkillShelf.encode(data.skills))
         rules.value = data.rules.take(Rule.MAX)
         devices.value = data.devices
+        spotLabels.value = data.spotLabels
+        wayLabels.value = data.wayLabels
         deleted.value = data.deleted
     }
 
     fun clear(kinds: Set<DataKind>, from: LocalDate?, to: LocalDate?) {
         // Kept map pictures would still tell which area was looked at.
-        if (DataKind.LOCATIONS in kinds) thread { TileCache.forget(mapFolder(context)) }
+        if (DataKind.LOCATIONS in kinds) {
+            PlaceFinder.get(context).forget()
+            thread { TileCache.forget(mapFolder(context)) }
+        }
         apply(snapshot().clear(kinds, from, to, ZoneId.systemDefault(), System.currentTimeMillis()))
     }
 

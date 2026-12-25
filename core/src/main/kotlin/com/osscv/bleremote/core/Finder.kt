@@ -77,6 +77,9 @@ data class RecordFilter(
     /** Three-hour block of the day, 0 to 7. */
     val block: Int? = null,
     val near: GeoPoint? = null,
+    /** Exactly these sessions, chosen on a statistics screen; [idsLabel] says what they have in common. */
+    val ids: Set<String>? = null,
+    val idsLabel: String = "",
 ) {
     val isEmpty: Boolean get() = this == RecordFilter()
 
@@ -95,6 +98,7 @@ data class RecordFilter(
             (label == null || r.labels.any { it.equals(label, true) }) &&
             (weekday == null || at.dayOfWeek == weekday) &&
             (block == null || at.hour / 3 == block) &&
+            (ids == null || r.id in ids) &&
             (near == null || r.spot != null && Geo.distance(near, r.spot) <= NEAR_METRES) &&
             words(r, book)
     }
@@ -108,7 +112,7 @@ data class RecordFilter(
     }
 
     companion object {
-        const val NEAR_METRES = 250.0
+        const val NEAR_METRES = Spot.SAME
         fun blockLabel(block: Int) = "%02d–%02d".format(block * 3, block * 3 + 3)
     }
 }

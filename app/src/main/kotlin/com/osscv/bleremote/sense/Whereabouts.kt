@@ -19,7 +19,7 @@ import com.osscv.bleremote.core.WalkMeter
 /** What the app may remember about where it is used. */
 enum class LocationUse { OFF, SPOT, WALKS }
 
-/** Where the phone is, from Android itself. Only asked after the person switched it on; nothing is sent anywhere. */
+/** Where the phone is, from Android itself. Only asked after the person switched it on; it is not sent anywhere. */
 object Whereabouts {
 
     val permissions = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -75,6 +75,7 @@ class WalkTracker(private val context: Context) {
     }
 
     val metres get() = meter.metres
+    val seconds get() = meter.seconds
 
     /** The way as saved text (about 10 m exact), or nothing when it was hardly any. */
     val track: String get() = if (metres < SHORTEST) "" else Geo.encode(Geo.simplify(meter.track.map { it.rounded(4) }))

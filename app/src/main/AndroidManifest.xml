@@ -434,6 +434,11 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ui.WhereActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
             android:name=".ui.MapActivity"
             android:exported="false"
             android:parentActivityName=".ui.MainActivity" />

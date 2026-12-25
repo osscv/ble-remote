@@ -41,6 +41,8 @@ class MapView(
     private val streets: StreetTiles? = null,
     /** Where to start, as [look] gave it; otherwise everything fits in. */
     private val start: Pair<GeoPoint, Double>? = null,
+    /** A small picture for each spot; 0 for none. */
+    private val icon: (Spot) -> Int = { 0 },
 ) : View(context) {
     /** A tap: the spot that was hit, if any, and the point on the ground. */
     var onTap: (Spot?, GeoPoint) -> Unit = { _, _ -> }
@@ -72,6 +74,8 @@ class MapView(
     private var camera: MapCamera? = null
     private var picked: Spot? = null
     private val path = Path()
+    private val icons = mutableMapOf<Int, android.graphics.drawable.Drawable?>()
+    private val taken = mutableListOf<RectF>()
     private val from = Rect()
     private val to = RectF()
 
@@ -173,7 +177,7 @@ class MapView(
         invalidate()
     }
 
-    private fun radius(s: Spot) = context.dp(8) + context.dp(14) * sqrt(s.sessions / spots.maxOf { it.sessions }.toFloat())
+    private fun radius(s: Spot) = context.dp(11) + context.dp(11) * sqrt(s.sessions / spots.maxOf { it.sessions }.toFloat())
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -224,19 +228,24 @@ class MapView(
         }
 
         label.textAlign = Paint.Align.CENTER
+        // Names keep clear of each other and of the circles; where there is no room, zooming in shows them.
+        taken.clear()
+        for (s in spots) c.place(s.center).let { (x, y) -> radius(s).let { r -> taken += RectF(x - r, y - r, x + r, y + r) } }
         for (p in places) {
             // Those with sessions are drawn as spots below.
             if (p.spot == null || spots.any { it.name == p.name }) continue
             val (x, y) = c.place(p.spot!!)
             dot(canvas, x, y, context.dp(5).toFloat(), paper, primary)
-            name(canvas, p.name, x, y + context.dp(9), ink, paper)
+            name(canvas, p.name, x, y, context.dp(5).toFloat(), ink, paper)
         }
-        for (s in spots.sortedByDescending { it.sessions }) {
+        val byUse = spots.sortedWith(compareByDescending<Spot> { it == picked }.thenByDescending { it.sessions })
+        for (s in byUse.reversed()) {
             val (x, y) = c.place(s.center)
             val r = radius(s)
             dot(canvas, x, y, r, paper, if (picked == null || s == picked) primary else ColorUtils.blendARGB(paper, primary, 0.45f))
-            s.name?.let { name(canvas, it, x, y + r + context.dp(4), ink, paper) }
+            picture(canvas, icon(s), x, y, r * 0.62f, paper)
         }
+        for (s in byUse) s.name?.let { n -> c.place(s.center).let { (x, y) -> name(canvas, n, x, y, radius(s), ink, paper, must = s == picked) } }
         here?.let {
             val (x, y) = c.place(it)
             dot(canvas, x, y, context.dp(7).toFloat(), paper, ContextCompat.getColor(context, Hue.MINT.ink))
@@ -302,11 +311,26 @@ class MapView(
         canvas.drawCircle(x, y, r, paint)
     }
 
-    private fun name(canvas: Canvas, text: String, x: Float, top: Float, ink: Int, paper: Int) {
-        val half = label.measureText(text) / 2 + context.dp(6)
+    private fun picture(canvas: Canvas, id: Int, x: Float, y: Float, half: Float, tint: Int) {
+        if (id == 0) return
+        val d = icons.getOrPut(id) { ContextCompat.getDrawable(context, id)?.mutate() } ?: return
+        d.setTint(tint)
+        d.setBounds((x - half).toInt(), (y - half).toInt(), (x + half).toInt(), (y + half).toInt())
+        d.draw(canvas)
+    }
+
+    /** Below its circle of [r], or else above or beside it. */
+    private fun name(canvas: Canvas, text: String, x: Float, y: Float, r: Float, ink: Int, paper: Int, must: Boolean = false) {
+        val half = label.measureText(text) / 2 + context.dp(3)
+        val high = label.descent() - label.ascent()
+        val gap = context.dp(3)
         // Kept readable at the edge, but only while its spot is in view.
         val at = if (x in 0f..width.toFloat()) x.coerceIn(half, (width - half).coerceAtLeast(half)) else x
-        halo(canvas, text, at, top - label.ascent(), ink, paper)
+        val spaces = listOf(at to y + r + gap, at to y - r - gap - high, x + r + gap + half to y - high / 2, x - r - gap - half to y - high / 2)
+            .map { (cx, top) -> RectF(cx - half, top, cx + half, top + high) }
+        val free = spaces.filterIndexed { i, s -> (i < 2 || s.left >= 0 && s.right <= width) && taken.none { RectF.intersects(it, s) } }.firstOrNull() ?: if (must) spaces[0] else return
+        taken += free
+        halo(canvas, text, free.centerX(), free.top - label.ascent(), ink, paper)
     }
 
     /** Letters with a light rim, so they can be read on any street. */

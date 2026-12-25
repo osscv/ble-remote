@@ -321,7 +321,7 @@ For Outlook, turn on *Sync calendars* in the Outlook app.
 - **Training log**: how it felt, labels such as *Finished* or *Too strong* or your own, and notes. **Add a training**
   records one the app did not play.
 - **Report**: week, month, year or everything. When, how strong, on what, how it felt, and what goes together.
-  Make a **report card** to save or share.
+  Make a **report card** to save or share. **Where** shows how much was indoors, outdoors and on the way.
 - **Find sessions**: by words, device, place, time, level, feeling or label. What it found can be exported as a table.
 
 You can switch recording off in Settings.
@@ -338,8 +338,25 @@ You can switch recording off in Settings.
 **Places** such as home, work or outdoors have their own limits: a highest level, a time, and *quiet* when others are around.
 Set where they are, by being there or by tapping the map, and the app picks the right one when you open it. Or choose yourself.
 
-**Street map and privacy**: your spots and walks are never sent. The street pictures are loaded only while a map is open; their server sees your
-internet address and which area you look at. Under **Street map** you can switch them off, or enter another map server, for example your own.
+### Places and ways
+
+**Map → Places and ways** labels things by itself once remembering is on:
+
+- **What a place is**: home, work, café, restaurant, mall, shop, park, station and more. The app goes by the map, by the times you are
+  there, and by your answers, and says which of them it was.
+- **It learns.** Now and then it asks *What is this place?* One tap is enough. Tap any place to correct it, name it, or say whether you
+  are indoors there. Each answer also improves the guesses for other places. **Forget this answer** takes it back.
+- **Usual ways** are recognised when you take them again, also the other way round, and get names such as *Home → Work* or *Run in the
+  morning*. Walk, run, bike and car are told apart by speed. Tap a way to rename or correct it.
+- **Statistics**: how much was indoors, outdoors and on the way, through the day and by kind of place, what plays there, how it felt,
+  and where it felt best. Tap a kind of place to see its sessions.
+
+These are guesses. On a rounded spot in a busy street the app can take the shop next door for the café.
+
+**Street map and privacy**: your spots and walks are never sent. The street pictures are loaded only while a map is open. To recognise places, the
+app loads the map data of the whole area, about 2 km wide, and looks your spot up on the phone; it also does that when a session starts, if
+remembering is on. The server sees your internet address and which area it is. Under **Street map** you can switch both off, or enter other
+servers, for example your own.
 
 ## Your data
 
@@ -384,7 +401,7 @@ Asked for when you first use the feature. Say no to any of them and the rest sti
 | Permission | Why |
 |---|---|
 | Nearby devices | Sending to and finding your device |
-| Location | The map and automatic places. On Android 8–11 also to search for Bluetooth devices, where the system requires it. |
+| Location | The map, automatic places, and recognising places and ways. On Android 8–11 also to search for Bluetooth devices, where the system requires it. |
 | Notifications | Status with a Stop button |
 | Microphone | Sound, voice, noise start, guide, calls |
 | Camera | Guide, live control, calls |

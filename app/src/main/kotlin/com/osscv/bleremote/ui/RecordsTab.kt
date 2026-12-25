@@ -110,7 +110,7 @@ class RecordsTab(private val activity: MainActivity, private val gate: CommandGa
         content.tiles(
             Tile(R.drawable.ic_chart, activity.getString(R.string.report_title), activity.getString(R.string.tile_report), Hue.LILAC) { activity.startActivity(Intent(activity, ReportActivity::class.java)) },
             Tile(R.drawable.ic_search, activity.getString(R.string.find_title), activity.getString(R.string.tile_find), Hue.MINT) { FindActivity.open(activity, RecordFilter()) },
-            Tile(R.drawable.ic_place, activity.getString(R.string.map_title), activity.getString(R.string.tile_map), Hue.SAND) { MapActivity.open(activity, null) },
+            Tile(R.drawable.ic_place, activity.getString(R.string.map_title), activity.getString(R.string.tile_map), Hue.SAND) { MapActivity.open(activity, null as String?) },
             Tile(R.drawable.ic_calendar, activity.getString(R.string.planner_title), activity.getString(R.string.tile_planner), Hue.ROSE) { activity.startActivity(Intent(activity, PlannerActivity::class.java)) },
             top = 14,
         )

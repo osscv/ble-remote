@@ -13,6 +13,7 @@ import com.osscv.bleremote.core.Durations
 import com.osscv.bleremote.core.Geo
 import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.SessionRecord
+import com.osscv.bleremote.core.Setting
 import com.osscv.bleremote.core.Timeline
 import com.osscv.bleremote.core.TimelineSegment
 import com.osscv.bleremote.data.Prefs
@@ -96,6 +97,9 @@ class SessionSheet(private val activity: BaseActivity, private val gate: Command
     fun show(r: SessionRecord) {
         val dialog = BottomSheetDialog(activity)
         val program = r.toProgram()
+        val book = WhereLook.book(activity)
+        val where = book.of(r)
+        val way = book.way(r)
         dialog.setContentView(
             NestedScrollView(activity).apply { addView(activity.column(24) {
                 text(r.title.ifBlank { context.getString(R.string.records_untitled) }, M.attr.textAppearanceHeadlineSmall)
@@ -110,6 +114,9 @@ class SessionSheet(private val activity: BaseActivity, private val gate: Command
                     (context.getString(R.string.records_origin) to r.origin.label).takeIf { r.origin != Origin.OTHER },
                     (context.getString(R.string.records_devices) to r.devices.mapNotNull { UserStore.get(context).deviceName(it) }.joinToString(", ")).takeIf { r.devices.isNotEmpty() },
                     (context.getString(R.string.records_place) to r.place).takeIf { r.place.isNotBlank() },
+                    (context.getString(R.string.records_kind) to (where.spot?.name?.let { "$it · " }.orEmpty() + where.kind?.label)).takeIf { where.kind?.label.let { it != null && it != r.place } },
+                    (context.getString(R.string.records_setting) to where.setting.label).takeIf { where.setting != Setting.UNKNOWN },
+                    way?.let { context.getString(R.string.records_way) to "${WhereLook.name(context, it)} · ${it.move.label}" },
                     (context.getString(R.string.records_walked) to Geo.metres(r.meters)).takeIf { r.meters >= 50 },
                     (context.getString(R.string.records_tasks) to "${r.tasksDone} / ${r.tasksGiven}").takeIf { r.tasksGiven > 0 },
                 )

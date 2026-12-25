@@ -70,6 +70,11 @@ data class SessionRecord(
     /** The way walked meanwhile, as [Geo.encode] writes it, and its length. */
     val track: String = "",
     val meters: Int = 0,
+    /** Seconds of it in motion. */
+    val moving: Int = 0,
+    /** What the map showed where it started ([PlaceKind.key]), and whether that was in a building. */
+    val kind: String = "",
+    val inside: Boolean? = null,
     /** What started it. */
     val origin: Origin = Origin.OTHER,
     /** Ids of the devices it played on (see [DeviceBook]). */
@@ -82,7 +87,10 @@ data class SessionRecord(
 
     val located: Boolean get() = spot != null || track.isNotEmpty()
 
-    fun withoutLocation() = if (located) copy(spot = null, track = "") else this
+    fun withoutLocation() = if (located || kind.isNotEmpty() || inside != null) copy(spot = null, track = "", kind = "", inside = null) else this
+
+    /** Where [other] was, with everything else as it is here. */
+    fun locatedAs(other: SessionRecord) = copy(spot = other.spot, track = other.track, kind = other.kind, inside = other.inside)
 
     /** The session as a program that can be played again, or null if there is nothing to replay. */
     fun toProgram(): ProgramSpec.Custom? =

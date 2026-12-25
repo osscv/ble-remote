@@ -66,6 +66,9 @@ data class UserData(
     val skills: List<Skill> = emptyList(),
     val rules: List<Rule> = emptyList(),
     val devices: List<KnownDevice> = emptyList(),
+    /** What the person said about spots and ways; goes with the locations. */
+    val spotLabels: List<SpotLabel> = emptyList(),
+    val wayLabels: List<WayLabel> = emptyList(),
     /** Deleted things and when, so they do not come back from another device. */
     val deleted: Map<String, Long> = emptyMap(),
 ) {
@@ -80,7 +83,7 @@ data class UserData(
         DataKind.NAMES -> modeNames.size
         DataKind.SKILLS -> skills.count { !it.builtIn || it.changedAt > 0 } + rules.size
         DataKind.DEVICES -> devices.size
-        DataKind.LOCATIONS -> records.count { it.located } + places.count { it.spot != null }
+        DataKind.LOCATIONS -> records.count { it.located } + places.count { it.spot != null } + spotLabels.size + wayLabels.size
     }
 
     fun only(kinds: Set<DataKind>): UserData = UserData(
@@ -99,6 +102,8 @@ data class UserData(
         skills = if (DataKind.SKILLS in kinds) skills else emptyList(),
         rules = if (DataKind.SKILLS in kinds) rules else emptyList(),
         devices = if (DataKind.DEVICES in kinds) devices else emptyList(),
+        spotLabels = if (DataKind.LOCATIONS in kinds) spotLabels else emptyList(),
+        wayLabels = if (DataKind.LOCATIONS in kinds) wayLabels else emptyList(),
         deleted = deleted.filterKeys { key -> kinds.any { key.startsWith(prefix(it)) } },
     )
 
@@ -127,6 +132,8 @@ data class UserData(
             skills = skills.keep(DataKind.SKILLS, { it.id }) { all },
             rules = rules.keep(DataKind.SKILLS, { it.id }) { all },
             devices = devices.keep(DataKind.DEVICES, { it.id }) { all },
+            spotLabels = spotLabels.keep(DataKind.LOCATIONS, { it.id }) { all },
+            wayLabels = wayLabels.keep(DataKind.LOCATIONS, { it.id }) { all },
             modeNames = if (DataKind.NAMES in kinds && all) emptyMap() else modeNames,
             modeNamesAt = if (DataKind.NAMES in kinds && all) now else modeNamesAt,
             favourites = if (DataKind.PROGRAMS in kinds && all) favourites.filterNot { it.startsWith("preset:") } else favourites,
@@ -165,6 +172,8 @@ data class UserData(
                     skills = back(DataKind.SKILLS, backup.skills, { it.id }) { it.copy(changedAt = now) },
                     rules = back(DataKind.SKILLS, backup.rules, { it.id }) { it.copy(changedAt = now) },
                     devices = back(DataKind.DEVICES, backup.devices, { it.id }) { it.copy(changedAt = now) },
+                    spotLabels = back(DataKind.LOCATIONS, backup.spotLabels, { it.id }) { it.copy(changedAt = now) },
+                    wayLabels = back(DataKind.LOCATIONS, backup.wayLabels, { it.id }) { it.copy(changedAt = now) },
                     modeNamesAt = if (backup.modeNames.isNotEmpty() && here.modeNames.isEmpty()) now else backup.modeNamesAt,
                     favouritesAt = if (backup.favourites.isNotEmpty() && here.favourites.isEmpty()) now else backup.favouritesAt,
                     deleted = emptyMap(),
@@ -181,7 +190,7 @@ data class UserData(
             val records = mine.records.associateBy { it.id }
             val places = mine.places.associateBy { it.id }
             return both.copy(
-                records = both.records.map { r -> records[r.id]?.let { r.copy(spot = it.spot, track = it.track) } ?: r.withoutLocation() },
+                records = both.records.map { r -> records[r.id]?.let { r.locatedAs(it) } ?: r.withoutLocation() },
                 places = both.places.map { p -> p.copy(spot = places[p.id]?.spot) },
             )
         }
@@ -203,7 +212,7 @@ data class UserData(
                 savedAt = maxOf(a.savedAt, b.savedAt),
                 records = join(DataKind.RECORDS, a.records, b.records, { it.id }, { maxOf(it.changedAt, it.startedAt) }, { it.toString() })
                     // A file made without locations does not take away the ones that are here.
-                    .map { r -> if (r.located) r else located[r.id]?.takeIf { it.changedAt >= r.changedAt }?.let { r.copy(spot = it.spot, track = it.track) } ?: r }
+                    .map { r -> if (r.located) r else located[r.id]?.takeIf { it.changedAt >= r.changedAt }?.let(r::locatedAs) ?: r }
                     .sortedWith(compareByDescending<SessionRecord> { it.startedAt }.thenBy { it.id }),
                 chats = join(DataKind.CHATS, a.chats, b.chats, { it.id }, { it.changedAt }, { it.toString() }).sortedWith(compareByDescending<Chat> { it.changedAt }.thenBy { it.id }),
                 memory = join(DataKind.MEMORY, a.memory, b.memory, { it.id }, { it.at }, { it.toString() }).sortedWith(compareByDescending<MemoryNote> { it.at }.thenBy { it.id }),
@@ -214,6 +223,8 @@ data class UserData(
                 skills = join(DataKind.SKILLS, a.skills, b.skills, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
                 rules = join(DataKind.SKILLS, a.rules, b.rules, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
                 devices = join(DataKind.DEVICES, a.devices, b.devices, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
+                spotLabels = join(DataKind.LOCATIONS, a.spotLabels, b.spotLabels, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
+                wayLabels = join(DataKind.LOCATIONS, a.wayLabels, b.wayLabels, { it.id }, { it.changedAt }, { it.toString() }).sortedBy { it.id },
                 modeNames = names.modeNames,
                 modeNamesAt = names.modeNamesAt,
                 favourites = stars.favourites,
@@ -286,6 +297,8 @@ object DataFile {
                 skills = data.skills.map { it.tidy() }.filter { it.name.isNotBlank() },
                 rules = data.rules.map { it.copy(text = it.text.trim().take(Rule.MAX_TEXT)) }.filter { it.text.isNotEmpty() }.take(Rule.MAX),
                 devices = data.devices.map { it.copy(name = it.name.trim().take(KnownDevice.MAX_NAME)) }.filter { it.name.isNotEmpty() },
+                spotLabels = WhereLabels.checkSpots(data.spotLabels),
+                wayLabels = WhereLabels.checkWays(data.wayLabels),
                 modeNames = data.modeNames.filterKeys { it in 1..Command.MODE_COUNT }.mapValues { it.value.trim().take(ModeNames.MAX_LENGTH) }.filterValues { it.isNotEmpty() },
                 favourites = Favourites.encode(Favourites.decode(data.favourites)),
             ),

@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
  * a few at a time, and [close] ends it. Main thread, except where noted.
  */
 class StreetTiles(context: Context, val source: String) {
-    private val cache = TileCache(UserStore.mapFolder(context), source, "BLE-Remote/${version(context)} (Android)")
+    private val cache = TileCache(UserStore.mapFolder(context), source, agent(context))
     private val memory = object : LruCache<MapTile, Bitmap>(24_000_000) {
         override fun sizeOf(key: MapTile, value: Bitmap) = value.byteCount
     }
@@ -101,6 +101,9 @@ class StreetTiles(context: Context, val source: String) {
     }
 
     companion object {
+        /** Names the app to map servers, as they ask for, and nothing about the person. */
+        fun agent(context: Context) = "BLE-Remote/${version(context)} (Android)"
+
         private fun version(context: Context) = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1"
 
         const val RETRY_MS = 20_000L

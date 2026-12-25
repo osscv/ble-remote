@@ -32,6 +32,7 @@ import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.control.Tune
 import com.osscv.bleremote.core.AdvertisingFormat
 import com.osscv.bleremote.core.AutoTrigger
+import com.osscv.bleremote.core.Around
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.DeviceId
 import com.osscv.bleremote.core.DeviceKind
@@ -61,6 +62,7 @@ import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.remoteController
 import com.osscv.bleremote.sense.LocationUse
 import com.osscv.bleremote.sense.WalkTracker
+import com.osscv.bleremote.sense.PlaceFinder
 import com.osscv.bleremote.sense.Whereabouts
 import com.osscv.bleremote.share.SharedSession
 import java.util.UUID
@@ -129,6 +131,9 @@ class RunService : Service() {
     private var origin = Origin.OTHER
     private var spot: GeoPoint? = null
     private var walk: WalkTracker? = null
+
+    /** What the map shows where the session started. */
+    private var around: Around? = null
     private val devicesUsed = linkedSetOf<String>()
     private var guard: GuardWatch? = null
 
@@ -451,7 +456,8 @@ class RunService : Service() {
             RecordStore.get(this).add(
                 it.copy(
                     place = UserStore.get(this).place.name, origin = origin, devices = devicesUsed.toList(),
-                    spot = spot, track = walk?.track.orEmpty(), meters = walk?.metres ?: 0,
+                    spot = spot, track = walk?.track.orEmpty(), meters = walk?.metres ?: 0, moving = walk?.seconds ?: 0,
+                    kind = around?.best?.key.orEmpty(), inside = around?.inside,
                 ),
             )
         }
@@ -480,11 +486,18 @@ class RunService : Service() {
 
     private fun startLocating() {
         spot = null
+        around = null
         walk?.stop()
         walk = null
         if (!locating) return
         // Saved as roughly where (about 100 m) from the start on.
-        Whereabouts.once(this) { if (meter != null) spot = it?.rounded(3) }
+        val session = meter
+        Whereabouts.once(this) { at ->
+            if (at == null || session == null || meter !== session) return@once
+            spot = at.rounded(3)
+            // Looked up with the exact position, of which only "a café, indoors" is kept.
+            PlaceFinder.get(this).look(at) { if (meter === session) around = it }
+        }
         if (prefs.locationUse == LocationUse.WALKS) walk = WalkTracker(this).also { it.start() }
     }
 

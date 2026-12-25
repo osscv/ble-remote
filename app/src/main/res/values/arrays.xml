@@ -32,13 +32,13 @@
         <item>Ace</item>
     </string-array>
     <string-array name="legal_points">
-        <item>By downloading and using this app you agree to the terms and the privacy policy.</item>
+        <item>By downloading and using this app you agree to the terms, the disclaimer and the privacy policy.</item>
         <item>It is a hobby project, made for fun and to learn how Bluetooth Low Energy works. It is not commercial and not made to get around anything.</item>
         <item>For adults only. Follow the law, the local rules and the age limits where you are.</item>
         <item>Only for yourself, or with an adult who freely agrees. Never force or pressure anyone.</item>
         <item>You control the use yourself and are responsible for it; the developers are not, as far as the law allows.</item>
-        <item>Stop when something hurts or feels wrong. Keep the device\'s own switch in reach. The AI can be wrong and gives no medical advice.</item>
-        <item>Nothing goes to the developers: no account, no tracking, no statistics. What you make stays on this device unless you share, sync or connect something yourself.</item>
+        <item>Stop when something hurts or feels wrong. Keep the device\'s own switch in reach. It comes without any warranty and is not a medical product. The AI and all guesses can be wrong.</item>
+        <item>Nothing goes to the developers: no account, no tracking, no statistics. What you make stays on this device unless you share, sync or connect something yourself. Maps are loaded from OpenStreetMap, which sees the area but not your spots.</item>
     </string-array>
     <string-array name="wheel_ideas">
         <item>Yes or no|Yes,No,Maybe</item>

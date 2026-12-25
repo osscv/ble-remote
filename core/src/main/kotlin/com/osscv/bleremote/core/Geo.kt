@@ -94,8 +94,12 @@ class WalkMeter {
     private val points = mutableListOf<GeoPoint>()
     private var lastMs = 0L
     private var total = 0.0
+    private var movingMs = 0L
 
     val metres: Int get() = total.roundToInt()
+
+    /** How long the person was on the move, without the stops. */
+    val seconds: Int get() = (movingMs / 1_000).toInt()
     val first: GeoPoint? get() = points.firstOrNull()
     val track: List<GeoPoint> get() = points.toList()
 
@@ -112,32 +116,58 @@ class WalkMeter {
         // Faster than 40 m/s is a wrong fix, not a walk.
         if (d / ((nowMs - lastMs).coerceAtLeast(1) / 1_000.0) > 40) return
         total += d
+        // A longer gap was a stop; only as long as the stretch takes at a walk counts.
+        movingMs += minOf(nowMs - lastMs, (d / SLOWEST * 1_000).toLong())
         points += p
         lastMs = nowMs
         if (points.size > 2_000) Geo.simplify(points, 15.0).let { points.clear(); points += it }
+    }
+
+    private companion object {
+        /** Metres in a second, at a stroll. */
+        const val SLOWEST = 0.8
     }
 }
 
 /** Sessions that happened around the same spot. */
 data class Spot(val name: String?, val center: GeoPoint, val sessions: Int, val minutes: Float, val feeling: Float?, val meters: Int) {
-    companion object {
-        private const val SAME = 250.0
 
-        /** Named after the person's own places where they fit; the rest is grouped by nearness. */
-        fun of(records: List<SessionRecord>, places: List<PlaceMode>): List<Spot> {
-            class Group(val name: String?, val center: GeoPoint, val records: MutableList<SessionRecord> = mutableListOf())
+    /** The sessions of one spot, and the person's own place or label it belongs to. */
+    class Group(val center: GeoPoint, val place: PlaceMode?, val label: SpotLabel?, val records: MutableList<SessionRecord> = mutableListOf()) {
+        fun spot(): Spot = of(label?.name?.ifBlank { null } ?: place?.name, center, records)
+    }
+
+    companion object {
+        /** Spots are kept to about 100 m, so two sessions at the same place can be this far apart. */
+        const val SAME = 150.0
+
+        /** By what the person said first, then by their own places; the rest is grouped by nearness. */
+        fun group(records: List<SessionRecord>, places: List<PlaceMode>, labels: List<SpotLabel> = emptyList()): List<Group> {
             val groups = mutableListOf<Group>()
+            // Spots are rounded, so many sessions share exactly one.
+            val found = HashMap<GeoPoint, Group>()
             for (r in records) {
                 val p = r.spot ?: continue
-                val place = Places.at(places, p)
-                val g = if (place != null) groups.firstOrNull { it.name == place.name } ?: Group(place.name, place.spot!!).also { groups += it }
-                else groups.filter { it.name == null }.minByOrNull { Geo.distance(it.center, p) }?.takeIf { Geo.distance(it.center, p) <= SAME } ?: Group(null, p).also { groups += it }
-                g.records += r
+                found[p]?.let { it.records += r } ?: run { found[p] = find(p, groups, places, labels).also { it.records += r } }
             }
-            return groups.map { g ->
-                val rated = g.records.filter { it.feeling > 0 }
-                Spot(g.name, g.center, g.records.size, g.records.sumOf { it.activeSeconds } / 60f, rated.takeIf { it.isNotEmpty() }?.map { it.feeling }?.average()?.toFloat(), g.records.sumOf { it.meters })
-            }.sortedByDescending { it.sessions }
+            return groups
         }
+
+        private fun find(p: GeoPoint, groups: MutableList<Group>, places: List<PlaceMode>, labels: List<SpotLabel>): Group {
+            val label = labels.map { it to Geo.distance(it.spot, p) }.filter { it.second <= SAME }.minByOrNull { it.second }?.first
+            val place = if (label == null) Places.at(places, p) else null
+            return when {
+                label != null -> groups.firstOrNull { it.label == label } ?: Group(label.spot, null, label).also { groups += it }
+                place != null -> groups.firstOrNull { it.place == place } ?: Group(place.spot!!, place, null).also { groups += it }
+                else -> groups.filter { it.label == null && it.place == null }.minByOrNull { Geo.distance(it.center, p) }?.takeIf { Geo.distance(it.center, p) <= SAME } ?: Group(p, null, null).also { groups += it }
+            }
+        }
+
+        fun of(name: String?, center: GeoPoint, records: List<SessionRecord>): Spot {
+            val rated = records.filter { it.feeling > 0 }
+            return Spot(name, center, records.size, records.sumOf { it.activeSeconds } / 60f, rated.takeIf { it.isNotEmpty() }?.map { it.feeling }?.average()?.toFloat(), records.sumOf { it.meters })
+        }
+
+        fun of(records: List<SessionRecord>, places: List<PlaceMode>): List<Spot> = group(records, places).map { it.spot() }.sortedByDescending { it.sessions }
     }
 }

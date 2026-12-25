@@ -16,6 +16,7 @@ import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.Favourites
 import com.osscv.bleremote.core.GuardSettings
 import com.osscv.bleremote.core.MapSource
+import com.osscv.bleremote.core.PlaceKinds
 import com.osscv.bleremote.core.ModeNames
 import com.osscv.bleremote.core.ModelJob
 import com.osscv.bleremote.core.OwnServer
@@ -368,6 +369,16 @@ class Prefs(private val context: Context) {
     var streets: Boolean
         get() = sp.getBoolean(KEY_STREETS, true)
         set(value) = sp.edit { putBoolean(KEY_STREETS, value) }
+
+    /** Works out what sort of place a spot is, with map data of the area. Only together with [streets]. */
+    var placeKinds: Boolean
+        get() = sp.getBoolean(KEY_PLACE_KINDS, true)
+        set(value) = sp.edit { putBoolean(KEY_PLACE_KINDS, value) }
+
+    /** Where that data comes from. */
+    var placeServer: String
+        get() = sp.getString(KEY_PLACE_SERVER, null)?.let(MapSource::parse) ?: PlaceKinds.OPEN_STREET_MAP
+        set(value) = sp.edit { putString(KEY_PLACE_SERVER, value) }
 
     /** Where they come from; OpenStreetMap unless the person chose another server. */
     var mapServer: String
@@ -735,6 +746,8 @@ class Prefs(private val context: Context) {
         private const val KEY_SYNCED_AT = "synced_at"
         private const val KEY_STREETS = "map_streets"
         private const val KEY_MAP_SERVER = "map_server"
+        private const val KEY_PLACE_KINDS = "place_kinds"
+        private const val KEY_PLACE_SERVER = "place_server"
         private const val KEY_TERMS = "terms_accepted"
         private const val KEY_MODE_NAMES_AT = "mode_names_at"
         private const val KEY_HF_TOKEN = "hf_token"

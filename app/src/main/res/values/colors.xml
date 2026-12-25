@@ -115,4 +115,9 @@
     <color name="look_tools">#5F6B7A</color>
     <color name="look_planner">#7A5AF0</color>
     <color name="look_books">#A0522D</color>
+
+    <!-- Indoors, outdoors, on the way: told apart by everyone, always with their names next to them -->
+    <color name="where_in">#6D45D6</color>
+    <color name="where_out">#2E9E6B</color>
+    <color name="where_way">#E8623F</color>
 </resources>
