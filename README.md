@@ -5,18 +5,18 @@
 # BLE Remote
 
 **A clean Android remote for Bluetooth LE devices.**<br>
-Touch it, draw it, talk to it, let an AI run it, or play together from anywhere.<br>
+Touch it, draw it, talk to it, let your own AI lead, or play together from anywhere.<br>
 Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 
 [![Latest release](https://img.shields.io/badge/release-latest-6D45D6?style=flat-square)](https://github.com/osscv/ble-remote/releases/latest)
 [![Downloads](https://img.shields.io/badge/download-APK-6D45D6?style=flat-square&logo=android&logoColor=white)](https://github.com/osscv/ble-remote/releases)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#install)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](docs/TECHNICAL.md)
-[![AI: on the phone or your own key](https://img.shields.io/badge/AI-on%20device%20%C2%B7%20your%20key-1F8A70?style=flat-square)](docs/GUIDE.md#ai-models)
+[![AI: on the phone or your own key](https://img.shields.io/badge/AI-on%20device%20%C2%B7%20your%20key-1F8A70?style=flat-square)](#ai)
 [![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey?style=flat-square)](#license)
 [![LINUX DO](https://img.shields.io/badge/LINUX-DO-F5B301?style=flat-square)](https://linux.do/)
 
-[Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Guide](docs/GUIDE.md) · [Technical](docs/TECHNICAL.md) · [Own server](server/README.md) · [Privacy](app/src/main/assets/PRIVACY.md) · [Terms](app/src/main/assets/TERMS.md) · [Disclaimer](app/src/main/assets/DISCLAIMER.md)
+[Features](#features) · [AI](#ai) · [Install](#install) · [Quick start](#quick-start) · [Guide](docs/GUIDE.md) · [Technical](docs/TECHNICAL.md) · [Own server](server/README.md) · [Privacy](app/src/main/assets/PRIVACY.md) · [Terms](app/src/main/assets/TERMS.md) · [Disclaimer](app/src/main/assets/DISCLAIMER.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screens-dark.png">
@@ -47,16 +47,6 @@ Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 | 🧭 **Autopilot** | Six styles that play by themselves. One of them learns what you like. |
 | 🎮 **No device?** | Use the phone's own vibration, or three small games. |
 
-**AI, if you want it**
-
-| | |
-|---|---|
-| 💬 **Assistant** | Say or type what you want. Many chats, continue any of them. |
-| 🤖 **Guide** | Asks how you feel, listens, notices nods and smiles, gives tasks, and adjusts. |
-| 🎭 **Characters** | Give it a name and a manner, your own rules, and skills it can learn from a file. |
-| 🧠 **Memory** | Remembers likes and habits. You see and change all of it. |
-| 🔌 **Your choice of model** | On the phone, on your own computer, or a service with your own key. Shows tokens and speed. |
-
 **Together**
 
 | | |
@@ -65,7 +55,7 @@ Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 | 🌍 **From anywhere** | Through [your own small server](server/README.md), locked end to end. With chat and video calls. |
 | 🔁 **One way or in sync** | They control you, or both devices play the same. |
 | 🙋 **Turns** | Several people or AI characters in a line, with names and the time left. |
-| 🛠️ **Another AI** | Assistants that speak MCP can play too, within your limits. |
+| 📤 **Share** | Pass on programs, waves, characters and chats as a file or a code. |
 
 **Plan and look back**
 
@@ -84,12 +74,49 @@ Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 | 🛑 **Auto-prevent** | Stops for calls, meetings or unplugged headphones, and does not start during them. |
 | 🚨 **Emergency off** | Hold STOP: everything ends, everyone is out, and the app closes. |
 | 🕶️ **Discreet** | Leaves the recent apps, with another icon and name if you like. |
-| 📤 **Your data** | Export, sync between your devices, or delete by day, month or all. |
+| 🗂️ **Your data** | Export, sync between your devices, or delete by day, month or all. |
 
 <div align="center">
 <img src="docs/more.png" alt="More screens of the app">
 <img src="docs/wide.png" alt="The app on a TV, and the control page in a browser on a PC">
 </div>
+
+## AI
+
+Optional, and everything works without it. Ask for something, let it lead a session, or let it play along.
+
+<div align="center">
+<img src="docs/ai.png" alt="The assistant making a program, the AI guide giving a task, skills and rules, and AI usage">
+</div>
+
+| | |
+|---|---|
+| 💬 **Assistant** | Makes programs from your words, changes them, sets alarms, finds functions and answers questions about your sessions. Keep many chats and continue any of them. |
+| 🤖 **Guide** | Leads a session: asks how you feel and what is around you, gives tasks the phone can check, and adjusts. Answer by tapping, typing, speaking, nodding or shaking your head. |
+| 🙂 **Mood** | Guesses from your words, voice and expression whether you are tired, bored or excited, and reacts. Say so when it is wrong. |
+| 🎭 **Characters** | Four to start with, or your own with a name, a manner and a description. Call it by name and it answers. |
+| 🎓 **Skills** | Teach it something new with a `SKILL.md` file or a few lines of your own. |
+| 📏 **Rules** | *Never above 5, at most 20 minutes, ask me first*: for everything, one chat or one character. The app enforces these three itself. |
+| 🧠 **Memory** | Remembers likes and habits, and knows your past sessions. You see, change or delete all of it. |
+| 🙋 **Plays along** | AI characters join the line with other people and take their turn, each in its own style. |
+| 🛠️ **Other assistants** | Any AI that speaks MCP can control the app too, within the limits you set. |
+| 📈 **Usage** | Tokens, time and speed under every answer, and added up by model, job and day. |
+
+**Just say or type it**
+
+> "Slow waves for 20 minutes" · "a bit softer" · "Wake me at 7:00 on weekdays" · "Rename mode 3 to Pulse" ·
+> "I love slow waves" · "How was my week?"
+
+**Choose where it runs**
+
+| | Models | Good to know |
+|---|---|---|
+| 📱 **On the phone** | Qwen, Gemma, MiniCPM and DeepSeek, from 343 MB. Several at once, each for what it does best | Private, and works offline after the download |
+| 💻 **On your computer** | Any model in Ollama, LM Studio, KoboldCpp or llama.cpp | For large or specialised ones, on your own network |
+| 🔑 **With your own key** | OpenAI, Anthropic, Gemini, OpenRouter, Groq, DeepSeek, GLM, Qwen, Mistral, Kimi, xAI, Together AI, or any compatible server | You pay the service directly, and it gets what you write |
+
+The AI only proposes. Your highest level, auto-stop and STOP always come first, whatever it answers.
+[How the models did in our own test](docs/GUIDE.md#ai-models) · [Guide to the AI](docs/GUIDE.md#ai-guide)
 
 ## Install
 
