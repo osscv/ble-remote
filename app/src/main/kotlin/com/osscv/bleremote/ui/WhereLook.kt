@@ -93,6 +93,9 @@ object WhereLook {
         return if (full) context.getString(long, kind) else context.getString(short)
     }
 
+    /** The same at the start of a line. */
+    fun reasonFirst(context: Context, s: SpotInfo, full: Boolean = s.name != null) = reason(context, s, full).replaceFirstChar { it.uppercase() }
+
     fun name(context: Context, w: Way): String {
         w.label?.name?.takeIf { it.isNotBlank() }?.let { return it }
         val from = w.from?.let { name(context, it) }

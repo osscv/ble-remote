@@ -102,7 +102,7 @@ class WhereActivity : ScreenActivity(R.string.where_title) {
             val used = listOfNotNull(resources.getQuantityString(R.plurals.records_count, s.records.size, s.records.size), part?.label).joinToString(", ")
             row(
                 WhereLook.icon(s.kind), s.kind?.let { getString(R.string.where_is_it, WhereLook.name(context, s), it.label).takeIf { _ -> s.name != null } ?: getString(R.string.where_is_kind, it.label) } ?: getString(R.string.where_what),
-                "$used. ${WhereLook.reason(context, s).replaceFirstChar { it.uppercase() }}.", skip,
+                "$used. ${WhereLook.reasonFirst(context, s)}.", skip,
             ).onTint()
             fun said(kind: PlaceKind) {
                 WhereSheets.answer(context, s, kind)

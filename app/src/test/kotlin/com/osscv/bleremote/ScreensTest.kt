@@ -111,8 +111,12 @@ class ScreensTest {
         prefs.appLockEnabled = true
         // Another test may have left it open.
         com.osscv.bleremote.security.AppLock.lock()
+        // Robolectric's phone has a fingerprint reader unless told otherwise.
+        org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowBiometricManager>(
+            app.getSystemService(android.hardware.biometrics.BiometricManager::class.java),
+        ).setCanAuthenticate(false)
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        // Robolectric has no screen lock, so the lock cannot work and is switched off.
+        // Without a screen lock the app lock cannot work, so it is switched off and nobody is locked out.
         assertFalse(prefs.appLockEnabled)
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.mode_grid).visibility)
     }
@@ -299,14 +303,16 @@ class ScreensTest {
         try {
             val activity = Robolectric.buildActivity(com.osscv.bleremote.ui.WhereActivity::class.java).setup().get()
             fun texts() = descendants(activity.window.decorView).filterIsInstance<android.widget.TextView>()
-            assertTrue(texts().any { it.text.toString() == app.getString(R.string.where_mostly, "Indoors", 100) })
+            // Numbers are tied to their units with a space that does not break.
+            fun shown() = texts().map { it.text.toString().replace('\u00A0', ' ') }
+            assertTrue(shown().toString(), app.getString(R.string.where_mostly, "Indoors", 100) in shown())
             // Whatever it asks about, the first answer offered is taken and kept.
             assertTrue(store.spotLabels.value.isEmpty())
             val labels = com.osscv.bleremote.core.PlaceKind.entries.map { it.label }
             val answer = texts().first { it.isClickable && it.text.toString() in labels }
             answer.performClick()
             assertEquals(answer.text.toString(), store.spotLabels.value.single().place.label)
-            assertTrue(texts().any { app.resources.getQuantityString(R.plurals.where_learned, 1, 1) in it.text })
+            assertTrue(shown().toString(), shown().any { app.resources.getQuantityString(R.plurals.where_learned, 1, 1) in it })
             // What was said goes with the locations, the sessions stay.
             store.clear(setOf(com.osscv.bleremote.core.DataKind.LOCATIONS), null, null)
             assertTrue(store.spotLabels.value.isEmpty())

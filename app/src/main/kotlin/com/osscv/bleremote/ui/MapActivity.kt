@@ -216,7 +216,7 @@ class MapActivity : ScreenActivity(R.string.map_title) {
         val info = infos[s]
         val change = context.iconButton(R.drawable.ic_edit, getString(R.string.where_change)) { info?.let { WhereSheets.spot(this@MapActivity, it) { render() } } }
         val own = info == null || WhereSheets.isSaid(info) && info.label == null
-        row(WhereLook.icon(info?.kind), info?.let { WhereLook.name(context, it) } ?: name(s), info?.let { WhereLook.reason(context, it) }, if (own) null else change)
+        row(WhereLook.icon(info?.kind), info?.let { WhereLook.name(context, it) } ?: name(s), info?.let { WhereLook.reasonFirst(context, it) }, if (own) null else change)
         if (info?.kind != null && !WhereSheets.isSaid(info)) button(getString(R.string.where_right), R.drawable.ic_check, Kind.TEXT, top = 0) {
             WhereSheets.answer(context, info, info.kind!!)
             Toast.makeText(context, R.string.where_thanks, Toast.LENGTH_SHORT).show()

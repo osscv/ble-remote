@@ -1651,7 +1651,7 @@
     <string name="map_mistake_text">Tell OpenStreetMap, or fix it yourself</string>
     <string name="where_title">Places and ways</string>
     <string name="where_row">Indoors or out, kinds of place, usual ways</string>
-    <string name="where_unknown">Not sure yet what this is</string>
+    <string name="where_unknown">not sure yet what this is</string>
     <string name="where_by_map">%1$s, going by the map</string>
     <string name="where_by_times">%1$s, going by the times</string>
     <string name="where_by_answers">%1$s, learned from your answers</string>

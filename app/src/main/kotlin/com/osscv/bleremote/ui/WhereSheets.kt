@@ -36,7 +36,7 @@ object WhereSheets {
         val dialog = BottomSheetDialog(activity)
         dialog.show(activity) {
             text(s.name ?: context.getString(R.string.where_what), M.attr.textAppearanceHeadlineSmall)
-            soft(WhereLook.reason(context, s, full = true))
+            soft(WhereLook.reasonFirst(context, s, full = true))
             val kinds = (s.options + PlaceKind.entries).distinct()
             choice(kinds.map { it.label to it }, kind ?: PlaceKind.OTHER, top = 14) { kind = it }
             val name = field(context.getString(R.string.where_name), s.name.orEmpty(), PlaceKinds.MAX_NAME)
