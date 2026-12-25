@@ -76,7 +76,7 @@ Everything goes through `RemoteCommands`:
 | Call | Who uses it |
 |---|---|
 | `open(program)` → session id, or `start(…)` | A person tapped or said something, or an alarm went off |
-| `update(program, id)` | Whatever keeps sending: sensors, drawing, video, the guide, guests |
+| `update(program, id)` | Whatever keeps sending: sensors, drawing, video, the guide, autopilot, guests |
 | `stop()` | Anyone, any time |
 | `state` | Observing the session |
 
@@ -84,15 +84,56 @@ Everything goes through `RemoteCommands`:
 auto-stop or replaced. If Bluetooth is off when STOP is sent, the app owes it and sends it as soon
 as Bluetooth is back.
 
-## Wi-Fi control
+## Interruptions
 
-A small HTTP server (`LanServer`, port 8787) that runs only while switched on. It serves one
-self-contained page and a JSON API. Each guest gets a random token after entering the PIN; requests
-from other origins are refused. It is plain `http`, so use it only on a network you trust.
+`Guard` (in `core`) decides what an interruption means, `GuardWatch` (in `app`) notices it while something plays. Calls are
+recognised by the audio mode, so no phone permission is needed. Automatic starts and guests ask `Guard` first; during a call or a
+calendar event they are refused. After *Emergency off* nothing starts by itself until `quietUntil`.
 
-`LanClient` is the other side, used by **Control another phone**. It accepts only private IPv4
-addresses. `NearbyHost` and `NearbySearch` announce and find phones as `_bleremote._tcp` over mDNS;
-the announcement carries only the phone's model name and exists only while Wi-Fi control is on.
+## Playing together
+
+```
+browser page ─┐                       ┌─ LanServer (http, port 8787) ─┐
+app (Joined) ─┼─ same Wi-Fi ──────────┤                               ├─ HostApi ─ PartyRun ─ RemoteCommands
+AI (MCP) ─────┘                       └─ RelayHost (own server) ──────┘
+                 from anywhere: server/relay.mjs
+```
+
+- `HostApi` answers the same requests whichever way they come: join with the PIN, state, play, level, stop, chat, turns, call set-up.
+- `PartyRun` holds the rules between people: who may control, the line, chat and questions. It has no Android in it and is tested on its own.
+- Guests get a random token after entering the PIN. Requests from other origins are refused.
+- On the same Wi-Fi it is plain `http`. `NearbyHost` announces the phone as `_bleremote._tcp` over mDNS, with its model name only.
+
+**From anywhere.** The link is `https://server/#<key>`. The key is 32 random bytes and never reaches the server.
+
+| What | How |
+|---|---|
+| Room | First 16 bytes of `SHA-256("room\|" + key)`, base64url |
+| Message | base64url of a 12-byte nonce and AES-256-GCM |
+| Bound to a question | `ask\|room` as additional data; counter and client inside |
+| Bound to an answer | `reply\|room\|client\|counter` as additional data |
+
+So the server can drop messages, but not read, change, replay or swap them. The PIN is checked on the phone.
+
+**Calls** are WebRTC between two browsers, or the app's own page in a WebView. Only the set-up goes through `HostApi`.
+
+**MCP.** `McpServer` answers at `/mcp` with a bearer key. It speaks the stateless version 2026-07-28 and the older ones that begin with
+`initialize`. Its tools go through `PartyRun` like a guest, with their own highest level and longest time. `server/mcp-bridge.mjs` connects
+AI programs that start local servers, over Wi-Fi or through the link.
+
+## AI
+
+- `Brain` picks the engine: a model on the phone (LiteRT-LM or MediaPipe), a computer in the network, or a service with the person's key.
+- Every answer is parsed into a `ProgramSpec`, a guide step or an action, and checked in `core`. What does not parse is not used.
+- Rules with numbers (level, minutes, ask first) are applied to the result, not only written into the prompt.
+- `AiUsage` counts tokens and time per answer. Engines that do not report tokens are estimated from the text length and marked so.
+
+## Data
+
+- Records, chats, memory, programs, characters, skills, rules, places and devices are one `UserData`. `UserData.merge` brings two devices
+  together: the newer version wins, deleted things stay deleted, the order does not matter.
+- Backups and the sync file are JSON, with a password AES-256-GCM. `UserData.synced` never takes over or gives away locations.
+- Secrets are in `SecretStore`, encrypted with a key from the Android key store. Android's backup is switched off.
 
 ## Screens
 
@@ -104,21 +145,21 @@ the announcement carries only the phone's model name and exists only while Wi-Fi
 ## Project layout
 
 ```
-core/   Pure Kotlin, no Android, with the unit tests:
-        packets, programs, scenes, drivers, session gate, guide, assistant, voice commands,
-        alarms, records, sharing, Wi-Fi server, sound-to-level mapping, games
+core/     Pure Kotlin, no Android, with the unit tests: packets, programs, drivers, session gate, guide,
+          autopilot, assistant, prompts, records and reports, planner, sharing, playing together, MCP
 app/
   ble/        Advertising, and connections to connectable devices
-  control/    RemoteCommands, RemoteController, SessionStore
-  service/    RunService: plays programs, enforces auto-stop, owns the notification
-  schedule/   Alarms
-  sense/      Microphone, speech, camera, files, phone vibration
-  share/      Wi-Fi control
-  ai/         On-device model, own-key services, model downloads
-  data/       Settings, programs, activity, encrypted key
-  surfaces/   Tile and widget
+  control/    RemoteCommands, SessionStore, several points, autopilot, the situation (call, place, time)
+  service/    RunService: plays programs, enforces auto-stop, owns the notification; GuardWatch
+  schedule/   Alarms and plans
+  sense/      Microphone, speech, camera, location, files, phone vibration
+  share/      Playing together: as the host (SharedSession) and as the one who joins (Joined)
+  ai/         Models on the phone, services, downloads, the assistant
+  data/       Settings, records and other data, sync, secrets
+  surfaces/   Tile, widget, icon and name
   security/   App lock
   ui/         Screens
+server/   Relay for playing from anywhere and the MCP bridge. Node.js, no dependencies.
 ```
 
 ## Building and testing
@@ -126,6 +167,7 @@ app/
 ```
 ./gradlew :core:test               # unit tests (run by every build)
 ./gradlew assembleDebug            # one APK per processor in app/build/outputs/apk/debug/
+node --test server/                # the server and the MCP bridge
 ./gradlew :app:testDebugUnitTest   # Robolectric tests: run service and screens (not run in CI)
 ```
 
@@ -146,6 +188,6 @@ by hand. It runs the unit tests, builds the APKs and publishes them as a release
 
 ## Third-party parts
 
-MediaPipe (on-device models and face landmarks), including Google's `face_landmarker.task` model,
+MediaPipe and LiteRT-LM (on-device models, face landmarks), including Google's `face_landmarker.task` model,
 CameraX, Material Components and ZXing (QR codes), all under the Apache License 2.0. The typeface is
 Plus Jakarta Sans, under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/`).

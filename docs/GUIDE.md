@@ -2,17 +2,17 @@
 
 [← Back to the README](../README.md)
 
-**Contents**: [Home](#home) · [Your device](#your-device) · [Live control](#live-control) ·
-[AI guide](#ai-guide) · [Assistant](#assistant) · [Video and music](#video-and-music) ·
-[Games](#games) · [Scenes and programs](#scenes-and-programs) · [Automatic](#automatic) ·
-[Wi-Fi control](#wi-fi-control) · [TV, tablet and PC](#tv-tablet-and-pc) · [Activity](#activity) · [Sharing](#sharing) · [AI](#ai) ·
-[Settings](#settings) · [Permissions](#permissions) · [Troubleshooting](#troubleshooting)
+**Play**: [Home](#home) · [Your device](#your-device) · [Two at once](#two-at-once) · [Live control](#live-control) ·
+[Programs](#programs) · [Autopilot](#autopilot) · [Spin wheel](#spin-wheel) · [Video and music](#video-and-music) · [Games](#games)<br>
+**AI**: [Guide](#ai-guide) · [Assistant](#assistant) · [Characters, skills and rules](#characters-skills-and-rules) · [Models](#ai-models)<br>
+**Together**: [Play together](#play-together) · [From anywhere](#from-anywhere) · [Another AI](#another-ai) · [TV, tablet and PC](#tv-tablet-and-pc)<br>
+**Plan and look back**: [Automatic](#automatic) · [Planner](#planner) · [Activity](#activity) · [Map and places](#map-and-places) · [Your data](#your-data)<br>
+**Safety and help**: [Stopping](#stopping) · [Discreet](#discreet) · [Permissions](#permissions) · [Troubleshooting](#troubleshooting)
 
 The app has four tabs: **Home**, **Programs**, **Assistant** and **Activity**. What is playing
 shows at the top of all of them, STOP at the bottom. The gear opens the settings.
 
-**STOP** is calm while nothing plays, and turns into a large red button with a pulsing ring as
-soon as something does.
+Wherever you can type, the **microphone** in the field lets you speak instead.
 
 ## Home
 
@@ -20,15 +20,12 @@ soon as something does.
 - The **timer button** sets how long modes run and what happens next: stop, or pause and repeat.
 - The **player** at the top shows a live wave (played, now, coming next), the time left and
   the time until auto-stop.
+- **For you now** suggests something that fits the time, the place and what you usually like, and says why.
 - After a session, **How was it?** appears: one tap adds it to your [training log](#activity).
 
 ## Your device
 
-Tap the device card on Home.
-
-**Play on**: the device, this phone's vibration, or both.
-
-**Kind of device**
+Tap the device card on Home. **Play on** the device, this phone's vibration, or both.
 
 | Kind | How it works | What the app can tell you |
 |---|---|---|
@@ -36,17 +33,31 @@ Tap the device card on Home.
 | **Connectable** | Connects over Bluetooth. 26 families are supported. | Searching, connected, out of reach and, where the device reports it, its battery. |
 
 - For connectable devices, close their own app first: they accept one connection at a time.
-- The search shows devices the app knows. **Show others** lists the rest; the app cannot
-  control those.
-- If a connection drops during a session, the app keeps trying to reconnect. If you press STOP
-  meanwhile, the device is stopped as soon as it is reachable again.
+- The search shows devices the app knows. **Show others** lists the rest; the app cannot control those.
+- If a connection drops, the app keeps trying to reconnect. If you press STOP meanwhile, the device
+  is stopped as soon as it is reachable again.
+
+**Settings → My devices** lists every device you used. Give each a name and a note, and see when it was used,
+how long and how strong.
+
+## Two at once
+
+**Settings → Devices and points**
+
+- **A second device**: whatever you start plays on both. For each one choose *Same*, *Softer*, *Opposite*,
+  *Echo* (three seconds later), *Turns*, *Fixed* or *Off*, and its highest level.
+- **Separate parts**: devices with two channels, and some connectable ones with a second motor, get their
+  own level for each part.
+- A broadcast device gets the commands for its two parts in turn, so changes take up to a second.
+
+STOP always stops all of them.
 
 ## Live control
 
 | Source | How |
 |---|---|
 | **Touch** | Slide up for stronger. With **Hold to run**, lifting your finger stops. |
-| **Draw** | Draw a line; higher is stronger. Lift your finger and it plays on repeat. Can be saved as a program. |
+| **Draw** | Draw a line; higher is stronger. Lift your finger and it plays on repeat. Can be saved. |
 | **Tilt** | Tilt the phone towards you for stronger; flat pauses. |
 | **Sound** | Louder is stronger, silence pauses. Follows music and videos from any app, through the microphone. |
 | **Walk** | Faster steps are stronger; standing still pauses. |
@@ -54,8 +65,6 @@ Tap the device card on Home.
 
 Tilt, Sound, Walk and Voice begin only when you tap **Start**. **Record** saves what you do as
 a program. Leaving the screen ends the session.
-
-**Voice keywords**
 
 | Say | What it does |
 |---|---|
@@ -69,46 +78,34 @@ a program. Leaving the screen ends the session.
 
 STOP words always win over everything else in the sentence.
 
-## AI guide
+## Programs
 
-A session that responds to you. It asks how long and how to start, plays, checks in and adjusts.
-Answer by tapping, typing or speaking, or by nodding and shaking your head. **Less**, **Pause**
-and **More** are always there.
+- **Scenes**: 19 ready-made ones. Tap a card to make it softer or stronger, slower or faster,
+  and to set how long it plays. **Create a scene** makes new ones by style, length and variety.
+- **Your own**
 
-Before you start, choose what it may notice:
+| Kind | What it does |
+|---|---|
+| **Wave** | Drawn with your finger, from left to right. |
+| **Sequence** | Modes and pauses in a row, each with its own time. |
+| **Ramp** | Steps through a range of modes, then stops, holds or repeats. |
+| **Random** | Switches between the modes you pick at random times. |
 
-- **Voice**: answer by speaking.
-- **Camera**: nods, smiles, closed eyes and movement. Read on the phone, never saved or sent.
-- **Movement**: whether the phone moves.
-- **Speak aloud**: says its questions and tasks.
+Programs, waves, wheels, characters and chats can be shared as a file or, when short enough, as a code.
 
-**Tasks**: it can ask you to stay still, keep moving, stay quiet, look at the phone, close your
-eyes or hold a smile. The phone checks it and the bar fills up while you do.
+## Autopilot
 
-**Who leads**: the built-in guide, or your [AI](#ai) if you set one up. Less, Pause and Stop
-never wait for the AI. If its answer takes too long or cannot be used, the built-in guide takes over.
+Pick a style and it plays by itself: **Tease**, **Build**, **Waves**, **Surprise**, **Lazy** or
+**Learns you**. Tap **Less**, **Good**, **More**, **Boring** or **Too much** while it plays. It remembers that for next time,
+and shows what it learned. It starts low, rises one level at a time and never goes above your limit. You can lock the phone meanwhile.
 
-**Limits**
+## Spin wheel
 
-- It goes up only when you ask for more, by at most two levels at a time, unless you name a level.
-  A surprise goes up by at most one.
-- **Waves** swing up to two levels above and below the current level, so they reach higher than
-  the number shown.
-- After a pause it never continues higher than before.
-- If you don't answer, nothing changes. When the time is up it eases off and asks whether to go on.
+Spin one wheel or several: **what**, **how strong** and **how long** are put together. Nothing plays until you
+tap Play, unless you switch on **Play right away**.
 
-## Assistant
-
-One conversation for everything. For example:
-
-- "Slow waves for 20 minutes", then "stronger", "slower" or "longer"
-- "Surprise me for 10 minutes"
-- "Wake me at 7:00 on weekdays"
-- "Always stop after 30 minutes", "Rename mode 3 to Pulse"
-- "Open video", "How was my week?"
-
-It shows programs before they play, asks before it changes a setting, and most changes can be
-undone. It works without AI; with AI it understands freer wording and answers questions.
+**Your own wheels** can hold anything: programs, levels, times, names, dares. You set how likely each
+field is, its colour and what it plays.
 
 ## Video and music
 
@@ -129,37 +126,131 @@ whole file, then plays it with levels in sync.
 
 They run on the phone's vibration. In Steady hand the device can join in.
 
-## Scenes and programs
+## AI guide
 
-- **Scenes**: 19 ready-made programs. Tap a card to make it softer or stronger, slower or faster,
-  and to set how long it plays. **Create a scene** makes new ones by style, length and variety.
-- **Programs**: your own.
+A session that talks with you. It asks how you feel and what is around you, proposes something, plays, checks in
+and adjusts. Answer by tapping, typing or speaking, or by nodding and shaking your head. **Less**, **Pause**
+and **More** are always there.
 
-| Kind | What it does |
-|---|---|
-| **Sequence** | Modes and pauses in a row, each with its own time. |
-| **Ramp** | Steps through a range of modes, then stops, holds or repeats. |
-| **Random** | Switches between the modes you pick at random times. |
+**Before you start**
 
-## Automatic
+- **Your plan**: what you expect and how it should treat you, in your own words. For example: *start soft,
+  20 minutes, never above 6, tease me*.
+- **What it may notice**: your voice, the camera (nods, smiles, closed eyes, movement), whether the phone moves, and
+  your **mood**, guessed from words, loudness and expression. It can be wrong; just say so.
+- **Your guide**: the built-in one, or your [AI](#ai-models).
 
-**Alarms**: up to 20, each with a time, days (or once), what it plays, how long, a name, a
-**gentle start** (from Mode 1 upwards over 5 minutes) and the option to vibrate the phone as well.
-An alarm missed while the phone was off is reported, not played late.
+**Tasks**: it can ask you to stay still, keep moving, stay quiet, look at the phone, close your
+eyes or hold a smile. The phone checks it and the bar fills up while you do.
 
-**Start by itself**: on **noise** or **walking**. You set the sensitivity, what it plays, when it
-stops again and how long it keeps waiting. A notification shows while it waits, and STOP turns
-the waiting off too.
+**Limits**
 
-## Wi-Fi control
+- It goes up only when you ask for more, by at most two levels at a time, unless you name a level.
+  A surprise goes up by at most one.
+- **Waves** swing up to two levels above and below the current level.
+- After a pause it never continues higher than before.
+- If you don't answer, nothing changes. When the time is up it eases off and asks whether to go on.
+- Less, Pause and Stop never wait for the AI. If its answer takes too long, the built-in guide takes over.
 
-1. Switch it on and let the other person scan the QR code or open the address on the same Wi-Fi.
+## Assistant
+
+One conversation for everything. For example:
+
+- "Slow waves for 20 minutes", then "stronger", "slower" or "longer"
+- "Wake me at 7:00 on weekdays"
+- "Always stop after 30 minutes", "Rename mode 3 to Pulse"
+- "I love slow waves", "Call me Sam"
+- "How was my week?"
+
+It shows programs before they play, asks before it changes a setting, and most changes can be
+undone. It works without AI; with AI it understands freer wording and answers questions.
+
+- **Chats**: open, continue, rename, share or delete any earlier one.
+- **Memory**: your likes, dislikes and habits, so it gets to know you. See, change or delete all of it under
+  **AI → Memory**. A service with your own key only gets it if you allow that.
+- Under each answer you see the tokens, the time and the speed. **AI usage** adds it up by model, job and day.
+
+## Characters, skills and rules
+
+- **Characters** have a name, a manner (warm, playful, calm or coach) and a description in your words. While the
+  app listens, say the name and it answers. Each chat can have its own.
+- **Skills** teach the AI how to do something. Write one, or add a `SKILL.md` file. Only the text is used;
+  scripts are not run.
+- **Rules** are what it must keep to, everywhere, in one chat or with one character: *never above 5, at most 20 minutes,
+  always ask first*. The app itself enforces levels, minutes and asking first, whatever the AI answers.
+
+## AI models
+
+Optional. Everything works without AI.
+
+**On this phone**: private and offline after the download. We tried them on this app's own jobs, on a PC:
+
+| Model | Size | Phone memory | Understands requests | Makes programs | Leads a talk |
+|---|---|---|---|---|---|
+| **Qwen 3 · 0.6B** (best start) | 343 MB | 4 GB | 5 of 8 | 3 of 6 | 2 of 4 |
+| **Qwen 3 · 1.7B** (best all-rounder) | 977 MB | 6 GB | 7 of 8 | 4 of 6 | 2 of 4 |
+| **MiniCPM 5 · 1B** | 793 MB | 6 GB | 2 of 8 | 3 of 6 | 2 of 4 |
+| **DeepSeek R1 · 1.5B** (slow, thinks first) | 1.8 GB | 6 GB | 2 of 8 | 3 of 6 | – |
+| **Qwen 2.5 · 1.5B** (makes the best programs) | 1.6 GB | 6 GB | 4 of 8 | 5 of 6 | 0 of 4 |
+| **Gemma 4 · E2B** | 2.5 GB | 8 GB | not measured | | |
+| **Qwen 2.5 · 0.5B**, for 32-bit phones | 547 MB | 4 GB | not measured | | |
+| **Gemma 3 · 1B**, needs a Hugging Face account | 555 MB | 4 GB | not measured | | |
+
+You can also pick a `.litertlm` or `.task` file you have.
+
+**On your computer**: run any model, also large and specialised GGUF ones, with Ollama, LM Studio, KoboldCpp or
+llama.cpp. Choose **My computer**, the program, and enter the computer's address. The app shows how to let the phone in.
+
+**With your own key**: OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, DeepSeek, Z.ai (GLM), Alibaba Cloud (Qwen),
+Mistral, Moonshot (Kimi), xAI, Together AI, or any compatible server. Enter the key, tap **Load models**,
+search and choose. You pay that service directly.
+
+The AI only proposes. Every answer goes through the same checks as everything else.
+
+## Play together
+
+**Home → Play together**. Nobody can join until you switch it on.
+
+1. Turn it on and let the other person scan the code or open the address.
 2. They enter the 6-digit PIN. They need no app, only a browser.
-3. They can play modes, scenes and programs, change the level and stop.
+3. They can play, change the level and stop, chat with you and call you.
 
-Up to five people can join. You set the strongest level they can use. Your STOP puts them on hold
-until you allow them again, and you can remove anyone. After several wrong PINs, joining is
-locked for a while and the PIN changes.
+**What they can do**
+
+| Setting | Meaning |
+|---|---|
+| **One-way control** | They control your device. |
+| **Two-way sync** | Both devices play the same. Whoever joins with the app switches on *Play along* and sets their own highest level. |
+| **Only watch** | They see what plays and can chat. The only thing they can press is STOP. |
+| **Take turns** | One controls, the others wait in line. Everyone sees who is next and how long it takes. |
+| **Add an AI** | A character joins the line and plays in its own style. Add several and they play one after the other. |
+
+You set the strongest level for everyone. Your STOP puts everyone on hold until you allow them again, and you can
+remove anyone. After several wrong PINs, joining is locked for a while and the PIN changes.
+
+**Calls** go straight from device to device, with picture and sound or only sound. Leaving the call screen ends it.
+
+## From anywhere
+
+For people who are not on your Wi-Fi, messages pass through a small server that **you** run. There is no public one.
+It takes one command on a computer, a Raspberry Pi or a rented server: see [**Your own server**](../server/README.md).
+
+1. **Play together → From anywhere → Add a server**, then **Try it**. You can add several and switch.
+2. Turn Play together on, choose **From anywhere** and send the link.
+3. Tell them the PIN another way than the link.
+
+Everything is locked on one device and unlocked on the other, so the server cannot read it. **New link** makes the old one useless.
+
+## Another AI
+
+**Play together → Another AI** lets an assistant that speaks MCP see what plays, pick or make programs, change the level,
+chat and ask how you like it. It is off until you switch it on.
+
+- You set its highest level and longest time. **Ask me first** is on: it needs your yes before it starts something or goes stronger.
+- It cannot change settings, see places, or read your chats with your own AI.
+- STOP puts it on hold.
+- On the same Wi-Fi, give it the address and key from that screen. From elsewhere, use the
+  [bridge](../server/README.md#let-another-ai-control-it-from-anywhere).
 
 ## TV, tablet and PC
 
@@ -167,16 +258,14 @@ locked for a while and the PIN changes.
 |---|---|
 | **Tablet, Chromebook, phone held sideways** | The app switches to a wide layout: player, STOP and tabs on the left, content on the right. |
 | **Android TV** | Install the TV version; it appears among the TV's apps. Move with the arrow keys, a ring shows where you are. |
-| **Windows, Mac, Linux** | Open the address from [Wi-Fi control](#wi-fi-control) in a browser. No installation. |
+| **Windows, Mac, Linux** | Open the address from [Play together](#play-together) in a browser. No installation. |
 | **Windows, with an Android emulator** | Install the PC version in the emulator. Microsoft ended its own Windows Subsystem for Android in March 2025. |
 | **iPhone, iPad, other TVs** | The same browser page. |
 
 **Control another phone**: for devices that cannot send to yours themselves, usually TVs and
-emulators. On the phone, turn on Wi-Fi control. On the other device, open **Control another phone**
-(under Wi-Fi control, or right on Home if it has no Bluetooth), choose the phone and enter its PIN.
+emulators. On the phone, turn on Play together. On the other device, open **Control another phone**
+(under Play together, or right on Home if it has no Bluetooth), choose the phone or enter its address or link, then its PIN.
 STOP there stops the phone too.
-
-**Keys** for keyboards and TV remotes
 
 | Key | What it does |
 |---|---|
@@ -186,72 +275,92 @@ STOP there stops the phone too.
 | Up and down | Changes the level on the touch pad in Live control |
 | Esc or the stop key | STOP |
 
+## Automatic
+
+**Alarms**: up to 40, each with a time, days (or once), what it plays, how long, a name, a
+**gentle start** (from Mode 1 upwards over 5 minutes) and the option to vibrate the phone as well.
+An alarm missed while the phone was off is reported, not played late.
+
+**Start by itself**: on **noise** or **walking**. You set the sensitivity, what it plays, when it
+stops again and how long it keeps waiting. A notification shows while it waits, and STOP turns
+the waiting off too.
+
+## Planner
+
+**Activity → Planner** shows what is planned on each day. Add something for a day and time: it reminds you or starts by itself. **When there is
+time** suggests a moment based on when you usually play. If you allow it, it also plans around the phone's calendar. It reads **when** you are
+busy, never what it is. That works with every calendar the phone syncs, such as Google, Outlook or Exchange.
+For Outlook, turn on *Sync calendars* in the Outlook app.
+
 ## Activity
 
-**Overview**: rings for your weekly goal, active days and tasks, your totals and streak, the week as
-bars, and a calendar of the month. **Sessions**: every session with its length, average and highest
-level. Tap one to play it again, save it as a program or change its notes.
+**Overview**: rings for your weekly goal, active days and tasks, your totals and streak, and a calendar of the month.
+**Sessions**: every session. Tap one to play it again, save it as a program or change its notes.
 
-**Training log**: after a session the app asks how it was. You can also open any session later.
+- **Training log**: how it felt, labels such as *Finished* or *Too strong* or your own, and notes. **Add a training**
+  records one the app did not play.
+- **Report**: week, month, year or everything. When, how strong, on what, how it felt, and what goes together.
+  Make a **report card** to save or share.
+- **Search**: finds sessions by words, device, place, time, level, feeling or label, and exports what it found as a table.
 
-- **How did it feel?** Five faces, from bad to great.
-- **What happened?** Labels such as *Finished*, *Stopped early* or *Too strong*, and any you add
-  yourself. Press and hold one to remove it.
-- **Notes**: anything you want to remember.
-- **Add a training** for one the app did not play.
+You can switch recording off in Settings.
 
-Filter the list by label. Everything can be exported as a table, deleted, or switched off in Settings.
+## Map and places
 
-## Sharing
+**Activity → Map** shows where it was used, and draws walks with their distance. It is **off** until you switch it on. Spots are
+rounded to about 100 m, and the app draws the map itself, so no map service learns where you are.
 
-- **A program**: as a short code that fits in a chat message.
-- **All programs** with mode names, as a file.
-- **Full backup**: also settings and the device ID, for yourself. AI keys are never included.
-- **Import** shows what is inside and lets you choose. Nothing you have is deleted.
+**Places** such as home, work or outdoors have their own limits: a highest level, a time, and *quiet* when others are around.
+Set where they are and the app picks the right one when you open it, or choose yourself.
 
-## AI
+## Your data
 
-Optional. Everything works without it.
+**Settings → Your data**
 
-**On this phone**: private and offline. Download a model in the app or pick a MediaPipe `.task` file.
+- **Export**: one file with what you choose, with a password if you like.
+- **Same on all my devices**: your devices share one encrypted file in a folder you choose, for example in your cloud drive.
+- **Delete**: a day, a month, a range or everything. With syncing on, it disappears from your other devices too.
 
-| Model | Size | Account |
-|---|---|---|
-| Qwen 2.5 · 0.5B (recommended) | 547 MB | none |
-| Qwen 2.5 · 1.5B (smarter, slower) | 1.6 GB | none |
-| Gemma 3 · 1B | 555 MB | free Hugging Face account and token |
+Keys, passwords and the app lock are never exported or synced. Locations are never synced, and exported only if you tick them.
 
-**Your own key**: OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, or any OpenAI-compatible
-server, also one on your PC such as Ollama or LM Studio. Enter the key, tap **Load models**,
-search and choose. You pay that service directly.
+## Stopping
 
-The AI only proposes. Every answer goes through the same checks as everything else, and nothing
-starts until you say so.
-
-## Settings
-
-| Section | What is there |
+| Way | Notes |
 |---|---|
-| Safety | Auto-stop, shake to STOP, STOP when the screen turns off |
-| Look | Colours (Violet, Ink, or your wallpaper from Android 12) and light, dark or like the phone |
-| General | Mode names, favourite (for tile and widget), AI, voice keywords |
-| Privacy | App lock, discreet notification, keep activity |
-| Sharing | Share and back up, Wi-Fi control |
-| Device | Device, device ID, test commands |
+| **STOP** in the app, notification, tile, widget or browser page | Final. Nothing starts again until a person does it. |
+| **Shake** twice | While the phone is awake |
+| **Auto-stop** | Ends every session after a set time, 1 hour by default |
+| **Screen off** | Optional |
+| **Auto-prevent** | Stops when the phone rings, on calls and online meetings; if you like also for calendar events, unplugged headphones, turning the phone face down, or pressing volume down twice. During a call or event, nothing starts by itself. |
+| **Emergency off**: hold STOP | Stops, everyone else is out, nothing starts by itself for an hour, and the app closes |
 
-There are also a **Quick Settings tile** and a **widget**.
+These are a help, not a safety device. Keep the device's own switch within reach.
+
+## Discreet
+
+**Settings → Discreet**
+
+- **Leave the recent apps**: what plays goes on, and STOP stays in the notification.
+- **Icon and name**: another icon, no icon, or your own name and picture on the home screen.
+- **Discreet notification**: no mode or program names. **App lock**: fingerprint, face or screen lock.
+
+Android always shows a notification while something plays, and lists every installed app in its settings. From Android 10 on, an
+app without an icon still has a plain entry that leads to its info page. No app can hide that.
 
 ## Permissions
 
-| Permission | Why | When asked |
-|---|---|---|
-| Nearby devices | Sending to and finding your device | At first use |
-| Location (Android 8–11 only) | Android requires it to search for Bluetooth devices. Not used for your location. | When you search |
-| Notifications | Status with a Stop button | At first start |
-| Microphone | Sound, voice, noise start, guide | When first used |
-| Camera | AI guide | When first used |
-| Alarms | Alarms at the exact time | Android 12: may need allowing |
-| Internet, Wi-Fi | Model download, your own AI key, Wi-Fi control | Never |
+Asked for when you first use the feature. Say no to any of them and the rest still works.
+
+| Permission | Why |
+|---|---|
+| Nearby devices | Sending to and finding your device |
+| Location | The map and automatic places. On Android 8–11 also to search for Bluetooth devices, where the system requires it. |
+| Notifications | Status with a Stop button |
+| Microphone | Sound, voice, noise start, guide, calls |
+| Camera | Guide, live control, calls |
+| Calendar | Planner and auto-prevent; only times |
+| Alarms | Alarms at the exact time (Android 12 may need allowing) |
+| Internet, Wi-Fi | Model download, your own AI key or computer, Play together. Android does not ask for this one. |
 
 ## Troubleshooting
 
@@ -259,9 +368,10 @@ There are also a **Quick Settings tile** and a **widget**.
 |---|---|
 | Nothing happens on a broadcast device | Turn it on and hold it close. Close other apps that control it. Check the device ID, then **Check now**. |
 | A connectable device is not found | Close its own app, turn it off and on, and keep it close. |
-| It stopped by itself | The player says why. Change the timer on Home or auto-stop in Settings. |
+| It stopped by itself | The player says why. Change the timer on Home, auto-stop in Settings, or Auto-prevent. |
 | An alarm did not play | Open **Automatic**: it shows a missed alarm, and whether Android needs you to allow exact alarms. |
-| The other phone does not show up under "Control another phone" | Check that its Wi-Fi control is on. Otherwise use **Enter the address**. |
-| Guests cannot open the page | Both phones must be on the same Wi-Fi. Guest networks often block devices from each other; try a hotspot. |
-| The AI does not answer | **AI → Test** shows the reason. On the phone, close other apps or use the smaller model. |
+| Others cannot open the page | Both must be on the same Wi-Fi. Guest networks often block devices from each other; try a hotspot, or [your own server](#from-anywhere). |
+| The other phone does not show up under "Control another phone" | Check that Play together is on there. Otherwise enter its address. |
+| A call does not connect | Many mobile networks need a TURN server, see [Your own server](../server/README.md#settings). In a browser, calls from outside need https. |
+| The AI does not answer | **AI → Test** shows the reason. On the phone, close other apps or use a smaller model. |
 | Two BLE Remote icons | One is the old app from before 1.0.9. Uninstall it. |
