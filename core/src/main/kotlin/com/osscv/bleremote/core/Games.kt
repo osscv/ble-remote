@@ -5,10 +5,13 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** Small games that need only the phone; the device (if any) joins in with the level. */
-enum class GameKind(val title: String, val howTo: String) {
+enum class GameKind(val titleEn: String, val howToEn: String) {
     REACTION("Quick tap", "Wait for the buzz, then tap as fast as you can. Too early doesn't count. Five rounds."),
     RHYTHM("Keep the beat", "Feel the beat, then keep tapping along when it goes quiet."),
-    STEADY("Steady hand", "Hold the phone still while it buzzes harder and harder. Three wobbles and it's over."),
+    STEADY("Steady hand", "Hold the phone still while it buzzes harder and harder. Three wobbles and it's over.");
+
+    val title: String get() = tr(titleEn)
+    val howTo: String get() = tr(howToEn)
 }
 
 /** Five rounds of "tap when it buzzes". */
@@ -141,7 +144,7 @@ class MovementMeter {
 }
 
 /** Where a session is felt. */
-enum class PlayOn(val label: String) { DEVICE("Device"), PHONE("This phone"), BOTH("Both") }
+enum class PlayOn(val labelEn: String) { DEVICE("Device"), PHONE("This phone"), BOTH("Both"); val label: String get() = tr(labelEn) }
 
 /** How the phone's own vibration stands in for a level. */
 object PhoneBuzz {

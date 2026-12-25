@@ -5,11 +5,13 @@ import kotlinx.serialization.json.Json
 import java.util.Locale
 
 /** How a character talks when the app itself finds the words, and what a model is told about it. */
-enum class Manner(val label: String, val prompt: String) {
+enum class Manner(val labelEn: String, val prompt: String) {
     WARM("Warm", "warm, caring and encouraging"),
     PLAYFUL("Playful", "playful, teasing in a friendly way, full of energy and little jokes"),
     CALM("Calm", "calm and slow, with few soft words"),
-    COACH("Coach", "a motivating coach: direct, confident, sets small goals and praises progress"),
+    COACH("Coach", "a motivating coach: direct, confident, sets small goals and praises progress");
+
+    val label: String get() = tr(labelEn)
 }
 
 /** Someone the person can talk to: a name, a way of talking, and how far it may go. */
@@ -72,7 +74,10 @@ object Personas {
 
 /** Being called by name: "Hey Nova, a bit softer". */
 object CalledName {
-    private val GREETINGS = setOf("hey", "hi", "hello", "ok", "okay", "yo", "oh")
+    private val GREETINGS = setOf("hey", "hi", "hello", "ok", "okay", "yo", "oh", "嘿", "喂", "嗨", "哎", "诶", "你好", "哈喽", "好")
+
+    /** How Chinese speech services write the names of the built-in characters. */
+    private val SOUNDS = mapOf("nova" to listOf("诺娃", "诺瓦", "诺华"), "luna" to listOf("露娜", "卢娜", "鲁娜"), "sunny" to listOf("桑尼", "珊妮", "三尼"), "max" to listOf("麦克斯", "马克斯", "迈克斯"))
 
     /**
      * What was said to [name], without the name; null when it was not addressed at all.
@@ -80,7 +85,11 @@ object CalledName {
      * a small difference is forgiven.
      */
     fun heard(text: String, name: String): String? {
-        val words = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (Hears.isChinese(text)) {
+            val sounds = SOUNDS[letters(name)].orEmpty() + listOf(name).filter(Hears::isChinese)
+            sounds.firstNotNullOfOrNull { chinese(text, it) }?.let { return it }
+        }
+        val words = Hears.apart(text).trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         val wanted = letters(name)
         if (words.isEmpty() || wanted.isEmpty()) return null
         val count = name.trim().split(Regex("\\s+")).size
@@ -98,7 +107,20 @@ object CalledName {
         return null
     }
 
-    private fun tidy(words: List<String>) = words.joinToString(" ").trim(' ', ',', '.', '!', '?', ':', ';', '-')
+    private fun tidy(words: List<String>) = tidy(words.joinToString(" "))
+
+    private fun tidy(text: String) = text.trim(' ', ',', '.', '!', '?', ':', ';', '-', '，', '。', '！', '？', '：', '；', '、', '～')
+
+    /** Chinese has no spaces, so the name is looked for at the start (perhaps after a greeting) and at the end. */
+    private fun chinese(text: String, name: String): String? {
+        val s = tidy(text)
+        val start = GREETINGS.firstOrNull { Hears.isChinese(it) && s.startsWith(it) }?.let { tidy(s.removePrefix(it)) } ?: s
+        return when {
+            start.startsWith(name) -> tidy(start.removePrefix(name))
+            s.endsWith(name) -> tidy(s.removeSuffix(name))
+            else -> null
+        }
+    }
 
     private fun letters(s: String) = s.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 

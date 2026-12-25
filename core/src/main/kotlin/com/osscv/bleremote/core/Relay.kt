@@ -217,7 +217,7 @@ internal object RelayHttp {
                 while (true) {
                     val n = s.read(buffer)
                     if (n < 0) break
-                    if (out.size() + n > MAX_REPLY) throw IOException("The answer is too long")
+                    if (out.size() + n > MAX_REPLY) throw IOException(tr("The answer is too long"))
                     out.write(buffer, 0, n)
                 }
             }
@@ -364,7 +364,7 @@ class RelayHost(
             (if (request.p == HostApi.MCP) slow else pool).execute {
                 val reply = when {
                     !word.isGood(request.e) -> HostApi.Reply(RelayWord.AGAIN, "")
-                    request.b.length > HostApi.MAX_BODY -> api.problem(413, "Too long")
+                    request.b.length > HostApi.MAX_BODY -> api.problem(413, tr("Too long"))
                     else -> api.answer(request.m, request.p, request.t, request.b)
                 }
                 val body = json.encodeToString(Answered.serializer(), Answered(ask.id, cipher.lock(RelayReply(reply.status, reply.body, word.now()), request)))
@@ -431,9 +431,9 @@ class RelayTransport(private val link: RelayLink) : GuestTransport {
     private fun once(method: String, path: String, token: String?, body: String?): RelayReply {
         val ask = RelayAsk(me, count.incrementAndGet(), method, path, token, body.orEmpty(), word)
         val a = RelayHttp.call("${link.server}/r/${link.room}/ask", json.encodeToString(Sealed.serializer(), Sealed(cipher.lock(ask))), readMs = 25_000)
-        if (a.status != 200) throw IOException(if (a.status == 503 || a.status == 404) "The other phone is not connected" else "The server did not pass it on")
+        if (a.status != 200) throw IOException(if (a.status == 503 || a.status == 404) tr("The other phone is not connected") else tr("The server did not pass it on"))
         val sealed = runCatching { json.decodeFromString(Sealed.serializer(), a.body) }.getOrNull()
-        val reply = sealed?.let { cipher.openReply(it.data, ask) } ?: throw IOException("The answer could not be read")
+        val reply = sealed?.let { cipher.openReply(it.data, ask) } ?: throw IOException(tr("The answer could not be read"))
         word = reply.e
         return reply
     }

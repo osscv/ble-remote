@@ -98,26 +98,26 @@ object Suggestions {
             add(options[Math.floorMod(today.dayOfYear + category.ordinal, options.size)].id, why)
         }
         when {
-            m.minutesFree != null && m.minutesFree < 40 -> pick(SceneCategory.GENTLE, "Short enough: your next event starts in ${m.minutesFree} min")
-            tooStrong -> pick(SceneCategory.GENTLE, "The last one was too strong for you")
-            m.mood == Mood.TIRED || m.mood == Mood.STRESSED -> pick(SceneCategory.GENTLE, "You seemed ${m.mood.label.lowercase()}")
-            m.mood == Mood.BORED -> pick(SceneCategory.RHYTHM, "Something with more going on")
+            m.minutesFree != null && m.minutesFree < 40 -> pick(SceneCategory.GENTLE, tr("Short enough: your next event starts in {0} min", m.minutesFree))
+            tooStrong -> pick(SceneCategory.GENTLE, tr("The last one was too strong for you"))
+            m.mood == Mood.TIRED || m.mood == Mood.STRESSED -> pick(SceneCategory.GENTLE, tr("You seemed {0}", m.mood.label))
+            m.mood == Mood.BORED -> pick(SceneCategory.RHYTHM, tr("Something with more going on"))
         }
         val sameTime = m.records.filter { r -> r.title.isNotBlank() && kotlin.math.abs(Instant.ofEpochMilli(r.startedAt).atZone(zone).hour - hour) <= 2 }
         val loved = sameTime.groupBy { it.title }.filter { it.value.size >= 2 }.maxByOrNull { (_, r) -> r.size + r.sumOf { (it.feeling - 3).coerceAtLeast(0) } }
-        loved?.key?.let { title -> Scenes.all.firstOrNull { it.title == title }?.let { add(it.id, "You often play it around this time") } }
-        if (late) pick(SceneCategory.GENTLE, "It is late; this one is calm")
-        if (doneToday == 0 && m.habits.partOfDay == Habits.PartOfDay.of(hour) && !late) pick(SceneCategory.BUILD, "Your usual time")
+        loved?.key?.let { title -> Scenes.all.firstOrNull { it.title == title }?.let { add(it.id, tr("You often play it around this time")) } }
+        if (late) pick(SceneCategory.GENTLE, tr("It is late; this one is calm"))
+        if (doneToday == 0 && m.habits.partOfDay == Habits.PartOfDay.of(hour) && !late) pick(SceneCategory.BUILD, tr("Your usual time"))
         val played = m.records.map { it.title }.toSet()
         Scenes.all.filter { it.title !in played && it.strength <= allowed(m.place.maxLevel) }.takeIf { it.isNotEmpty() }?.let { new ->
-            add(new[Math.floorMod(today.dayOfYear, new.size)].id, "You have not tried this one yet")
-            for (i in 1 until minOf(most, new.size)) if (out.size < most) add(new[Math.floorMod(today.dayOfYear + i, new.size)].id, "Also new to you")
+            add(new[Math.floorMod(today.dayOfYear, new.size)].id, tr("You have not tried this one yet"))
+            for (i in 1 until minOf(most, new.size)) if (out.size < most) add(new[Math.floorMod(today.dayOfYear + i, new.size)].id, tr("Also new to you"))
         }
         // Everything tried: something that suits the time of day.
         if (out.size < most) when {
-            late || hour < 11 -> pick(SceneCategory.GENTLE, "An easy one")
-            hour < 18 -> pick(SceneCategory.RHYTHM, "For a break in the day")
-            else -> pick(SceneCategory.BUILD, "For the evening")
+            late || hour < 11 -> pick(SceneCategory.GENTLE, tr("An easy one"))
+            hour < 18 -> pick(SceneCategory.RHYTHM, tr("For a break in the day"))
+            else -> pick(SceneCategory.BUILD, tr("For the evening"))
         }
         return out.take(most)
     }

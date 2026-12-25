@@ -5,7 +5,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /** A situation in which nothing should be playing. */
-enum class Interruption(val label: String, val reason: String) {
+enum class Interruption(val labelEn: String, val reasonEn: String) {
     RINGING("The phone rings", "because the phone rang"),
     CALL("On a call or in an online meeting", "because you are on a call"),
     MEETING("A calendar event is on", "because an event in your calendar started"),
@@ -13,6 +13,9 @@ enum class Interruption(val label: String, val reason: String) {
     FACE_DOWN("The phone is turned face down", "because the phone was turned face down"),
     KEYS("Volume down is pressed twice", "with the volume key"),
     ;
+
+    val label: String get() = tr(labelEn)
+    val reason: String get() = tr(reasonEn)
 
     /** It goes on for a while, so starting is prevented too; the others are a single moment. */
     val lasts: Boolean get() = this == RINGING || this == CALL || this == MEETING

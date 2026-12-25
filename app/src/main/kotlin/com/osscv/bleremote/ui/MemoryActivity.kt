@@ -45,7 +45,7 @@ class MemoryActivity : ScreenActivity(R.string.memory_title) {
             content.card(top = 2) {
                 for (note in some) {
                     val time = DateUtils.getRelativeTimeSpanString(note.at, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS)
-                    row(icon(kind), note.text, getString(if (note.byHand) R.string.memory_by_you else R.string.memory_picked_up, time), iconButton(R.drawable.ic_delete, getString(R.string.memory_forget, note.text)) {
+                    row(icon(kind), note.shown, getString(if (note.byHand) R.string.memory_by_you else R.string.memory_picked_up, time), iconButton(R.drawable.ic_delete, getString(R.string.memory_forget, note.text)) {
                         store.deleteNote(note.id)
                         render()
                     }) { edit(note) }

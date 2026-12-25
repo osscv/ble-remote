@@ -11,6 +11,9 @@ object SpokenChoice {
 
     fun pick(heard: String, options: List<AskOption>): AskOption? {
         if (options.isEmpty()) return null
+        fun bare(text: String) = text.filter { it.isLetterOrDigit() }.lowercase(Locale.ROOT)
+        val exact = bare(heard)
+        if (exact.isNotEmpty()) options.firstOrNull { bare(it.label) == exact }?.let { return it }
         val said = words(heard)
         if (said.isEmpty()) return null
         val labels = options.map { words(it.label) }
@@ -30,7 +33,7 @@ object SpokenChoice {
         }
         // "the gentle one": some of the telling words, and only one answer has them.
         val telling = said.filter { it !in FILLER }
-        if (telling.isEmpty() || said.size > MAX_WORDS) return null
+        if (telling.isEmpty() || said.size > if (Hears.isChinese(heard)) 14 else MAX_WORDS) return null
         val scores = labels.map { label -> telling.count { word -> label.any { same(it, word) } } }
         val best = scores.max()
         if (best == 0 || best * 2 < telling.size) return null
@@ -38,10 +41,13 @@ object SpokenChoice {
     }
 
     /** The answers numbered, for reading aloud: "One: gentle. Two: medium. …" */
-    fun readOut(options: List<AskOption>): String =
+    fun readOut(options: List<AskOption>): String = if (Lang.chinese) {
+        options.take(NUMBERS.size).withIndex().joinToString("") { (i, o) -> "${"一二三四五六"[i]}：${o.label.trimEnd('。')}。" }
+    } else {
         options.take(NUMBERS.size).withIndex().joinToString(" ") { (i, o) ->
             "${NUMBERS[i].replaceFirstChar { it.titlecase(Locale.ROOT) }}: ${o.label.trimEnd('.')}."
         }
+    }
 
     /** An answer meant by its place in the list, counted from 0. */
     private fun place(said: List<String>, count: Int): Int? {
@@ -71,17 +77,18 @@ object SpokenChoice {
 
     /** "gentler" fits "gentle", "minutes" fits "min". */
     private fun same(a: String, b: String): Boolean {
-        if (a == b) return true
+        if (a == b || a in SOFT && b in SOFT) return true
         val (short, long) = if (a.length <= b.length) a to b else b to a
         return short.length >= 3 && short.none(Char::isDigit) && long.startsWith(short) && long.length - short.length <= 4
     }
 
-    private fun words(text: String): List<String> = text.lowercase(Locale.ROOT)
+    private fun words(text: String): List<String> = Hears.english(text).lowercase(Locale.ROOT)
         .replace("'", "").replace("’", "")
         .split(Regex("[^\\p{L}\\p{N}]+"))
         .filter { it.isNotEmpty() }
         .map { word -> SPOKEN_NUMBERS[word] ?: word }
 
+    private val SOFT = setOf("soft", "softer", "softly", "gentle", "gentler", "gently")
     private const val MAX_WORDS = 8
     private val NUMBERS = listOf("one", "two", "three", "four", "five", "six")
     private val ORDINALS = listOf("first", "second", "third", "fourth", "fifth", "sixth")

@@ -69,9 +69,11 @@ fun LinearLayout.text(
     add(t, top)
 }
 
-private val UNIT = Regex("""(?<=\d) (?=(?:min|h|s|%)(?!\w))|(?<=\b[Mm]ode|\b[Ll]evel) (?=\d)""")
+private val UNIT = Regex(
+    """(?<=\d) (?=(?:min|h|s|%)(?!\w)|分|小时|秒|次|天|级|条|年|月|日|遍|个)|(?<=\b[Mm]ode|\b[Ll]evel|模式|强度|设备|通道) (?=\d)""",
+)
 
-/** "11 min" and "Mode 5" never break in the middle. */
+/** "11 min", "Mode 5" and "11 分钟" never break in the middle. */
 fun keepUnits(value: CharSequence): CharSequence = if (value is String) value.replace(UNIT, "\u00A0") else value
 
 internal fun Context.style(@AttrRes attr: Int): Int = resolve(attr)

@@ -5,8 +5,10 @@ import android.content.Intent
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.Toast
+import com.google.android.material.R as M
 import com.osscv.bleremote.R
 import com.osscv.bleremote.core.Geo
+import com.osscv.bleremote.core.Lang
 import com.osscv.bleremote.core.PlaceKind
 import com.osscv.bleremote.core.PlaceStat
 import com.osscv.bleremote.core.SessionRecord
@@ -14,12 +16,13 @@ import com.osscv.bleremote.core.Setting
 import com.osscv.bleremote.core.SpotInfo
 import com.osscv.bleremote.core.WhereBook
 import com.osscv.bleremote.core.WhereStats
+import com.osscv.bleremote.core.comma
+import com.osscv.bleremote.core.stopMark
 import com.osscv.bleremote.data.UserStore
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToInt
-import com.google.android.material.R as M
 
 /** Indoors or out, in what kinds of place, on which ways, and what that did: worked out by the phone, corrected by the person. */
 class WhereActivity : ScreenActivity(R.string.where_title) {
@@ -79,11 +82,11 @@ class WhereActivity : ScreenActivity(R.string.where_title) {
                     add(bar, top = 4, height = dp(14))
                     return@forEachIndexed
                 }
-                line.addView(context.column { text(getString(DAY_PARTS[part.ordinal])) }, LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.WRAP_CONTENT))
+                line.addView(context.column { text(getString(DAY_PARTS[part.ordinal])) }, LinearLayout.LayoutParams(dp(if (Lang.chinese) 60 else 92), LinearLayout.LayoutParams.WRAP_CONTENT))
                 line.addView(bar, LinearLayout.LayoutParams(0, dp(14), 1f))
                 line.addView(
                     context.column { text(time, M.attr.textAppearanceTitleSmall).gravity = Gravity.END },
-                    LinearLayout.LayoutParams(dp(84), LinearLayout.LayoutParams.WRAP_CONTENT),
+                    LinearLayout.LayoutParams(dp(if (Lang.chinese) 116 else 84), LinearLayout.LayoutParams.WRAP_CONTENT),
                 )
                 add(line, top = if (i == 0) 0 else 12)
             }
@@ -99,10 +102,10 @@ class WhereActivity : ScreenActivity(R.string.where_title) {
                 render()
             }
             val part = PlaceStat(s.kind ?: PlaceKind.OTHER, s.records, ZoneId.systemDefault()).part
-            val used = listOfNotNull(resources.getQuantityString(R.plurals.records_count, s.records.size, s.records.size), part?.label).joinToString(", ")
+            val used = listOfNotNull(resources.getQuantityString(R.plurals.records_count, s.records.size, s.records.size), part?.label).joinToString(comma)
             row(
                 WhereLook.icon(s.kind), s.kind?.let { getString(R.string.where_is_it, WhereLook.name(context, s), it.label).takeIf { _ -> s.name != null } ?: getString(R.string.where_is_kind, it.label) } ?: getString(R.string.where_what),
-                "$used. ${WhereLook.reasonFirst(context, s)}.", skip,
+                used + stopMark + WhereLook.reasonFirst(context, s) + stopMark.trim(), skip,
             ).onTint()
             fun said(kind: PlaceKind) {
                 WhereSheets.answer(context, s, kind)

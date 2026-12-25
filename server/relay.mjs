@@ -34,7 +34,7 @@ export function createRelay(options = {}) {
   };
   // The same page as on the same Wi-Fi; it only has to know that everything goes through a server.
   const page = o.pageDir ? Buffer.from(readFileSync(join(o.pageDir, 'index.html'), 'utf8').replace('<html ', '<html data-relay ')) : null;
-  const scripts = new Map(o.pageDir ? ['app.js', 'call.js'].map(f => ['/' + f, readFileSync(join(o.pageDir, f))]) : []);
+  const scripts = new Map(o.pageDir ? ['words.js', 'app.js', 'call.js'].map(f => ['/' + f, readFileSync(join(o.pageDir, f))]) : []);
   const fonts = new Map(o.pageDir ? FONTS.map(f => ['/' + f, readFileSync(join(o.pageDir, f))]) : []);
   const rooms = new Map();   // id -> { owner, seen, asks: [], waiting: Map(id -> answer), poll }
   const visitors = new Map(); // address -> { left, at, wrong, until }

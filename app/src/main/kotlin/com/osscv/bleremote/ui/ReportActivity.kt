@@ -5,15 +5,20 @@ import android.graphics.Canvas
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import com.google.android.material.R as M
 import com.google.android.material.button.MaterialButton
 import com.osscv.bleremote.R
 import com.osscv.bleremote.core.Durations
 import com.osscv.bleremote.core.Geo
+import com.osscv.bleremote.core.Lang
 import com.osscv.bleremote.core.RecordFilter
 import com.osscv.bleremote.core.Report
 import com.osscv.bleremote.core.ReportCard
 import com.osscv.bleremote.core.SessionRecord
 import com.osscv.bleremote.core.Span
+import com.osscv.bleremote.core.colon
+import com.osscv.bleremote.core.comma
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.RecordStore
 import com.osscv.bleremote.data.UserStore
 import java.time.LocalDate
@@ -24,7 +29,6 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
-import com.google.android.material.R as M
 
 /** A week, a month, a year or everything, in numbers. Every number opens the sessions behind it. */
 class ReportActivity : ScreenActivity(R.string.report_title) {
@@ -109,13 +113,14 @@ class ReportActivity : ScreenActivity(R.string.report_title) {
             val names = when (r.span) {
                 Span.WEEK, Span.ALL -> r.bars.map { it.label }
                 Span.MONTH -> r.bars.mapIndexed { i, b -> if (i % 7 == 0) b.label else "" }
-                Span.YEAR -> r.bars.map { it.label.take(1) }
+                // J F M…; in Chinese "10月" has to stay different from "1月".
+                Span.YEAR -> r.bars.map { if (Lang.chinese) it.label.trimEnd('月') else it.label.take(1) }
             }
             lateinit var line: android.widget.TextView
             lateinit var open: MaterialButton
             var picked = -1
             val chart = DayBars(
-                context, r.bars.map { it.value }, names, r.bars.mapIndexed { i, b -> "${barName(r, i)}: ${minutesText(b.value)}" }, ::minutesText,
+                context, r.bars.map { it.value }, names, r.bars.mapIndexed { i, b -> barName(r, i) + colon + minutesText(b.value) }, ::minutesText,
                 onIndex = {
                     picked = it
                     open.isEnabled = r.bars[it].value > 0
@@ -137,7 +142,7 @@ class ReportActivity : ScreenActivity(R.string.report_title) {
         else -> null
     }
 
-    private fun barName(r: Report, i: Int): String = barMonth(r, i)?.let { "${it.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${it.year}" }
+    private fun barName(r: Report, i: Int): String = barMonth(r, i)?.let { DateTimeFormatter.ofPattern(tr("LLLL yyyy")).format(it) }
         ?: if (r.span == Span.ALL) r.bars[i].label else DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(span.around(day).first.plusDays(i.toLong()))
 
     private fun barFilter(r: Report, i: Int): RecordFilter {

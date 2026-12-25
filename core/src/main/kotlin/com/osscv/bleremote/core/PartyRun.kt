@@ -64,8 +64,8 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
     /** Why [who] cannot change anything now, or null. */
     fun refusal(who: String): String? = when {
         held -> HELD
-        mode == ShareMode.WATCH && who != MCP -> "You can only watch"
-        else -> player.blocked() ?: if (turns && !queue.isEmpty && !queue.mayControl(who)) "It is not your turn yet" else null
+        mode == ShareMode.WATCH && who != MCP -> tr("You can only watch")
+        else -> player.blocked() ?: if (turns && !queue.isEmpty && !queue.mayControl(who)) tr("It is not your turn yet") else null
     }
 
     fun mayControl(who: String) = !held && (mode != ShareMode.WATCH || who == MCP) && (!turns || queue.isEmpty || queue.mayControl(who))
@@ -105,8 +105,8 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
 
     fun turn(who: String, name: String, program: ProgramSpec? = null, seconds: Int? = null): String? {
         if (held) return HELD
-        if (mode == ShareMode.WATCH) return "You can only watch"
-        if (!turns) return "Taking turns is off"
+        if (mode == ShareMode.WATCH) return tr("You can only watch")
+        if (!turns) return tr("Taking turns is off")
         return queue.ask(who, name, program?.name, program, seconds) ?: run { tick(); null }
     }
 
@@ -118,10 +118,10 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
     /** An AI character joins the line and comes back round after round, for [totalMinutes] at most. */
     fun addPlayer(persona: Persona, seconds: Int, totalMinutes: Int): String? {
         if (held) return HELD
-        if (players.size >= MAX_PLAYERS) return "Four characters are enough"
+        if (players.size >= MAX_PLAYERS) return tr("Four characters are enough")
         turns = true
         if (players.isEmpty()) aiUntil = clock() + totalMinutes.coerceIn(1, 240) * 60_000L
-        val problem = queue.ask(AI + persona.id, persona.name, "plays for you", seconds = seconds, ai = true)
+        val problem = queue.ask(AI + persona.id, persona.name, tr("plays for you"), seconds = seconds, ai = true)
         if (problem != null) return problem
         players[AI + persona.id] = Player(persona, seconds)
         tick()
@@ -158,9 +158,9 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
         val p = players[entry.who] ?: return
         if (clock() >= aiUntil) {
             players.remove(entry.who)
-            chat.say(AI_NUMBER, p.persona.name, "That was my last turn. Thank you!")
+            chat.say(AI_NUMBER, p.persona.name, tr("That was my last turn. Thank you!"))
         } else {
-            queue.ask(entry.who, entry.name, "plays for you", seconds = p.seconds, ai = true)
+            queue.ask(entry.who, entry.name, tr("plays for you"), seconds = p.seconds, ai = true)
         }
     }
 
@@ -178,7 +178,7 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
         }
         if (program == null) {
             player.end()
-            chat.say(SYSTEM, "", "Now: ${now.name}, ${Durations.short(now.seconds)}")
+            chat.say(SYSTEM, "", tr("Now: {0}, {1}", now.name, Durations.short(now.seconds)))
             return
         }
         // It takes over from whoever was before without a STOP in between, so the session and its time limit go on.
@@ -188,7 +188,7 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
             chat.say(SYSTEM, "", blocked ?: FAILED)
             return
         }
-        if (p != null) chat.say(AI_NUMBER, p.persona.name, LINES.getValue(p.persona.manner).random(random)) else chat.say(SYSTEM, "", "Now: \"${program.name}\" for ${now.name}")
+        if (p != null) chat.say(AI_NUMBER, p.persona.name, LINES.getValue(p.persona.manner).random(random)) else chat.say(SYSTEM, "", tr("Now: \"{0}\" for {1}", program.name, now.name))
     }
 
     private fun clearLine() {
@@ -210,9 +210,9 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
         const val AI_NUMBER = -1
         const val SYSTEM = -2
         const val MAX_PLAYERS = 4
-        const val HELD = "Control is on hold. The other phone has to allow it again."
-        const val BUSY = "Something the person here started themselves is playing"
-        private const val FAILED = "That did not work on the other phone"
+        val HELD get() = tr("Control is on hold. The other phone has to allow it again.")
+        val BUSY get() = tr("Something the person here started themselves is playing")
+        private val FAILED get() = tr("That did not work on the other phone")
 
         fun guest(id: Int) = "$GUEST$id"
 
@@ -224,11 +224,11 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
             Manner.COACH -> PlayStyle.BUILD
         }
 
-        private val LINES = mapOf(
-            Manner.WARM to listOf("My turn. Lean back, I look after you.", "I am here. Let's take it easy together.", "Here come my waves, nice and round."),
-            Manner.PLAYFUL to listOf("Mine now! Guess what comes next.", "Ha, my turn. Ready or not!", "Let me surprise you a little."),
-            Manner.CALM to listOf("Slowly now. Just breathe.", "My turn. Nothing to do but rest.", "Soft and quiet, for a while."),
-            Manner.COACH to listOf("My round. We build it up step by step.", "Stay with me, one level at a time.", "New round, new goal. Here we go."),
+        private val LINES get() = mapOf(
+            Manner.WARM to listOf(tr("My turn. Lean back, I look after you."), tr("I am here. Let's take it easy together."), tr("Here come my waves, nice and round.")),
+            Manner.PLAYFUL to listOf(tr("Mine now! Guess what comes next."), tr("Ha, my turn. Ready or not!"), tr("Let me surprise you a little.")),
+            Manner.CALM to listOf(tr("Slowly now. Just breathe."), tr("My turn. Nothing to do but rest."), tr("Soft and quiet, for a while.")),
+            Manner.COACH to listOf(tr("My round. We build it up step by step."), tr("Stay with me, one level at a time."), tr("New round, new goal. Here we go.")),
         )
     }
 }

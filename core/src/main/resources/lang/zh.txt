@@ -1,0 +1,935 @@
+# Simplified Chinese: English, a tab, the translation. {0}, {1}… are filled in.
+{0} tokens · {1} · {2}	{0} tokens · {1} · {2}
+about {0}	约 {0}
+{0} s	{0} 秒
+{0} tokens/s	{0} tokens/秒
+Loudness	响度
+Louder parts are stronger	越响的部分越强
+Beat	节拍
+Kicks in on beats and sudden sounds	随节拍和突然的声音起跳
+Flow	流动
+Slow, smooth changes with the mood	随音乐氛围缓慢、平滑地变化
+Climbs, then drops just before the top. Every climb goes a little higher.	一路攀升，快到顶时回落。每次都比上次高一点。
+Slowly stronger until the end, with short breathers.	慢慢变强直到结束，中间有短暂的喘息。
+Rolls up and down without a hard edge.	柔和地起伏，没有生硬的变化。
+You never know what comes next.	你永远猜不到接下来是什么。
+Soft, long and quiet.	轻柔、绵长、安静。
+Tries things out and does more of what you like.	不断尝试，多做你喜欢的。
+holds	保持
+waves	波浪
+steps up	逐级上升
+pulses	脉冲
+drops	回落
+rests	休息
+Until you stop it	直到你停止
+Starts with {0}	从{0}开始
+Never above {0}	绝不超过{0}
+{0} changes	{0} 次变化
+{0} changes¦speed	{0}变化
+No {0}	不要{0}
+With tasks	有任务
+No tasks	没有任务
+I decide what comes next	接下来由我决定
+I ask before I change anything	改变之前我会先问你
+builds up slowly	慢慢变强
+stays even	保持平稳
+goes up and down	上下起伏
+full of surprises	充满惊喜
+Described	我的描述
+How long should it last?	要持续多久？
+{0} min	{0} 分钟
+Until I stop	直到我停止
+How strong?	要多强？
+Gentle	轻柔
+Medium	中等
+Strong	强烈
+Gentle to strong	由弱到强
+How should it move?	要怎么变化？
+Steady	平稳
+Pulses with breaks	有停顿的脉冲
+Build up	慢慢变强
+Surprise me	给我惊喜
+How quickly should it change?	变化要多快？
+Slowly	慢
+Quickly	快
+gentle	轻柔
+medium	中速
+strong	强烈
+gentle to strong	由弱到强
+steady	平稳
+in waves	波浪式
+in pulses with breaks	有停顿的脉冲
+building up	慢慢变强
+with surprising changes	变化出人意料
+slowly	慢慢地
+at a medium pace	中等速度
+quickly	快速
+The key was not accepted	密钥未被接受
+This account has no credit	这个账户没有余额了
+That address or model was not found	找不到这个地址或模型
+Too many requests, or the account's limit is reached	请求太多，或已达到账户上限
+The service has a problem right now	该服务目前出了问题
+The service answered with an error ({0})	该服务返回了错误（{0}）
+OpenAI	OpenAI
+Anthropic	Anthropic
+Google Gemini	Google Gemini
+OpenRouter	OpenRouter
+Groq	Groq
+DeepSeek	DeepSeek
+Z.ai (GLM)	智谱 Z.ai（GLM）
+Alibaba Cloud (Qwen)	阿里云（通义千问）
+Mistral	Mistral
+Moonshot (Kimi)	月之暗面（Kimi）
+xAI (Grok)	xAI（Grok）
+Together AI	Together AI
+Other server	其他服务器
+My computer	我的电脑
+Settings → Expose Ollama to the network, or start it with OLLAMA_HOST=0.0.0.0	在设置中打开 Expose Ollama to the network，或用 OLLAMA_HOST=0.0.0.0 启动
+Developer → Start server, and switch on Serve on local network	Developer → Start server，并打开 Serve on local network
+Start it with a model; it accepts the local network by itself	加载模型后启动即可，它会自动接受局域网连接
+llama-server -m model.gguf --host 0.0.0.0	llama-server -m model.gguf --host 0.0.0.0
+in view	在画面中
+not in view	不在画面中
+still	没有动
+moving a lot	动得很多
+moving a little	动了一点
+smiling	在微笑
+eyes closed	闭着眼睛
+quiet	很安静
+loud	声音很大
+{0} for {1}	{0}，坚持 {1}
+Stay completely still	完全不动
+Keep moving	一直动
+Stay quiet	保持安静
+Keep looking at the phone	一直看着手机
+Close your eyes and relax	闭上眼睛，放松
+Hold a smile	保持微笑
+Command {0}	指令 {0}
+STOP	停止
+Mode {0}	模式 {0}
+Ch 1 	通道 1 · 
+Ch 2 	通道 2 · 
+You already have {0} turns waiting	你已经有 {0} 个轮次在排队
+You are already in line	你已经在排队了
+The line is full	队伍已满
+Device {0}	设备 {0}
+Quick tap	快速点按
+Wait for the buzz, then tap as fast as you can. Too early doesn't count. Five rounds.	等它振动，然后以最快的速度点按。点早了不算。一共五轮。
+Keep the beat	跟上节拍
+Feel the beat, then keep tapping along when it goes quiet.	先感受节拍，安静下来后继续跟着点。
+Steady hand	稳住别动
+Hold the phone still while it buzzes harder and harder. Three wobbles and it's over.	手机振动越来越强，把它拿稳。晃动三次就结束。
+Device	设备
+Both	两者
+The phone rings	手机响铃
+because the phone rang	因为手机响铃
+On a call or in an online meeting	正在通话或在线会议中
+because you are on a call	因为你正在通话
+A calendar event is on	日历中有日程正在进行
+because an event in your calendar started	因为你日历中的日程开始了
+Headphones are unplugged	耳机被拔下
+because the headphones came off	因为耳机断开了
+The phone is turned face down	手机屏幕朝下放置
+because the phone was turned face down	因为手机屏幕朝下放了
+Volume down is pressed twice	连按两次音量减键
+with the volume key	因为按了音量键
+Paused	已暂停
+Hi! I'll guide this session. Answer by tapping, or type your own.	你好！这次由我来引导。点一下就能回答，也可以自己输入。
+ I'm {0}.	我是{0}。
+I understood: {0}.	我的理解是：{0}。
+You feel {0}	你现在{0}
+Place: {0}	地点：{0}
+Waiting for your go	等你说开始
+This is your own plan	这是你自己的计划
+It fits how you feel	适合你现在的心情
+It fits what you usually like	符合你平时的喜好
+until you stop it	一直到你停止
+, never above {0}	，绝不超过{0}
+I'll change things along the way.	途中我会自己做些改变。
+I'll ask before I change anything.	改变之前我会先问你。
+My idea: {0}, starting with {1}{2}. {3}	我的想法：{0}，从{1}开始{2}。{3}
+That is the limit.	已经到上限了。
+This is as soft as it gets.	这已经是最轻的了。
+that is what we agreed on	这是我们说好的
+Starting.	开始了。
+Okay, you choose.	好，你来选。
+And where are you?	你现在在哪里？
+Skip	跳过
+it was too much	刚才太强了
+Easing off.	放轻一些。
+I keep an eye on how you feel	我在留意你的感受
+You seem {0}	你看起来{0}
+ ({0})	（{0}）
+{0} of {1} done	已进行 {0}，共 {1}
+, at most {0}	，最高{0}
+Sorry, I didn't catch that. Tap an answer or try other words.	抱歉，我没听懂。点一个答案，或换个说法。
+Yes	好
+No	不要
+Until you stop it, then.	好，那就一直到你停止。
+{0} it is.	好，就{0}。
+Good, I'll have some for you.	好，我会给你准备一些。
+No tasks, then.	好，那就不做任务。
+you chose it	这是你选的
+Starting with {0}.	从{0}开始。
+Okay, nothing started.	好，什么都没有启动。
+This is the strongest ({0}).	这已经是最强的了（{0}）。
+you asked for more	你想要更强
+A little more: {0}.	再强一点：{0}。
+It's paused.	现在是暂停状态。
+This is the gentlest. Pause instead?	这已经是最轻的了。要暂停吗？
+you asked for less	你想要更轻
+Easing off: {0}.	放轻一些：{0}。
+Good, staying here.	好，就停在这里。
+Great, I'll keep it like this.	很好，我就这样保持。
+I'll give you tasks now and then.	我会时不时给你一个任务。
+Okay, no more tasks.	好，不再给任务了。
+Skipped. No problem.	跳过了，没关系。
+Paused.	已暂停。
+Back to {0}.	回到{0}。
+Ending now. Thanks!	现在结束，谢谢！
+you wanted a change	你想换一换
+Let's try {0}.	试试{0}吧。
+Holding steady at {0}.	平稳保持在{0}。
+Switching to {0}.	换成{0}。
+Adding some movement: {0}.	加一点变化：{0}。
+That's already the fastest.	这已经是最快的了。
+That's already the slowest.	这已经是最慢的了。
+A bit faster.	快一点了。
+A bit slower.	慢一点了。
+No time limit, then.	好，那就不限时间。
+Okay, {0} in total.	好，一共{0}。
+{0} more.	再加 {0}。
+Okay, up to {0} from now on.	好，从现在起最高{0}。
+Raise your limit?	要提高你的上限吗？
+Yes, up to {0}	好，提高到{0}
+Stay below	不，保持不变
+Your limit is {0}.	你的上限是{0}。
+That's the {0} we agreed. Easing off.	我们说好的 {0} 到了。慢慢放轻。
+No answer, so I'm ending here. Thanks!	没有收到回答，我就到这里结束。谢谢！
+I have not heard from you	一直没有收到你的回应
+I'll go easy until I hear from you.	在你回应之前，我会放轻一些。
+I'll keep it like this. Tap whenever you like.	我先这样保持，你随时可以点按。
+Here's a task: {0}.	给你一个任务：{0}。
+That's okay, that one was hard.	没关系，这个确实难。
+You did it: {0}! Going up to {1}.	你做到了：{0}！升到{1}。
+You did it: {0}!	你做到了：{0}！
+I felt like a change	我想换点花样
+it answers what you said	这是对你刚才说的话的回应
+How long shall we go?	我们玩多久？
+10 min	10 分钟
+20 min	20 分钟
+30 min	30 分钟
+How would you like to start?	想怎么开始？
+How are you feeling right now?	你现在感觉怎么样？
+Excited	兴奋
+Relaxed	放松
+Bored	无聊
+Tired	累了
+Stressed	紧张
+Just start	直接开始
+Shall we?	开始吗？
+Let's go	开始吧
+Softer	轻一点
+Stronger	强一点
+I'll choose	我自己选
+What would help?	怎样会好一些？
+Change it up	换个花样
+A bit stronger	再强一点
+Faster	快一点
+I'm fine	现在就很好
+What feels right?	怎样比较合适？
+Slower	慢一点
+Pause	暂停
+What would you like?	你想怎么样？
+Slow down	慢下来
+Finish	结束
+Keep going	继续
+Is this better?	这样好些吗？
+Yes, better	好多了
+Still too much	还是太强
+Stop	停止
+All good?	一切都好吗？
+I'm here	我在
+Excited? I like that!	兴奋？我喜欢！
+Lovely, let's keep that feeling.	真好，让我们保持这种感觉。
+Nice. Let's keep it that way.	不错，就这样保持。
+Bored? We can change that.	无聊？这个好办。
+Tired, got it. Then we take it slow.	累了，明白。那我们慢慢来。
+Stressed, got it. Let's get that off your shoulders.	紧张，明白。我们来把压力放下。
+That sounds like a lot. Very gentle, then.	听起来不太好受。那就非常轻柔。
+How is this?	这样怎么样？
+More	强一点
+Just right	刚刚好
+Less	轻一点
+Ready for a little more?	要再强一点吗？
+Yes, a bit more	好，再强一点
+Stay here	保持这样
+Want it to move?	要来点变化吗？
+Keep it steady	保持平稳
+Faster or slower changes?	变化快一点还是慢一点？
+Ready to continue?	可以继续了吗？
+Continue	继续
+Gentler	轻柔一点
+Pause, or stay at the gentlest?	暂停，还是保持最轻？
+Want me to give you tasks?	要我给你任务吗？
+Yes, and go up when I finish one	好，完成一个就升一级
+Yes, just tasks	好，只要任务
+Keep going?	还要继续吗？
+5 more min	再 5 分钟
+10 more min	再 10 分钟
+End now	现在结束
+slow	慢速
+fast	快速
+Taking turns is off	没有开启轮流
+The other phone is closing the connection	另一台手机正在关闭连接
+That did not work on the other phone	在另一台手机上没有成功
+Not switched on	没有开启
+Enter the PIN again	请重新输入配对码
+Not found	找不到
+Bad level	强度无效
+Bad request	请求无效
+Too long	太长了
+That PIN is not right	配对码不对
+Too many tries. Wait {0} s, then use the new PIN on the phone	尝试次数太多。请等待 {0} 秒，然后使用手机上的新配对码
+Too many people are connected	连接的人太多了
+Guest {0}	访客 {0}
+That did not work	没有成功
+The answer is too long	回复太长了
+Wrong address	地址不对
+Wrong origin	来源不对
+Broadcast	广播设备
+Connectable	连接设备
+The map server answered {0}	地图服务器返回了 {0}
+Not a piece of map	这不是地图数据
+Called {0}	叫你{0}
+Usually {0}, most often on {1}s	通常在{0}，{1}最多
+Usually {0}	通常在{0}
+About {0} minutes at a time	每次大约 {0} 分钟
+Mostly around level {0}	强度多在 {0} 左右
+Plays "{0}" most	最常播放“{0}”
+"{0}" felt best	“{0}”感觉最好
+Likes	喜欢
+Doesn't like	不喜欢
+About you	关于你
+in the morning	早上
+around midday	中午
+in the afternoon	下午
+in the evening	晚上
+at night	夜里
+excited	很兴奋
+happy	很开心
+relaxed	很放松
+bored	有点无聊
+tired	有点累
+tense	有点紧张
+overwhelmed	有点受不了
+your words	你说的话
+you speak louder than before	你说话比之前大声
+you speak quieter than before	你说话比之前小声
+you speak faster than before	你说话比之前快
+you speak slower than before	你说话比之前慢
+you are smiling	你在微笑
+your eyes are closed	你闭着眼睛
+you are moving a lot	你动得很多
+Nothing running	没有运行
+Tap a mode or program to start.	点一个模式或方案即可开始。
+left	剩余
+running	已运行
+No time limit	不限时间
+Paused, back in {0}	已暂停，{0} 后继续
+until resume	后继续
+Sending STOP	正在发送停止指令
+Then advertising turns off	之后关闭广播
+One-way control	单向控制
+They control your device. Theirs stays off.	对方控制你的设备，对方自己的设备保持关闭。
+Two-way sync	双向同步
+Everyone who turns it on plays along on their own device, and anyone can change it.	开启的人都会在自己的设备上同步播放，任何人都可以改变。
+Only watch	仅观看
+They see what plays and can chat, but change nothing.	对方能看到正在播放的内容并聊天，但不能改变任何东西。
+You can only watch	你只能观看
+It is not your turn yet	还没轮到你
+Four characters are enough	四个角色就够了
+plays for you	为你播放
+That was my last turn. Thank you!	这是我的最后一轮，谢谢！
+Now: {0}, {1}	现在：{0}，{1}
+Now: "{0}" for {1}	现在：“{0}”，{1}
+Control is on hold. The other phone has to allow it again.	操作已暂停，需要另一台手机重新允许。
+Something the person here started themselves is playing	正在播放对方自己启动的内容
+My turn. Lean back, I look after you.	轮到我了。放松躺好，我来照顾你。
+I am here. Let's take it easy together.	我来了，我们一起慢慢来。
+Here come my waves, nice and round.	我的波浪来了，圆润又舒缓。
+Mine now! Guess what comes next.	现在归我啦！猜猜接下来是什么。
+Ha, my turn. Ready or not!	哈，轮到我了。准备好没有都要开始咯！
+Let me surprise you a little.	让我给你一点小惊喜。
+Slowly now. Just breathe.	慢慢来，只要呼吸。
+My turn. Nothing to do but rest.	轮到我了。你什么都不用做，只管休息。
+Soft and quiet, for a while.	安静、轻柔地待一会儿。
+My round. We build it up step by step.	这一轮归我。我们一步一步往上走。
+Stay with me, one level at a time.	跟上我，一级一级来。
+New round, new goal. Here we go.	新的一轮，新的目标，出发。
+Warm	温暖
+Playful	俏皮
+Coach	教练
+At a friend's	朋友家
+Hotel	酒店
+Mall	商场
+Shop	商店
+Restaurant	餐厅
+Café	咖啡馆
+Bar or club	酒吧或夜店
+Cinema or culture	影院或文化场所
+Sport	运动场所
+School or university	学校
+Doctor or hospital	诊所或医院
+Station or airport	车站或机场
+Park	公园
+Nature	大自然
+Somewhere else	其他地方
+Place	地点
+Short enough: your next event starts in {0} min	时间刚好：你的下一个日程 {0} 分钟后开始
+The last one was too strong for you	上一次对你来说太强了
+You seemed {0}	你刚才看起来{0}
+Something with more going on	来点更有变化的
+You often play it around this time	你常在这个时间播放它
+It is late; this one is calm	时间不早了，这个比较平静
+Your usual time	你平时的时间
+You have not tried this one yet	这个你还没试过
+Also new to you	这个对你来说也是新的
+An easy one	轻松一点的
+For a break in the day	适合白天休息一下
+For the evening	适合晚上
+Device 1	设备 1
+Device 1, second part	设备 1 的第二部分
+Device 2	设备 2
+Device 2, second part	设备 2 的第二部分
+Same	相同
+Plays what is played	播放什么就跟着什么
+A little weaker than the others	比其他的弱一点
+Opposite	相反
+Strong when the others are soft	其他的弱时它就强
+Echo	回声
+The same, three seconds later	相同，但晚三秒
+Turns	轮流
+Takes turns with the others set to Turns	和其他设为“轮流”的交替
+Fixed	固定
+Always this level while something plays	播放时始终保持这个强度
+Off	关闭
+Stays silent	保持不动
+winding down	渐渐结束
+then stops	然后停止
+cycle {0} · then pauses {1}	第 {0} 轮 · 之后暂停 {1}
+next: cycle {0}	接下来：第 {0} 轮
+Invalid command	指令无效
+A stop command cannot be run	停止指令不能运行
+Run time out of range	运行时间超出范围
+Pause time out of range	暂停时间超出范围
+paused	已暂停
+Invalid level	强度无效
+round {0} of {1}	第 {0} 轮，共 {1} 轮
+round {0}	第 {0} 轮
+step {0} of {1}	第 {0} 步，共 {1} 步
+Enter a name	请输入名称
+Name is too long	名称太长
+Add at least one step	至少添加一个步骤
+At most {0} steps	最多 {0} 个步骤
+Invalid mode	模式无效
+Each step needs 1 s to 24 h	每个步骤需要 1 秒到 24 小时
+Add at least one mode	至少添加一个模式
+Repeat must be 0–{0}	重复次数必须为 0–{0}
+loops until STOP	循环直到停止
+plays once ({0})	播放一遍（{0}）
+{0} {1}¦step	{0}（{1}）
+plays {0}× ({1} each)	播放 {0} 遍（每遍 {1}）
+round {0} · step {1} of {2}	第 {0} 轮 · 第 {1} 步，共 {2} 步
+Step time must be 1–{0} s	每步时间必须为 1–{0} 秒
+{0} · {1} per step	{0} · 每步 {1}
+then stops ({0})	然后停止（{0}）
+then holds {0}	然后保持{0}
+repeats until STOP	重复直到停止
+change {0}	第 {0} 次变化
+Pick at least one mode	至少选择一个模式
+Intervals must be 1–{0} s	间隔必须为 1–{0} 秒
+Shortest interval is longer than the longest	最短间隔比最长间隔还长
+Total time out of range	总时间超出范围
+every {0}	每 {0}
+every {0}–{1}	每 {0}–{1}
+until STOP	直到停止
+for {0}	持续 {0}
+This program cannot have a length	这个方案不能设定时长
+Length must be 1 s to 24 h	时长必须为 1 秒到 24 小时
+, then holds	，然后保持
+{0} · plays for {1}	{0} · 播放 {1}
+Session	使用记录
+Finished	已完成
+Stopped	已停止
+Auto-stop	自动停止
+Shake	摇一摇
+Screen off	屏幕关闭
+Auto-prevent	自动防护
+Emergency off	紧急关闭
+Other	其他
+Modes	模式
+Scenes and programs	场景和方案
+AI guide and assistant	AI 引导和助手
+Autopilot	自动控制
+Games and wheel	小游戏和转盘
+Video and music	视频和音乐
+Alarms and plans	闹钟和计划
+Someone else	其他人
+The other phone is not connected	另一台手机没有连接
+The server did not pass it on	服务器没有转发
+The answer could not be read	无法读取回复
+Everything so far	到目前为止的全部
+Showing up	出勤
+A familiar face around here.	这里的老面孔了。
+Drops by when it suits. Fair enough.	想来就来，挺好的。
+We barely know you.	我们还不太认识你。
+Curiosity	好奇心
+Tries everything on the menu.	菜单上的都要试一遍。
+Has favourites and sticks to them.	有自己的最爱，而且很专一。
+Same thing again?	又是同一个？
+Knowing yourself	了解自己
+Always tells how it felt.	每次都会说说感受。
+Sometimes tells how it felt.	有时会说说感受。
+Never says how it was. We are curious!	从来不说感觉如何。我们很好奇！
+Balance	平衡
+Knows when to stop.	知道什么时候该停。
+A little less would be fine too.	稍微少一点也可以。
+Please also go outside.	也请出门走走。
+Homework	作业
+Every task done, no excuses.	任务全部完成，没有借口。
+No tasks were given.	没有布置任务。
+Does some of it.	完成了一部分。
+The dog ate it, apparently.	据说是被狗吃了。
+Night owl	夜猫子
+Early bird	早起的鸟儿
+Weekend type	周末型
+Explorer	探索者
+Zen master	禅意大师
+Wanderer	漫步者
+{0} days in a row	连续 {0} 天
+Taskmaster	任务达人
+New in class	新同学
+Quiet talent	低调的天才
+Good company	好伙伴
+Steady hand¦title	稳重可靠
+Star pupil	优等生
+Head of the class	班级第一
+Legend	传奇
+I enjoy every minute with you. Take a rest day too, for me?	和你在一起的每一分钟我都很享受。也休息一天吧，就当是为了我？
+I'm proud of you. You listen to yourself, and it shows.	我为你骄傲。你懂得倾听自己，看得出来。
+Every start is a good one. I'm glad you're here.	每一个开始都是好的开始。很高兴你在这里。
+Even I need a nap after all of this. Your turn!	这么多下来，连我都要打个盹了。该你了！
+Top of the class! No gum under the table, please.	全班第一！请不要把口香糖粘在桌子下面。
+Talks a lot, does little. I like you anyway.	说得多，做得少。不过我还是喜欢你。
+Rest is part of it. Let some days be quiet.	休息也是其中的一部分。让有些日子安静下来。
+Calm, curious and kind to yourself. Keep that.	平静、好奇、善待自己。请保持。
+No hurry. It will come.	不着急，慢慢会来的。
+Recovery is training too. Two rest days next week.	恢复也是训练。下周休息两天。
+Strong work. Same again, and keep noting how it felt.	干得漂亮。继续保持，并记下感受。
+The basics are there. Pick one day and show up.	基础已经有了。挑一天，来就行。
+Week	周
+Month	月
+Year	年
+All	全部
+Intense	强劲
+Rhythm	节奏
+Build-up¦style	渐强
+Mixed	混合
+Mode {0}–{1}	模式 {0}–{1}
+{0} to {1}	{0}到{1}
+1 step	1 个步骤
+1 pause	1 次暂停
+{0} pauses	{0} 次暂停
+Until STOP	直到停止
+Loops	循环
+{0}, then holds	{0}，然后保持
+Give it a name	请取个名称
+Write what the AI should do	请写下 AI 应该做什么
+Say when it should be used	请说明什么时候使用
+never above {0}	绝不超过{0}
+at most {0}	最多 {0}
+no {0}	不要{0}
+asks before it changes anything	改变之前先问你
+no tasks	不给任务
+Everywhere	所有地方
+This chat	这个对话
+One character	一个角色
+{0} h	{0} 小时
+{0} h {1} min	{0} 小时 {1} 分钟
+Idle	空闲
+{0} active	{0}运行中
+no time limit	不限时间
+{0} left	剩余 {0}
+resumes in {0}	{0} 后继续
+Sending STOP · {0}s	正在发送停止指令 · {0} 秒
+Running	运行中
+{0} · paused	{0} · 已暂停
+Stopping	正在停止
+Auto-stop in {0}	{0} 后自动停止
+Runs until you tap STOP.	一直运行，直到你点“停止”。
+Runs {0}, then sends STOP and stays off.	运行 {0}，然后发送停止指令并保持关闭。
+Runs {0}, pauses {1}, repeats until STOP.	运行 {0}，暂停 {1}，重复直到停止。
+No limit	不限时间
+{0}, then stop	{0}后停止
+{0} on, {1} off	运行 {0}，暂停 {1}
+1 minute	1 分钟
+{0} minutes	{0} 分钟
+you seem {0}, so I make it easier	你看起来{0}，所以我放轻一些
+we are close to the end, so I slow down	快结束了，所以我慢下来
+you seem {0}, and we are {1}% through	你看起来{0}，而且我们已经进行了 {1}%
+it is time for the next step	该进入下一步了
+you seemed bored, so I change the rhythm	你刚才看起来有点无聊，所以我换个节奏
+a little rest before it goes on	继续之前先休息一下
+some change keeps it interesting	来点变化才有意思
+noise	声响
+walking	走路
+Training records	训练记录
+Chats	对话
+What the AI remembers	AI 记住的内容
+AI usage	AI 用量
+Programs and waves	方案和波形
+Characters	角色
+Places	地点
+Mode names	模式名称
+Skills and rules for the AI	AI 的技能和规则
+My devices	我的设备
+Where it was	使用地点
+Broken map data	地图数据已损坏
+Stop · Enough · Off · Red	停止 · 停 · 够了 · 关掉 · 红色
+Stops everything at once	立即停止一切
+More · Stronger · Up	强一点 · 再强点 · 往上
+One mode up	升一个模式
+Less · Softer · Down	轻一点 · 太强了 · 往下
+One mode down	降一个模式
+Mode 5 · Five	模式 5 · 五档
+Goes to that mode (its own name works too)	切换到该模式（说它的自定义名称也可以）
+Pause · Continue	暂停 · 继续
+Pauses and carries on	暂停和继续
+Waves · Pulses · Surprise…	波浪 · 脉冲 · 惊喜……
+Plays that scene	播放该场景
+Type a word or short phrase	请输入一个词或短语
+Keep it short	请写短一点
+Words that mean STOP cannot be changed	表示停止的词不能更改
+You already use that one	这个已经在用了
+At most {0} keywords	最多 {0} 个关键词
+Wheel	转盘
+Indoors	室内
+Outdoors¦setting	室外
+On the way	途中
+Not known	未知
+Walk	步行
+Run	跑步
+Bike	骑行
+Car or train	汽车或火车
+Starts gentle and settles in the middle.	从轻柔开始，停在中间强度。
+Ten calm minutes in the low middle.	十分钟平静的中低强度。
+Slow, low waves that never get strong.	缓慢的低波浪，始终不会变强。
+Steps down from strong to gentle, then stops.	从强逐级降到轻，然后停止。
+Climbs step by step to the top and stays there.	一步一步升到最高并保持。
+Climbs with a short rest before each step.	每升一级之前先短暂休息。
+All the way up and all the way back down.	一路升到最高，再一路降下来。
+Three minutes: low, middle, high.	三分钟：低、中、高。
+Rises and falls again and again.	一次又一次地起伏。
+Big, slow swells from middle to top.	从中间到最高的大幅慢浪。
+Short strong bursts with gentle gaps.	短促有力，中间轻柔。
+A double beat, a short rest, again.	两下跳动，短暂停顿，再来。
+Builds, pauses, and builds again higher.	变强、暂停，再升得更高。
+30 s strong, 30 s easy, five times.	强 30 秒，轻 30 秒，共五遍。
+Stays near the top with brief dips.	保持在接近最高处，偶尔短暂回落。
+Fast climb from middle to maximum, then holds.	从中间快速升到最高，然后保持。
+Any mode, changing every 5 to 30 seconds.	任意模式，每 5 到 30 秒变化一次。
+Gentle modes in a random order.	轻柔的模式，随机顺序。
+Strong modes, changing quickly.	强烈的模式，快速变化。
+Small and quick, and surprisingly good at understanding what you mean. The best start for most phones.	小巧快速，而且很能理解你的意思。对大多数手机来说是最好的起点。
+The best all-rounder in our test: understands almost everything and builds sensible programs. A little slower.	我们测试中最全面的：几乎什么都能理解，编的方案也合理。稍慢一些。
+Quick for its size and fine for talking. It misunderstands requests more often than Qwen 3.	就它的大小来说很快，聊天也不错。比 Qwen 3 更容易误解请求。
+Thinks before it answers, so it is slow: a minute or more. For looking at your records; in our test it was weak at quick requests.	回答前先思考，所以比较慢：要一分钟或更久。适合查看你的记录；在我们的测试中不擅长快速请求。
+The largest one, for phones with 8 GB or more: talks naturally and handles every job. Not measured; it did not fit our test machine.	最大的一个，适合 8 GB 以上内存的手机：对话自然，什么都能做。未测试，因为我们的测试机装不下。
+The best program maker in our test. Less good at leading a conversation.	我们测试中最会编方案的。不太擅长主导对话。
+For older and 32-bit phones. Understands simple requests; not measured in our test.	适合较旧的手机和 32 位手机。能理解简单的请求；未经我们测试。
+Friendly talker for older and 32-bit phones; not measured in our test. Needs a free Hugging Face account.	适合较旧的手机和 32 位手机，聊天友好；未经我们测试。需要免费的 Hugging Face 账户。
+Large and thorough, for phones with a lot of memory; not measured in our test.	体积大、回答细致，适合内存大的手机；未经我们测试。
+faster	快一点
+slower	慢一点
+Hi{x}! Good to have you here.	嗨{x}！很高兴见到你。
+Hello{x}, I'm glad you're here.	你好{x}，你来了真好。
+Lovely. We start with {x}.	好呀，我们从{x}开始。
+Here we go, nice and easy: {x}.	开始咯，轻松一点：{x}。
+A little more for you: {x}.	给你再多一点：{x}。
+Going up gently to {x}.	轻轻升到{x}。
+Of course, easing off to {x}.	当然可以，放轻到{x}。
+Softer now: {x}. Take your time.	现在轻一些：{x}。慢慢来。
+Good, we stay right here.	好，我们就停在这里。
+Then I'll keep it just like this.	那我就这样保持着。
+Paused. Have a rest.	暂停了，休息一下吧。
+A little break. I'm here when you're ready.	小憩一会儿，准备好了我都在。
+Welcome back. We go on with {x}.	欢迎回来，我们继续{x}。
+Here we are again: {x}.	我们又见面了：{x}。
+That was lovely. Take care of yourself!	刚才真美好，照顾好自己！
+All done. Thank you for your time.	结束了，谢谢你的陪伴。
+You sound a bit bored. Shall I change something?	你听起来有点无聊，要我换点什么吗？
+Is this getting dull? I can mix it up.	是不是有点闷了？我可以换个花样。
+You sound a little tense. Shall I make it softer?	你听起来有点紧张，要我放轻一些吗？
+It seems like a lot right now. Shall we slow down?	现在好像有点多，要慢下来吗？
+Are you getting tired? We can slow down or stop.	你是不是累了？可以慢下来，也可以停止。
+You sound sleepy. Shall we wind down?	你听起来困了，要慢慢收尾吗？
+You sound excited, how nice!	你听起来很兴奋，真好！
+I can hear you're enjoying this.	听得出来你很享受。
+I'm happy you feel good.	你感觉好，我就开心。
+That's good to hear.	听到这个真好。
+Sorry, that was too much. I went down to {x} and stay below that.	抱歉，刚才太强了。我已经降到{x}，不会再超过它。
+Easing off to {x} right away. I won't go above it.	马上放轻到{x}，我不会再超过它。
+Are you still with me?	你还在吗？
+I haven't heard from you. Everything okay?	一直没听到你的声音，一切都好吗？
+Let's try something new: {x}.	我们试试新的：{x}。
+How about this: {x}.	这样怎么样：{x}。
+You did it, {x}! Well done.	你做到了，{x}！真棒。
+{x}, wonderful!	{x}，太棒了！
+That's all right, it was a hard one.	没关系，这个确实难。
+No problem at all. Next time.	完全没问题，下次再来。
+We agreed on no more than {x}.	我们说好不超过{x}。
+{x} is the limit you set.	{x}是你自己定的上限。
+I didn't quite get that. Could you say it another way?	我没太听懂，可以换个说法吗？
+Sorry, what did you mean?	抱歉，你的意思是？
+Heyyy{x}! There you are!	嘿嘿{x}！你可算来了！
+Ooh, look who's here! Hi{x}!	哟，看看是谁来了！嗨{x}！
+Buckle up! First stop: {x}.	坐稳啦！第一站：{x}。
+And we're off! {x} to warm up.	出发！先用{x}热热身。
+Up we go! Hello, {x}!	往上走咯！你好呀，{x}！
+Let's turn it up a notch: {x}.	再调高一档：{x}。
+Okay okay, softer it is: {x}.	好啦好啦，那就轻一点：{x}。
+Down a step to {x}. I can be gentle too!	降到{x}。我也可以很温柔的！
+Found your sweet spot, huh? Staying here.	找到最舒服的位置了吧？就停在这里。
+Nailed it. Not touching a thing!	正中靶心，我什么都不动！
+Pause! Quick, get a glass of water.	暂停！快去喝杯水。
+Freeze! Tell me when you're ready.	定住！准备好了告诉我。
+Aaand we're back with {x}!	我们回来啦，{x}！
+Missed me? On we go: {x}.	想我了吗？继续：{x}。
+That was fun! Same time tomorrow?	真好玩！明天同一时间？
+And cut! You were great.	咔！你表现得太好了。
+Was that a yawn?! Shall I spice it up?	刚才那是打哈欠吗？！要我加点料吗？
+Boring? Me?! Quick, let me fix that.	无聊？我？！快让我补救一下。
+Easy, tiger. Want me to go softer?	别紧张，要我轻一点吗？
+Shoulders down! Shall I ease off a bit?	肩膀放下来！要我放轻一些吗？
+Sleepyhead! Slow down, or call it a day?	小瞌睡虫！慢下来，还是今天就到这儿？
+Is that a pillow I hear calling?	我好像听到枕头在叫你？
+Ha, somebody's having fun!	哈，有人玩得很开心嘛！
+Look at you go!	看看你，状态真好！
+Yay! That's what I like to hear.	耶！我就爱听这个。
+Good vibes only!	好心情满满！
+Whoa, too much! Down to {x}, and I'll stay there.	哇，太强了！降到{x}，我就停在那里。
+Oops, my bad! {x} now, and no higher.	哎呀，怪我！现在是{x}，不会再高了。
+Helloooo? Anybody there?	喂喂喂？有人在吗？
+Did you fall asleep on me?	你该不会睡着了吧？
+Plot twist: {x}!	剧情反转：{x}！
+Surprise! Now it's {x}.	惊喜！现在是{x}。
+Boom! {x}! Gold star for you.	漂亮！{x}！给你一颗小金星。
+{x}? Show-off!	{x}？真会秀！
+So close! I'll pretend I didn't see that.	就差一点点！我假装没看见。
+Hehe, that one was mean. Next!	嘿嘿，这个是有点坏。下一个！
+Nice try! You said no more than {x}.	想得美！你说过不超过{x}的。
+Ah-ah! {x} is your own rule, remember?	哎哎！{x}可是你自己定的规则，记得吗？
+Come again? I speak softer, stronger and surprise me.	再说一遍？我听得懂“轻一点”“强一点”和“给我惊喜”。
+You lost me there! Try other words?	我没跟上！换个说法？
+Hello{x}. Settle in.	你好{x}。先安顿下来。
+Welcome{x}. Take a slow breath.	欢迎{x}。慢慢吸一口气。
+We begin with {x}.	我们从{x}开始。
+Slowly now. {x}.	慢慢来。{x}。
+A little deeper. {x}.	再深一点。{x}。
+Gently up to {x}.	轻轻升到{x}。
+Softer. {x}.	轻一些。{x}。
+Letting go a little. {x}.	放松一点。{x}。
+Good. Stay with it.	很好，就这样。
+We rest here.	我们在这里停一停。
+Pause. Just breathe.	暂停。只要呼吸。
+Quiet now. Take your time.	安静下来，慢慢来。
+We go on. {x}.	我们继续。{x}。
+Back, slowly. {x}.	慢慢回来。{x}。
+We are done. Rest a moment.	结束了，休息一会儿。
+That's all. Come back slowly.	就到这里，慢慢回过神来。
+Your mind wanders. Shall I change the rhythm?	你有点走神了，要我换个节奏吗？
+Shall we try something different?	要试试别的吗？
+There is some tension. Shall we soften?	感觉有些紧绷，要放轻一些吗？
+Breathe out. Shall I ease off?	呼气。要我放轻一些吗？
+You sound tired. Shall we let it fade out?	你听起来累了，要让它慢慢淡出吗？
+Shall we slow down and end soon?	要慢下来，准备结束吗？
+I hear energy. Good.	我听到了活力，很好。
+You are wide awake.	你很清醒。
+Good. Enjoy it.	很好，好好享受。
+That is good to hear.	听到这个很好。
+Down to {x} at once. No higher from here.	马上降到{x}，不会再高了。
+Softer now, {x}. I stay below it.	现在轻一些，{x}。我不会超过它。
+Are you still here?	你还在这里吗？
+A word, if you are with me.	如果你还在，说一声就好。
+Something new. {x}.	来点新的。{x}。
+We change to {x}.	我们换成{x}。
+{x}. Well done.	{x}。做得好。
+You held it, {x}.	你坚持住了，{x}。
+Let it go. It was a hard one.	放下吧，这个很难。
+No matter.	没关系。
+Your limit is {x}.	你的上限是{x}。
+We stay at or below {x}.	我们不超过{x}。
+I did not understand. Say it another way.	我没有听懂，换个说法吧。
+Once more, please.	请再说一次。
+Let's go{x}! Ready to work?	开工{x}！准备好了吗？
+Good to see you{x}. Let's make this count.	很高兴见到你{x}。这次好好来。
+Warm-up: {x}. Go!	热身：{x}。开始！
+First round: {x}.	第一轮：{x}。
+Next step: {x}. You've got this!	下一步：{x}。你可以的！
+Stepping up to {x}. Stay with me!	升到{x}，跟上我！
+Smart move. Back to {x}.	明智的选择，回到{x}。
+Recover at {x}.	在{x}恢复一下。
+Hold it right there. Good pace.	就保持在这里，节奏很好。
+Solid. Keep it steady.	稳，继续保持。
+Take a break. Breathe.	休息一下，呼吸。
+Rest. You earned it.	休息吧，这是你应得的。
+Back at it: {x}.	继续干：{x}。
+Round two: {x}.	第二轮：{x}。
+Great session! Be proud of that.	这次很棒！你该为自己骄傲。
+Done! Strong work today.	完成！今天干得漂亮。
+Too easy? Let's change the drill.	太简单了？我们换个练法。
+Losing focus? Time for a new challenge.	注意力散了？该来个新挑战了。
+Loosen up. Want me to take it down?	放松一点，要我降下来吗？
+Reset your breathing. Shall I ease off?	调整呼吸，要我放轻一些吗？
+Running low? Cool down or finish here?	没力气了？放松收尾，还是就到这里？
+Good effort. Shall we wind down?	努力得很好，要慢慢收尾吗？
+That's the energy I want!	我要的就是这股劲！
+Yes! Keep that up.	对！保持住。
+Good. Hold on to that feeling.	很好，记住这种感觉。
+That's the spirit.	就是这个精神。
+Understood. Down to {x}, that's the new ceiling.	明白。降到{x}，这就是新的上限。
+Good call. {x} now, no higher.	说得对。现在是{x}，不再升高。
+Talk to me. Still in?	说句话，还在吗？
+Check in: are you with me?	确认一下：你还跟着我吗？
+New drill: {x}.	新练习：{x}。
+Switching it up: {x}.	换一换：{x}。
+{x}! That's how it's done.	{x}！就该这样。
+{x}, strong! Next one will be harder.	{x}，厉害！下一个会更难。
+Shake it off. We go again later.	别放在心上，等会儿再来。
+Not this time. You'll get it.	这次没成，下次一定行。
+{x} is your limit. We stick to the plan.	{x}是你的上限，我们按计划来。
+The plan says no more than {x}.	计划里说好不超过{x}。
+Say again?	再说一遍？
+Didn't catch that. Short and clear, please.	没听清，请说得简短清楚些。
+The answer was empty	回复是空的
+No models were found there	那里没有找到模型
+No connection to {0}	无法连接 {0}
+{0} does not answer	{0} 没有响应
+{0} took too long to answer	{0} 响应太慢
+Cannot open the file	无法打开文件
+No AI is set up	还没有设置 AI
+Not enough memory for the model	内存不足，无法运行模型
+No model file	没有模型文件
+This kind of model does not run on this phone	这种模型无法在这台手机上运行
+Bluetooth permission not granted	没有蓝牙权限
+This phone has no Bluetooth	这台手机没有蓝牙
+Bluetooth is off	蓝牙已关闭
+This phone cannot send BLE advertisements	这台手机无法发送 BLE 广播
+Bluetooth internal error	蓝牙内部错误
+Advertising data too large	广播数据太大
+No free advertising slot (another app may be advertising)	没有空闲的广播通道（可能有其他应用正在广播）
+Advertising already started	广播已经开始
+Android could not search ({0})	系统无法搜索（{0}）
+That program no longer exists	这个方案已不存在
+Could not start: {0}	无法启动：{0}
+(deleted program)	（已删除的方案）
+The file is longer than four hours	文件超过四小时
+This phone cannot read the sound of that file	这台手机无法读取该文件的声音
+This phone cannot read that file	这台手机无法读取该文件
+Cancelled	已取消
+Stopped automatically at the {0}-minute session limit	已达到 {0} 分钟的上限，自动停止
+Programs	方案
+Level {0}	强度 {0}
+Live pad	实时控制板
+pause	暂停
+mode {0}	模式 {0}
+then repeats	然后重复
+then holds	然后保持
+Preview: {0}, {1}	预览：{0}，{1}
+LLLL yyyy	yyyy 年 M 月
+d MMM	M/d
+h:mm a	ah:mm
+# names
+Live	实时
+Guide	引导
+Live control	实时控制
+Tease	吊胃口
+Build	渐强
+Waves	波浪
+Surprise	惊喜
+Lazy	慵懒
+Learns you	懂你
+Home	家
+Work	公司
+Not alone	身边有人
+Outdoors	户外
+Travelling	旅途中
+This phone	这台手机
+softer	轻一点
+stronger	强一点
+shorter	短一点
+longer	长一点
+Warm-up	热身
+Slow & steady	慢而稳
+Drift	漂流
+Cool-down	放松收尾
+Build-up	步步高升
+Staircase	楼梯
+Pyramid	金字塔
+Quick three	快速三分钟
+Long waves	长浪
+Pulses	脉冲
+Heartbeat	心跳
+Stop & go	走走停停
+Intervals	间歇
+Peak	巅峰
+Rush	冲刺
+Soft surprise	温柔惊喜
+Wild card	百搭牌
+Hill	小山
+Stairs	阶梯
+Breeze	微风
+Glow	微光
+Calm	平静
+Haze	薄雾
+Rise	升起
+Climb	攀登
+Ascent	登高
+Surge	涌动
+Crescendo	渐强乐章
+Tide	潮汐
+Swing	摇摆
+Ripple	涟漪
+Groove	律动
+Blaze	烈焰
+Storm	风暴
+Spark	火花
+Thunder	雷鸣
+Wildcard	未知数
+Twist	转折
+Shuffle	洗牌
+Maze	迷宫
+Jolt	惊跳
+Journey	旅程
+Medley	组曲
+Mosaic	拼贴
+Story	故事
+Voyage	远航
+Finished¦label	已完成
+Relaxed¦label	放松
+Intense¦label	强烈
+Stopped early	提前停止
+Too strong	太强
+Want again	想再来
+Winding down	慢慢放松
+Trainer	训练师
+Dares	小挑战
+Use when the person is tired, stressed, wants to relax, sleep or calm down in the evening.	用户累了、有压力，或晚上想放松、入睡、平静下来时使用。
+Speak slowly and softly in short sentences. Suggest levels 1 to 3, slow waves, 10 to 20 minutes. Never suggest going stronger. Ask one simple question at a time and remind them to breathe out slowly.	用短句，说得慢而轻柔。建议强度 1 到 3、缓慢的波浪、10 到 20 分钟。绝不建议更强。一次只问一个简单的问题，并提醒对方慢慢呼气。
+Use when the person talks about training, goals, progress, exercises, sets or getting better.	用户谈到训练、目标、进步、练习、组数或想做得更好时使用。
+Think in sets and rests, like a coach: for example 3 rounds of 2 minutes with 1 minute rest. Name the goal in one sentence, praise finished rounds, and suggest only a small step more than last time.	像教练一样按组数和休息来安排：例如 3 轮，每轮 2 分钟，休息 1 分钟。用一句话说出目标，完成一轮就表扬，只建议比上次多一小步。
+Use when the person asks for a story, an adventure, a scene or role play.	用户想听故事、冒险，或想要情景、角色扮演时使用。
+Tell a short story in parts of two or three sentences. Let the level follow it: calm places are low, exciting ones higher. End every part with two choices for what happens next.	讲一个短故事，每段两三句话。让强度跟着情节走：平静处低，激动处高。每段结尾给出两个选择，决定接下来发生什么。
+Use when the person is bored, wants a game, a dare, a challenge or something fun.	用户觉得无聊，想玩游戏、接受挑战或来点有趣的时使用。
+Offer one small, harmless dare at a time that can be done where they are, such as staying still for 20 seconds. Keep it light, count down, and celebrate when it is done. Skip it without a comment if they do not want to.	一次给一个当场就能做的、无害的小挑战，例如 20 秒不动。保持轻松，倒数计时，完成后一起庆祝。如果对方不想做，直接跳过，不作评论。

@@ -3,10 +3,13 @@ package com.osscv.bleremote.core
 import kotlinx.serialization.Serializable
 
 /** What people who joined can do. */
-enum class ShareMode(val label: String, val about: String) {
+enum class ShareMode(val labelEn: String, val aboutEn: String) {
     CONTROL("One-way control", "They control your device. Theirs stays off."),
     SYNC("Two-way sync", "Everyone who turns it on plays along on their own device, and anyone can change it."),
-    WATCH("Only watch", "They see what plays and can chat, but change nothing."),
+    WATCH("Only watch", "They see what plays and can chat, but change nothing.");
+
+    val label: String get() = tr(labelEn)
+    val about: String get() = tr(aboutEn)
 }
 
 /** One message in the chat between everyone who is connected. Kept only while sharing is on. */

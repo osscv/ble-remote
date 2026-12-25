@@ -37,6 +37,8 @@ import com.osscv.bleremote.core.ChatLine
 import com.osscv.bleremote.core.Clarifier
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.Durations
+import com.osscv.bleremote.core.Hears
+import com.osscv.bleremote.core.Lang
 import com.osscv.bleremote.core.MemoryKind
 import com.osscv.bleremote.core.MemoryNote
 import com.osscv.bleremote.core.ModelJob
@@ -47,13 +49,14 @@ import com.osscv.bleremote.core.ProgramLength
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.RecordStats
 import com.osscv.bleremote.core.Refinement
-import com.osscv.bleremote.core.SceneInfo
 import com.osscv.bleremote.core.RuleBook
+import com.osscv.bleremote.core.SceneInfo
 import com.osscv.bleremote.core.Scenes
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.SpokenChoice
 import com.osscv.bleremote.core.StartTarget
+import com.osscv.bleremote.core.comma
 import com.osscv.bleremote.core.withName
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
@@ -432,7 +435,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
             return
         }
         val current = proposal
-        if (current != null && GO.matches(text.trim().trimEnd('.', '!').lowercase())) {
+        if (current != null && GO.matches(Hears.english(text).trim().trimEnd('.', '!').lowercase())) {
             start(current)
             return
         }
@@ -461,7 +464,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
 
     /** Says what will be remembered, with a way to take it back. */
     private fun remembered(note: MemoryNote) {
-        val what = if (note.kind == MemoryKind.ABOUT) note.text else "${note.kind.label.lowercase()} ${note.text}"
+        val what = if (note.kind == MemoryKind.ABOUT) note.shown else note.kind.label.lowercase() + (if (Lang.chinese) "" else " ") + note.text
         done(activity.getString(R.string.memory_learned, what)) { user.deleteNote(note.id) }
     }
 
@@ -801,7 +804,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
             when {
                 !a.daily -> null
                 a.days.isEmpty() -> activity.getString(R.string.every_day)
-                else -> a.days.sorted().joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
+                else -> a.days.sorted().joinToString(comma) { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
             },
         ).joinToString(" · ")
         done(activity.getString(R.string.did_schedule, com.osscv.bleremote.control.Targets.label(activity, target), whenText)) { Scheduler.remove(activity, alarm.id) }
@@ -880,7 +883,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
         const val STILL_FRESH_MS = 3 * 3_600_000L
 
         /** Said about the program just shown. */
-        val GO = Regex("(?:yes|ok|okay|go|start|play|start it|play it|start that|play that|let's go|do it|sounds good)(?: please)?")
+        val GO = Regex("(?:yes|ok|okay|go|start|play|start it|play it|start that|play that|let'?s go|do it|sounds good)(?: please)?")
     }
 }
 

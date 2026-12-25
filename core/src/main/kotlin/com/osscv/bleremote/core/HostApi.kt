@@ -75,7 +75,7 @@ interface LanHost {
     fun stop(guest: LanGuest): String?
 
     /** Gets in line, for control or (with [itemId]) to have something played. */
-    fun turn(itemId: String?, guest: LanGuest): String? = "Taking turns is off"
+    fun turn(itemId: String?, guest: LanGuest): String? = tr("Taking turns is off")
 
     /** Gives the turn back, or takes wish [id] out of the line. */
     fun leaveTurn(id: Int?, guest: LanGuest) {}
@@ -137,16 +137,16 @@ class HostApi(private val access: LanAccess, private val host: LanHost) {
             handle(method, path, token, body, headers)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
-            problem(503, "The other phone is closing the connection")
+            problem(503, tr("The other phone is closing the connection"))
         } catch (_: Throwable) { // Also an error such as a stack that is full, from a message made for that.
-            problem(500, "That did not work on the other phone")
+            problem(500, tr("That did not work on the other phone"))
         }
 
     /** [headers] (lower-case names) are only there when the request came straight over HTTP. */
     fun handle(method: String, path: String, token: String?, body: String, headers: Map<String, String>? = null): Reply {
-        if (path == MCP) return mcp?.handle(method, token, body, headers) ?: problem(404, "Not switched on")
+        if (path == MCP) return mcp?.handle(method, token, body, headers) ?: problem(404, tr("Not switched on"))
         if (method == "POST" && path == "/api/pair") return pair(body)
-        val guest = access.guest(token) ?: return problem(401, "Enter the PIN again")
+        val guest = access.guest(token) ?: return problem(401, tr("Enter the PIN again"))
         return when ("$method $path") {
             "GET /api/state" -> ok(LanState.serializer(), host.state(guest))
             "GET /api/items" -> ok(ListSerializer(LanItem.serializer()), host.items())
@@ -165,7 +165,7 @@ class HostApi(private val access: LanAccess, private val host: LanHost) {
             "POST /api/messages" -> ok(ListSerializer(PartyMessage.serializer()), host.messages(parse(AfterBody.serializer(), body)?.after ?: 0))
             "POST /api/notes" -> notes(body, guest)
             "GET /api/ice" -> Reply(200, host.ice().ifEmpty { """{"iceServers":[]}""" })
-            else -> problem(404, "Not found")
+            else -> problem(404, tr("Not found"))
         }
     }
 
@@ -176,23 +176,23 @@ class HostApi(private val access: LanAccess, private val host: LanHost) {
         return when {
             levels != null && levels.isNotEmpty() && levels.size <= Point.entries.size && levels.all { it in range } -> done(host.levels(levels, guest))
             b != null && levels == null && b.level in range -> done(host.level(b.level, guest))
-            else -> problem(400, "Bad level")
+            else -> problem(400, tr("Bad level"))
         }
     }
 
     private fun notes(body: String, guest: LanGuest): Reply {
-        val b = parse(NotesBody.serializer(), body) ?: return problem(400, "Bad request")
-        if (b.send.size > 10 || b.send.any { it.length > MAX_NOTE }) return problem(400, "Too long")
+        val b = parse(NotesBody.serializer(), body) ?: return problem(400, tr("Bad request"))
+        if (b.send.size > 10 || b.send.any { it.length > MAX_NOTE }) return problem(400, tr("Too long"))
         return ok(ListSerializer(kotlinx.serialization.serializer<String>()), host.notes(b.send, guest))
     }
 
     private fun pair(text: String): Reply {
-        val body = parse(PairBody.serializer(), text) ?: return problem(400, "Bad request")
+        val body = parse(PairBody.serializer(), text) ?: return problem(400, tr("Bad request"))
         return when (val result = access.pair(body.pin, body.name)) {
             is LanAccess.PairResult.Ok -> ok(PairReply.serializer(), PairReply(result.token))
-            LanAccess.PairResult.WrongPin -> problem(403, "That PIN is not right")
-            is LanAccess.PairResult.Locked -> problem(429, "Too many tries. Wait ${result.seconds} s, then use the new PIN on the phone")
-            LanAccess.PairResult.Full -> problem(403, "Too many people are connected")
+            LanAccess.PairResult.WrongPin -> problem(403, tr("That PIN is not right"))
+            is LanAccess.PairResult.Locked -> problem(429, tr("Too many tries. Wait {0} s, then use the new PIN on the phone", result.seconds))
+            LanAccess.PairResult.Full -> problem(403, tr("Too many people are connected"))
         }
     }
 

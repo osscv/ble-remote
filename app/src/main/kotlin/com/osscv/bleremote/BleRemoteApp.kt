@@ -2,22 +2,24 @@ package com.osscv.bleremote
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.color.DynamicColorsOptions
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.RemoteController
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.core.SessionPhase
+import com.osscv.bleremote.data.AppLanguage
 import com.osscv.bleremote.data.Look
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.Sync
 import com.osscv.bleremote.security.AppLock
 import com.osscv.bleremote.service.RunNotifications
 import com.osscv.bleremote.surfaces.Surfaces
-import com.google.android.material.color.DynamicColors
-import com.google.android.material.color.DynamicColorsOptions
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -31,8 +33,16 @@ class BleRemoteApp : Application() {
 
     private val appScope = MainScope()
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.follow(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
+        AppLanguage.follow(this)
         AppCompatDelegate.setDefaultNightMode(Prefs(this).brightness.mode)
         // The app has its own colours; wallpaper colours are a choice in Settings.
         DynamicColors.applyToActivitiesIfAvailable(

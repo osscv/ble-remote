@@ -27,7 +27,7 @@ data class TestScore(val passed: Int, val of: Int) {
 data class ModelOption(
     val id: String,
     val title: String,
-    val description: String,
+    private val descriptionEn: String,
     val url: String,
     val sizeBytes: Long,
     /** SHA-256 of the file. */
@@ -45,6 +45,8 @@ data class ModelOption(
     /** True when Hugging Face requires an account token (licence-gated models). */
     val needsToken: Boolean = false,
 ) {
+    val description: String get() = tr(descriptionEn)
+
     /** The page about the model. */
     val pageUrl: String get() = url.substringBefore("/resolve/")
 

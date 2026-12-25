@@ -19,12 +19,13 @@ import com.osscv.bleremote.core.Persona
 import com.osscv.bleremote.core.ProgramLength
 import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.ProgramText
-import com.osscv.bleremote.core.SceneGenerator
 import com.osscv.bleremote.core.Rule
 import com.osscv.bleremote.core.RuleBook
+import com.osscv.bleremote.core.SceneGenerator
 import com.osscv.bleremote.core.SessionBrief
 import com.osscv.bleremote.core.Skill
 import com.osscv.bleremote.core.capped
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.UserStore
 import java.io.Closeable
 import kotlin.random.Random
@@ -51,16 +52,16 @@ class Assistant(private val context: Context) : Closeable {
      * different one is only loaded when it is chosen for the job or clearly better at it.
      */
     private fun brain(job: ModelJob): Brain {
-        val place = checkNotNull(AiSetup.place(context)) { "No AI is set up" }
+        val place = checkNotNull(AiSetup.place(context)) { tr("No AI is set up") }
         val now = brain
         if (place != AiPlace.PHONE) {
             if (now != null && now.place == place) return now
             now?.close()
-            val config = checkNotNull(if (place == AiPlace.COMPUTER) AiSetup.computerConfig(context) else AiSetup.cloudConfig(context)) { "No AI is set up" }
+            val config = checkNotNull(if (place == AiPlace.COMPUTER) AiSetup.computerConfig(context) else AiSetup.cloudConfig(context)) { tr("No AI is set up") }
             return CloudAi(config).also { brain = it }
         }
         val loaded = (now as? LocalAi)?.model
-        val model = checkNotNull(ModelFiles.forJob(context, job, loaded)) { "No AI is set up" }
+        val model = checkNotNull(ModelFiles.forJob(context, job, loaded)) { tr("No AI is set up") }
         if (loaded == model) return now
         now?.close()
         brain = null
@@ -140,7 +141,7 @@ class Assistant(private val context: Context) : Closeable {
             } catch (e: Exception) {
                 e.message ?: e.javaClass.simpleName
             } catch (e: OutOfMemoryError) {
-                "Not enough memory for the model"
+                tr("Not enough memory for the model")
             }
             return Result(byRules(), Engine.AI_FELL_BACK, aiError)
         }
@@ -174,7 +175,7 @@ class Assistant(private val context: Context) : Closeable {
         } catch (e: Exception) {
             GuideResult(null, e.message ?: e.javaClass.simpleName)
         } catch (_: OutOfMemoryError) {
-            GuideResult(null, "Not enough memory for the model")
+            GuideResult(null, tr("Not enough memory for the model"))
         }
     }
 
@@ -199,7 +200,7 @@ class Assistant(private val context: Context) : Closeable {
         } catch (e: Exception) {
             e.message ?: e.javaClass.simpleName
         } catch (_: OutOfMemoryError) {
-            "Not enough memory for the model"
+            tr("Not enough memory for the model")
         }
         return Result(fallback, Engine.AI_FELL_BACK, error)
     }

@@ -52,9 +52,9 @@ class ControlQueue(turnSeconds: Int = 120) {
     @Synchronized
     fun ask(who: String, name: String, title: String? = null, program: ProgramSpec? = null, seconds: Int? = null, ai: Boolean = false): String? {
         val mine = waiting.count { it.who == who }
-        if (mine >= MAX_EACH) return "You already have $MAX_EACH turns waiting"
-        if (program == null && !ai && waiting.any { it.who == who && it.program == null }) return "You are already in line"
-        if (waiting.size >= MAX_ALL) return "The line is full"
+        if (mine >= MAX_EACH) return tr("You already have {0} turns waiting", MAX_EACH)
+        if (program == null && !ai && waiting.any { it.who == who && it.program == null }) return tr("You are already in line")
+        if (waiting.size >= MAX_ALL) return tr("The line is full")
         val length = (seconds ?: program?.let(ProgramLength::seconds) ?: turnSeconds).coerceIn(MIN_TURN, MAX_TURN)
         waiting.addLast(QueueEntry(nextId++, who, name.take(24), length, title?.take(60), program, ai))
         return null
@@ -147,6 +147,6 @@ class ControlQueue(turnSeconds: Int = 120) {
         const val MAX_TURN = 30 * 60
         const val MAX_EACH = 3
         const val MAX_ALL = 20
-        const val LIVE = "Live control"
+        val LIVE get() = tr("Live control")
     }
 }

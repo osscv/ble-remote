@@ -6,24 +6,29 @@ import kotlinx.serialization.json.Json
 
 /** One place a level can go to. A device with two parts has two of them. */
 @Serializable
-enum class Point(val label: String) {
+enum class Point(val labelEn: String) {
     FIRST_A("Device 1"),
     FIRST_B("Device 1, second part"),
     SECOND_A("Device 2"),
     SECOND_B("Device 2, second part"),
-    PHONE("This phone"),
+    PHONE("This phone");
+
+    val label: String get() = tr(labelEn)
 }
 
 /** What a point makes of the level that plays. None of them goes above that level's own highest. */
 @Serializable
-enum class PointRule(val label: String, val about: String) {
+enum class PointRule(val labelEn: String, val aboutEn: String) {
     SAME("Same", "Plays what is played"),
     SOFTER("Softer", "A little weaker than the others"),
     OPPOSITE("Opposite", "Strong when the others are soft"),
     ECHO("Echo", "The same, three seconds later"),
     TURNS("Turns", "Takes turns with the others set to Turns"),
     OWN("Fixed", "Always this level while something plays"),
-    OFF("Off", "Stays silent"),
+    OFF("Off", "Stays silent");
+
+    val label: String get() = tr(labelEn)
+    val about: String get() = tr(aboutEn)
 }
 
 @Serializable

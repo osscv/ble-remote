@@ -3,12 +3,14 @@ package com.osscv.bleremote.ui
 import android.content.Intent
 import android.text.InputFilter
 import android.widget.Toast
-import androidx.core.widget.doAfterTextChanged
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.R as M
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.osscv.bleremote.R
-import com.osscv.bleremote.data.Brightness
-import com.osscv.bleremote.data.Look
-import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.ai.AiSetup
 import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.core.Command
@@ -17,13 +19,13 @@ import com.osscv.bleremote.core.Durations
 import com.osscv.bleremote.core.Hex
 import com.osscv.bleremote.core.RfPayload
 import com.osscv.bleremote.core.RunPlan
+import com.osscv.bleremote.core.comma
+import com.osscv.bleremote.data.AppLanguage
+import com.osscv.bleremote.data.Brightness
+import com.osscv.bleremote.data.Look
+import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.security.AppLock
 import com.osscv.bleremote.surfaces.Surfaces
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textfield.TextInputEditText
-import com.google.android.material.textfield.TextInputLayout
-import com.google.android.material.color.DynamicColors
-import com.google.android.material.R as M
 
 /** Everything that is set once: stopping, looks, privacy, sharing and the device. Changes save at once. */
 class SettingsActivity : ScreenActivity(R.string.settings_title) {
@@ -95,6 +97,11 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
                 prefs.brightness = it
                 AppCompatDelegate.setDefaultNightMode(it.mode)
             }
+            text(getString(R.string.language), M.attr.textAppearanceTitleSmall, top = 10)
+            choice(
+                listOf(getString(R.string.language_phone) to AppLanguage.PHONE, "English" to AppLanguage.ENGLISH, "简体中文" to AppLanguage.CHINESE),
+                AppLanguage.chosen(context), top = 4,
+            ) { if (AppLanguage.choose(this@SettingsActivity, it)) recreate() }
         }
     }
 
@@ -102,7 +109,7 @@ class SettingsActivity : ScreenActivity(R.string.settings_title) {
         content.header(getString(R.string.section_general))
         content.card(top = 2) {
             val custom = (1..Command.MODE_COUNT).map { prefs.modeName(it) }.filter { it.isNotBlank() }
-            row(R.drawable.ic_edit, getString(R.string.mode_names), if (custom.isEmpty()) getString(R.string.mode_names_default) else custom.joinToString(", ")) { chooseModeToRename() }
+            row(R.drawable.ic_edit, getString(R.string.mode_names), if (custom.isEmpty()) getString(R.string.mode_names_default) else custom.joinToString(comma)) { chooseModeToRename() }
             row(R.drawable.ic_star, getString(R.string.favourite), Targets.label(context, prefs.favourite)) { chooseFavourite() }
             row(R.drawable.ic_auto_awesome, getString(R.string.ai_title), AiSetup.label(context) ?: getString(R.string.ai_none_title)) { startActivity(Intent(context, AiActivity::class.java)) }
             row(R.drawable.ic_person, getString(R.string.persona_title), UserStore.get(context).persona.name) {

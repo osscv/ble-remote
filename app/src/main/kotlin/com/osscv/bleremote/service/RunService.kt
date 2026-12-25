@@ -31,8 +31,8 @@ import com.osscv.bleremote.control.Situation
 import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.control.Tune
 import com.osscv.bleremote.core.AdvertisingFormat
-import com.osscv.bleremote.core.AutoTrigger
 import com.osscv.bleremote.core.Around
+import com.osscv.bleremote.core.AutoTrigger
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.DeviceId
 import com.osscv.bleremote.core.DeviceKind
@@ -56,13 +56,15 @@ import com.osscv.bleremote.core.Starter
 import com.osscv.bleremote.core.WaveEvent
 import com.osscv.bleremote.core.WaveStep
 import com.osscv.bleremote.core.capped
+import com.osscv.bleremote.core.tr
+import com.osscv.bleremote.data.AppLanguage
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.RecordStore
 import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.remoteController
 import com.osscv.bleremote.sense.LocationUse
-import com.osscv.bleremote.sense.WalkTracker
 import com.osscv.bleremote.sense.PlaceFinder
+import com.osscv.bleremote.sense.WalkTracker
 import com.osscv.bleremote.sense.Whereabouts
 import com.osscv.bleremote.share.SharedSession
 import java.util.UUID
@@ -88,6 +90,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * something again (see SessionGate).
  */
 class RunService : Service() {
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val controller by lazy { remoteController }
@@ -630,7 +634,7 @@ class RunService : Service() {
                 limitAt = null
                 SessionStore.setLimit(null)
                 val minutes = place.limit(prefs.maxSessionMinutes)
-                SessionStore.setNotice("Stopped automatically at the $minutes-minute session limit")
+                SessionStore.setNotice(tr("Stopped automatically at the {0}-minute session limit", minutes))
             }
             closeRecord(EndReason.FINISHED)
             runStopSequence(deviceId)

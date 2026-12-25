@@ -63,7 +63,9 @@ data class DrawnWave(val points: List<Float>, val seconds: Int = 60) {
         val EMPTY = DrawnWave(List(POINTS) { 0f })
 
         /** Shapes to start from. */
-        val SHAPES: List<Pair<String, DrawnWave>> = listOf(
+        val SHAPES: List<Pair<String, DrawnWave>> get() = shapes.map { (name, wave) -> tr(name) to wave }
+
+        private val shapes = listOf(
             "Hill" to of { x -> 1 + 6 * kotlin.math.sin(x * Math.PI).toFloat() },
             "Waves" to of { x -> 4 - 3 * kotlin.math.cos(x * Math.PI * 6).toFloat() },
             "Stairs" to of { x -> 1f + (x * 5.99f).toInt() },

@@ -111,9 +111,9 @@ class LanServer(
     private fun answer(r: Request): Response {
         // Only answer requests made to this address, so a web page elsewhere cannot reach in.
         val expected = "${address.hostAddress}:$port"
-        if (r.headers["host"] != expected) return problem(403, "Wrong address")
+        if (r.headers["host"] != expected) return problem(403, tr("Wrong address"))
         val origin = r.headers["origin"]
-        if (origin != null && origin != "http://$expected") return problem(403, "Wrong origin")
+        if (origin != null && origin != "http://$expected") return problem(403, tr("Wrong origin"))
 
         if (r.method == "GET" && r.path == "/") return Response(200, "text/html; charset=utf-8", PAGE)
         if (r.method == "GET") SCRIPTS[r.path]?.let { return Response(200, "text/javascript; charset=utf-8", it.value) }
@@ -196,7 +196,7 @@ class LanServer(
 
         private val PAGE: ByteArray by lazy { file("index.html") }
 
-        private val SCRIPTS = listOf("app.js", "call.js").associate { "/$it" to lazy { file(it) } }
+        private val SCRIPTS = listOf("words.js", "app.js", "call.js").associate { "/$it" to lazy { file(it) } }
 
         /** The app's typeface, so the page looks the same without fetching anything from elsewhere. */
         private val FONTS = listOf("regular", "medium", "semibold", "bold").associate { "/jakarta-$it.woff2" to lazy { file("jakarta-$it.woff2") } }

@@ -76,13 +76,13 @@ sealed interface ProgramSpec {
             val cmd = Command(command)
             when {
                 runMinutes == 0 -> yield(Step.Send(cmd, null))
-                pauseMinutes == 0 -> yield(Step.Send(cmd, runMinutes * MINUTE_MS, "then stops"))
+                pauseMinutes == 0 -> yield(Step.Send(cmd, runMinutes * MINUTE_MS, tr("then stops")))
                 else -> {
                     val pause = Durations.short(pauseMinutes * 60)
                     var cycle = 1
                     while (true) {
-                        yield(Step.Send(cmd, runMinutes * MINUTE_MS, "cycle $cycle · then pauses $pause"))
-                        yield(Step.Pause(pauseMinutes * MINUTE_MS, "next: cycle ${cycle + 1}"))
+                        yield(Step.Send(cmd, runMinutes * MINUTE_MS, tr("cycle {0} · then pauses {1}", cycle, pause)))
+                        yield(Step.Pause(pauseMinutes * MINUTE_MS, tr("next: cycle {0}", cycle + 1)))
                         cycle++
                     }
                 }
@@ -90,10 +90,10 @@ sealed interface ProgramSpec {
         }
 
         override fun validate(): String? = when {
-            command !in 0..0xFF -> "Invalid command"
-            Command(command).isStop -> "A stop command cannot be run"
-            runMinutes !in 0..RunPlan.MAX_MINUTES -> "Run time out of range"
-            pauseMinutes !in 0..RunPlan.MAX_MINUTES -> "Pause time out of range"
+            command !in 0..0xFF -> tr("Invalid command")
+            Command(command).isStop -> tr("A stop command cannot be run")
+            runMinutes !in 0..RunPlan.MAX_MINUTES -> tr("Run time out of range")
+            pauseMinutes !in 0..RunPlan.MAX_MINUTES -> tr("Pause time out of range")
             else -> null
         }
 
@@ -127,19 +127,19 @@ sealed interface ProgramSpec {
     ) : ProgramSpec {
 
         override fun expand(random: Random): Sequence<Step> = sequenceOf(
-            if (command == 0) Step.Pause(null, "paused") else Step.Send(Command(command), null),
+            if (command == 0) Step.Pause(null, tr("paused")) else Step.Send(Command(command), null),
         )
 
         override fun validate(): String? = when {
-            points != null && (points.size > Point.entries.size || points.any { it !in 0..Command.MODE_COUNT }) -> "Invalid level"
+            points != null && (points.size > Point.entries.size || points.any { it !in 0..Command.MODE_COUNT }) -> tr("Invalid level")
             command == 0 -> null
-            command !in 0..0xFF -> "Invalid command"
-            Command(command).isStop -> "A stop command cannot be run"
+            command !in 0..0xFF -> tr("Invalid command")
+            Command(command).isStop -> tr("A stop command cannot be run")
             else -> null
         }
 
         override fun describe(names: ModeNames): String =
-            if (command == 0) "Paused" else names.label(Command(command))
+            if (command == 0) tr("Paused") else names.label(Command(command))
 
         override fun timeline(): Timeline = Timeline(
             listOf(TimelineSegment(Command(command).mode ?: 0, 60)),
@@ -161,14 +161,10 @@ sealed interface ProgramSpec {
             var round = 1
             while (repeat == 0 || round <= repeat) {
                 for ((i, s) in steps.withIndex()) {
-                    val progress = buildString {
-                        if (repeat != 1) {
-                            append("round ").append(round)
-                            if (repeat > 1) append(" of ").append(repeat)
-                            append(" · ")
-                        }
-                        append("step ").append(i + 1).append(" of ").append(steps.size)
-                    }
+                    val progress = listOfNotNull(
+                        if (repeat > 1) tr("round {0} of {1}", round, repeat) else if (repeat == 0) tr("round {0}", round) else null,
+                        tr("step {0} of {1}", i + 1, steps.size),
+                    ).joinToString(" · ")
                     val ms = s.seconds * SECOND_MS
                     yield(if (s.isPause) Step.Pause(ms, progress) else Step.Send(Command.mode(s.mode), ms, progress))
                 }
@@ -177,30 +173,30 @@ sealed interface ProgramSpec {
         }
 
         override fun validate(): String? = when {
-            name.isBlank() -> "Enter a name"
-            name.length > MAX_NAME -> "Name is too long"
-            steps.isEmpty() -> "Add at least one step"
-            steps.size > MAX_STEPS -> "At most $MAX_STEPS steps"
-            steps.any { it.mode !in 0..Command.MODE_COUNT } -> "Invalid mode"
-            steps.any { it.seconds !in 1..MAX_STEP_SECONDS } -> "Each step needs 1 s to 24 h"
-            steps.all { it.isPause } -> "Add at least one mode"
-            repeat !in 0..MAX_REPEAT -> "Repeat must be 0–$MAX_REPEAT"
+            name.isBlank() -> tr("Enter a name")
+            name.length > MAX_NAME -> tr("Name is too long")
+            steps.isEmpty() -> tr("Add at least one step")
+            steps.size > MAX_STEPS -> tr("At most {0} steps", MAX_STEPS)
+            steps.any { it.mode !in 0..Command.MODE_COUNT } -> tr("Invalid mode")
+            steps.any { it.seconds !in 1..MAX_STEP_SECONDS } -> tr("Each step needs 1 s to 24 h")
+            steps.all { it.isPause } -> tr("Add at least one mode")
+            repeat !in 0..MAX_REPEAT -> tr("Repeat must be 0–{0}", MAX_REPEAT)
             else -> null
         }
 
         /** "Mode 1 2 min → Pause 20 s → Mode 3 1 min" */
         fun chain(names: ModeNames): String = steps.joinToString(" → ") {
-            val what = if (it.isPause) "Pause" else names.mode(it.mode)
-            "$what ${Durations.short(it.seconds)}"
+            val what = if (it.isPause) tr("Pause") else names.mode(it.mode)
+            tr("{0} {1}¦step", what, Durations.short(it.seconds))
         }
 
         override fun describe(names: ModeNames): String {
             val chain = chain(names)
             val total = Durations.short(steps.sumOf { it.seconds })
             val times = when (repeat) {
-                0 -> "loops until STOP"
-                1 -> "plays once ($total)"
-                else -> "plays $repeat× ($total each)"
+                0 -> tr("loops until STOP")
+                1 -> tr("plays once ({0})", total)
+                else -> tr("plays {0}× ({1} each)", repeat, total)
             }
             return "$chain · $times"
         }
@@ -242,9 +238,9 @@ sealed interface ProgramSpec {
             do {
                 for ((i, m) in cycle.withIndex()) {
                     val progress = if (ending == RampEnding.REPEAT) {
-                        "round $round · step ${i + 1} of ${cycle.size}"
+                        tr("round {0} · step {1} of {2}", round, i + 1, cycle.size)
                     } else {
-                        "step ${i + 1} of ${cycle.size}"
+                        tr("step {0} of {1}", i + 1, cycle.size)
                     }
                     yield(Step.Send(Command.mode(m), ms, progress))
                 }
@@ -254,10 +250,10 @@ sealed interface ProgramSpec {
         }
 
         override fun validate(): String? = when {
-            name.isBlank() -> "Enter a name"
-            name.length > MAX_NAME -> "Name is too long"
-            fromMode !in 1..Command.MODE_COUNT || toMode !in 1..Command.MODE_COUNT -> "Invalid mode"
-            stepSeconds !in 1..MAX_RAMP_STEP_SECONDS -> "Step time must be 1–$MAX_RAMP_STEP_SECONDS s"
+            name.isBlank() -> tr("Enter a name")
+            name.length > MAX_NAME -> tr("Name is too long")
+            fromMode !in 1..Command.MODE_COUNT || toMode !in 1..Command.MODE_COUNT -> tr("Invalid mode")
+            stepSeconds !in 1..MAX_RAMP_STEP_SECONDS -> tr("Step time must be 1–{0} s", MAX_RAMP_STEP_SECONDS)
             else -> null
         }
 
@@ -268,14 +264,14 @@ sealed interface ProgramSpec {
             } else {
                 "${names.mode(fromMode)} → ${names.mode(toMode)}"
             }
-            return "$route · ${Durations.short(stepSeconds)} per step"
+            return tr("{0} · {1} per step", route, Durations.short(stepSeconds))
         }
 
         override fun describe(names: ModeNames): String {
             val end = when (ending) {
-                RampEnding.STOP -> "then stops (${Durations.short(modes().size * stepSeconds)})"
-                RampEnding.HOLD -> "then holds ${names.mode(modes().last())}"
-                RampEnding.REPEAT -> "repeats until STOP"
+                RampEnding.STOP -> tr("then stops ({0})", Durations.short(modes().size * stepSeconds))
+                RampEnding.HOLD -> tr("then holds {0}", names.mode(modes().last()))
+                RampEnding.REPEAT -> tr("repeats until STOP")
             }
             return "${route(names)} · $end"
         }
@@ -318,7 +314,7 @@ sealed interface ProgramSpec {
                 val mode = choices[random.nextInt(choices.size)]
                 var ms = random.nextInt(minSeconds, maxSeconds + 1) * SECOND_MS
                 if (totalMs > 0) ms = min(ms, totalMs - elapsed)
-                yield(Step.Send(Command.mode(mode), ms, "change $count"))
+                yield(Step.Send(Command.mode(mode), ms, tr("change {0}", count)))
                 elapsed += ms
                 previous = mode
                 count++
@@ -326,14 +322,14 @@ sealed interface ProgramSpec {
         }
 
         override fun validate(): String? = when {
-            name.isBlank() -> "Enter a name"
-            name.length > MAX_NAME -> "Name is too long"
-            modes.isEmpty() -> "Pick at least one mode"
-            modes.any { it !in 1..Command.MODE_COUNT } -> "Invalid mode"
+            name.isBlank() -> tr("Enter a name")
+            name.length > MAX_NAME -> tr("Name is too long")
+            modes.isEmpty() -> tr("Pick at least one mode")
+            modes.any { it !in 1..Command.MODE_COUNT } -> tr("Invalid mode")
             minSeconds !in 1..MAX_RANDOM_SECONDS || maxSeconds !in 1..MAX_RANDOM_SECONDS ->
-                "Intervals must be 1–$MAX_RANDOM_SECONDS s"
-            minSeconds > maxSeconds -> "Shortest interval is longer than the longest"
-            totalMinutes !in 0..RunPlan.MAX_MINUTES -> "Total time out of range"
+                tr("Intervals must be 1–{0} s", MAX_RANDOM_SECONDS)
+            minSeconds > maxSeconds -> tr("Shortest interval is longer than the longest")
+            totalMinutes !in 0..RunPlan.MAX_MINUTES -> tr("Total time out of range")
             else -> null
         }
 
@@ -341,15 +337,15 @@ sealed interface ProgramSpec {
         fun pattern(names: ModeNames): String {
             val which = modes.distinct().sorted().joinToString(", ") { names.mode(it) }
             val every = if (minSeconds == maxSeconds) {
-                "every ${Durations.short(minSeconds)}"
+                tr("every {0}", Durations.short(minSeconds))
             } else {
-                "every ${Durations.short(minSeconds)}–${Durations.short(maxSeconds)}"
+                tr("every {0}–{1}", Durations.short(minSeconds), Durations.short(maxSeconds))
             }
             return "$which · $every"
         }
 
         override fun describe(names: ModeNames): String {
-            val total = if (totalMinutes == 0) "until STOP" else "for ${Durations.short(totalMinutes * 60)}"
+            val total = if (totalMinutes == 0) tr("until STOP") else tr("for {0}", Durations.short(totalMinutes * 60))
             return "${pattern(names)} · $total"
         }
 
@@ -395,8 +391,8 @@ sealed interface ProgramSpec {
                     if (left <= 0) break
                     val ms = step.durationMs?.coerceAtMost(left) ?: left
                     val inner = step.progress
-                    val progress = if (pass > 1 && inner?.startsWith("round") != true) {
-                        listOfNotNull("round $pass", inner).joinToString(" · ")
+                    val progress = if (pass > 1 && (program as? Custom)?.repeat.let { it == null || it == 1 }) {
+                        listOfNotNull(tr("round {0}", pass), inner).joinToString(" · ")
                     } else {
                         inner
                     }
@@ -414,21 +410,21 @@ sealed interface ProgramSpec {
         }
 
         override fun validate(): String? = when {
-            program is Limited || program is Live -> "This program cannot have a length"
-            seconds !in 1..MAX_STEP_SECONDS -> "Length must be 1 s to 24 h"
-            name.length > MAX_NAME -> "Name is too long"
+            program is Limited || program is Live -> tr("This program cannot have a length")
+            seconds !in 1..MAX_STEP_SECONDS -> tr("Length must be 1 s to 24 h")
+            name.length > MAX_NAME -> tr("Name is too long")
             else -> program.validate()
         }
 
         override fun describe(names: ModeNames): String {
             val shape = when (val p = program) {
                 is Custom -> p.chain(names)
-                is Ramp -> p.route(names) + if (p.ending == RampEnding.HOLD) ", then holds" else ""
+                is Ramp -> p.route(names) + if (p.ending == RampEnding.HOLD) tr(", then holds") else ""
                 is RandomMix -> p.pattern(names)
                 is Timer -> names.label(Command(p.command))
                 else -> p.describe(names)
             }
-            return "$shape · plays for ${Durations.short(seconds)}"
+            return tr("{0} · plays for {1}", shape, Durations.short(seconds))
         }
 
         /**

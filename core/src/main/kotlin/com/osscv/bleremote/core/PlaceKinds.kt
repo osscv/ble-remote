@@ -5,7 +5,7 @@ import kotlin.math.cos
 import kotlin.math.exp
 
 /** What sort of place a spot is. [indoors] is what is usual there; null when it can be either. */
-enum class PlaceKind(val label: String, val indoors: Boolean?) {
+enum class PlaceKind(val labelEn: String, val indoors: Boolean?) {
     HOME("Home", true),
     FRIENDS("At a friend's", true),
     WORK("Work", true),
@@ -24,6 +24,8 @@ enum class PlaceKind(val label: String, val indoors: Boolean?) {
     NATURE("Nature", false),
     OTHER("Somewhere else", null),
     ;
+
+    val label: String get() = tr(labelEn)
 
     /** How it is saved. */
     val key get() = name.lowercase()

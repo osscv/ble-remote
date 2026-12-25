@@ -14,6 +14,7 @@ import com.osscv.bleremote.core.ProgramSpec
 import com.osscv.bleremote.core.SessionGate
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.StartTarget
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.remoteController
 import com.osscv.bleremote.service.RunService
@@ -80,7 +81,7 @@ object RemoteCommands {
     fun start(context: Context, target: StartTarget, origin: Origin = Origin.OTHER): Boolean {
         val program = Targets.resolve(context, target)
         if (program == null) {
-            SessionStore.setError("That program no longer exists")
+            SessionStore.setError(tr("That program no longer exists"))
             return false
         }
         return start(context, program, origin)
@@ -213,10 +214,10 @@ object RemoteCommands {
             // E.g. ForegroundServiceStartNotAllowedException when called from the background.
             // A service that is in the foreground already can still be reached.
             if (RunService.isForeground && runCatching { context.startService(intent) }.isSuccess) return true
-            SessionStore.setError("Could not start: ${e.message}")
+            SessionStore.setError(tr("Could not start: {0}", e.message))
             false
         } catch (e: SecurityException) {
-            SessionStore.setError("Could not start: ${e.message}")
+            SessionStore.setError(tr("Could not start: {0}", e.message))
             false
         }
     }

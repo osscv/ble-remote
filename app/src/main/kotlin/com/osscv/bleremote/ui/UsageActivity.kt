@@ -1,18 +1,19 @@
 package com.osscv.bleremote.ui
 
 import android.text.format.DateUtils
+import com.google.android.material.R as M
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osscv.bleremote.R
 import com.osscv.bleremote.core.AiCall
 import com.osscv.bleremote.core.AiPlace
 import com.osscv.bleremote.core.DataKind
 import com.osscv.bleremote.core.ModelJob
 import com.osscv.bleremote.core.UsageSum
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.UserStore
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import com.google.android.material.R as M
 
 /** What the AI was used for: which model, when, for what and how fast. */
 class UsageActivity : ScreenActivity(R.string.usage_title) {
@@ -49,7 +50,7 @@ class UsageActivity : ScreenActivity(R.string.usage_title) {
                 DayBars(
                     context,
                     perDay.map { it.second.toFloat() },
-                    perDay.mapIndexed { i, (day, _) -> if ((perDay.size - 1 - i) % step == 0) (if (shown <= 7) day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) else DateTimeFormatter.ofPattern("d MMM").format(day)) else "" },
+                    perDay.mapIndexed { i, (day, _) -> if ((perDay.size - 1 - i) % step == 0) (if (shown <= 7) day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) else DateTimeFormatter.ofPattern(tr("d MMM")).format(day)) else "" },
                     perDay.map { (day, tokens) -> getString(R.string.usage_day, format.format(day), AiCall.count(tokens)) },
                     { AiCall.count(it.toLong()) },
                 ) { line.text = it },

@@ -11,6 +11,14 @@ object Lookup {
 
     /** The best matches of [entries] for [query], as positions in the list, best first. */
     fun find(entries: List<Entry>, query: String, most: Int = 20): List<Int> {
+        val found = search(entries, query, most)
+        if (!Hears.isChinese(query)) return found
+        // The other words people may use are in English, so what was asked is tried that way too.
+        val english = Hears.english(query).split(' ').filterNot(Hears::isChinese).joinToString(" ")
+        return (found + if (english.isBlank()) emptyList() else search(entries, english, most)).distinct().take(most)
+    }
+
+    private fun search(entries: List<Entry>, query: String, most: Int): List<Int> {
         val all = tokens(query)
         val asked = all.filter { it !in FILLERS }.ifEmpty { all }
         if (asked.isEmpty()) return emptyList()
@@ -52,6 +60,12 @@ object Lookup {
         // "colours" for "colour", "stopping" for "stop".
         word.length >= 4 && asked.startsWith(word) -> 70
         asked.length >= 3 && asked in word -> 45
+        // Chinese is written without spaces, so a "word" can be a whole sentence.
+        Hears.isChinese(asked) -> when {
+            asked in word -> 60
+            asked.length < 3 -> 0
+            else -> asked.windowed(2).let { pairs -> if (pairs.count { it in word } * 2 >= pairs.size) GUESS else 0 }
+        }
         else -> {
             val allowed = if (asked.length >= 8) 2 else if (asked.length >= 4) 1 else 0
             // Compared with as much of the word as was typed, so a typo is forgiven before the word is complete.

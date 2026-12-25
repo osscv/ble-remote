@@ -57,7 +57,7 @@ class VectorTile private constructor(val layers: Map<String, Layer>) {
             var value = 0L
             var shift = 0
             while (true) {
-                if (at >= end || shift > 63) throw IOException("Broken map data")
+                if (at >= end || shift > 63) throw IOException(tr("Broken map data"))
                 val c = b[at++].toInt()
                 value = value or ((c and 127).toLong() shl shift)
                 if (c >= 0) return value
@@ -67,7 +67,7 @@ class VectorTile private constructor(val layers: Map<String, Layer>) {
 
         fun part(): Reader {
             val n = number()
-            if (n < 0 || n > end - at) throw IOException("Broken map data")
+            if (n < 0 || n > end - at) throw IOException(tr("Broken map data"))
             return Reader(b, at, at + n.toInt()).also { at += n.toInt() }
         }
 
@@ -79,9 +79,9 @@ class VectorTile private constructor(val layers: Map<String, Layer>) {
                 1 -> at += 8
                 2 -> part()
                 5 -> at += 4
-                else -> throw IOException("Broken map data")
+                else -> throw IOException(tr("Broken map data"))
             }
-            if (at > end) throw IOException("Broken map data")
+            if (at > end) throw IOException(tr("Broken map data"))
         }
     }
 
@@ -183,7 +183,7 @@ class VectorTile private constructor(val layers: Map<String, Layer>) {
                         line[n++] = y
                     }
                     7 -> {}
-                    else -> throw IOException("Broken map data")
+                    else -> throw IOException(tr("Broken map data"))
                 }
             }
             put()

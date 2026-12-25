@@ -8,13 +8,15 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** Styles the generator can create. */
-enum class GenStyle(val label: String, val prompt: String, val low: Int, val high: Int) {
+enum class GenStyle(val labelEn: String, val prompt: String, val low: Int, val high: Int) {
     GENTLE("Gentle", "gentle, calm and low", 1, 5),
-    BUILD("Build-up", "slowly building from gentle to strong", 1, 9),
+    BUILD("Build-up¦style", "slowly building from gentle to strong", 1, 9),
     RHYTHM("Rhythm", "rhythmic, with waves and pulses", 2, 8),
     INTENSE("Intense", "strong and intense, with short dips", 5, 9),
     SURPRISE("Surprise", "unpredictable, with sudden changes", 1, 9),
-    MIXED("Mixed", "varied, moving through different moods", 1, 9),
+    MIXED("Mixed", "varied, moving through different moods", 1, 9);
+
+    val label: String get() = tr(labelEn)
 }
 
 /**
@@ -79,7 +81,7 @@ object SceneGenerator {
 
     /** "Tide · 15 min" */
     fun name(style: GenStyle, seed: Long, minutes: Int): String {
-        val words = NAMES.getValue(style)
+        val words = NAMES.getValue(style).map { tr(it) }
         return "${words[abs(seed % words.size).toInt()]} · ${Durations.short(minutes * 60)}"
     }
 

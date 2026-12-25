@@ -9,8 +9,10 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
-enum class Span(val label: String) {
+enum class Span(val labelEn: String) {
     WEEK("Week"), MONTH("Month"), YEAR("Year"), ALL("All");
+
+    val label: String get() = tr(labelEn)
 
     /** The first and last day of the one that [day] is in. */
     fun around(day: LocalDate): Pair<LocalDate, LocalDate> = when (this) {
@@ -29,13 +31,13 @@ enum class Span(val label: String) {
     }
 
     fun title(day: LocalDate): String = when (this) {
-        WEEK -> around(day).let { (a, b) -> "${a.dayOfMonth} ${month(a)} – ${b.dayOfMonth} ${month(b)}" }
-        MONTH -> "${day.month.getDisplayName(TextStyle.FULL, Locale.US)} ${day.year}"
-        YEAR -> "${day.year}"
-        ALL -> "Everything so far"
+        WEEK -> around(day).let { (a, b) -> "${date(a)} – ${date(b)}" }
+        MONTH -> if (Lang.chinese) "${day.year} 年 ${day.monthValue} 月" else "${day.month.getDisplayName(TextStyle.FULL, Locale.US)} ${day.year}"
+        YEAR -> if (Lang.chinese) "${day.year} 年" else "${day.year}"
+        ALL -> tr("Everything so far")
     }
 
-    private fun month(d: LocalDate) = d.month.getDisplayName(TextStyle.SHORT, Locale.US)
+    private fun date(d: LocalDate) = if (Lang.chinese) "${d.monthValue} 月 ${d.dayOfMonth} 日" else "${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.SHORT, Locale.US)}"
 }
 
 /** One bar of a chart. */
@@ -89,13 +91,13 @@ data class Report(
             val beforeMinutes = before.sumOf { it.activeSeconds } / 60f
             val minutes = perDay.values.sum()
             val bars = when (span) {
-                Span.WEEK -> (0L..6L).map { from.plusDays(it) }.map { Bar(it.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US), perDay[it] ?: 0f) }
+                Span.WEEK -> (0L..6L).map { from.plusDays(it) }.map { Bar(it.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale), perDay[it] ?: 0f) }
                 Span.MONTH -> (0L until YearMonth.from(day).lengthOfMonth()).map { from.plusDays(it) }.map { Bar(it.dayOfMonth.toString(), perDay[it] ?: 0f) }
-                Span.YEAR -> (1..12).map { YearMonth.of(day.year, it) }.map { m -> Bar(m.month.getDisplayName(TextStyle.SHORT, Locale.US), perDay.filterKeys { YearMonth.from(it) == m }.values.sum()) }
+                Span.YEAR -> (1..12).map { YearMonth.of(day.year, it) }.map { m -> Bar(m.month.getDisplayName(TextStyle.SHORT, Lang.locale), perDay.filterKeys { YearMonth.from(it) == m }.values.sum()) }
                 Span.ALL -> perDay.keys.minOrNull()?.let { first ->
                     val last = perDay.keys.max()
                     if (first.year == last.year) generateSequence(YearMonth.from(first)) { it.plusMonths(1) }.takeWhile { it <= YearMonth.from(last) }
-                        .map { m -> Bar(m.month.getDisplayName(TextStyle.SHORT, Locale.US), perDay.filterKeys { YearMonth.from(it) == m }.values.sum()) }.toList()
+                        .map { m -> Bar(m.month.getDisplayName(TextStyle.SHORT, Lang.locale), perDay.filterKeys { YearMonth.from(it) == m }.values.sum()) }.toList()
                     else (first.year..last.year).map { y -> Bar("$y", perDay.filterKeys { it.year == y }.values.sum()) }
                 }.orEmpty()
             }
@@ -171,23 +173,23 @@ data class ReportCard(val title: String, val grades: List<Grade>, val remark: St
             }
             fun line(subject: String, points: Int, good: String, fair: String, low: String) = Grade(subject, MARKS[points.coerceIn(0, 5)], if (points >= 4) good else if (points >= 2) fair else low)
             val grades = listOf(
-                line("Showing up", if (share > 0.4f) 5 else if (share > 0.2f) 4 else if (share > 0.1f) 3 else 2, "A familiar face around here.", "Drops by when it suits. Fair enough.", "We barely know you."),
-                line("Curiosity", if (variety >= 9) 5 else if (variety >= 6) 4 else if (variety >= 4) 3 else 2, "Tries everything on the menu.", "Has favourites and sticks to them.", "Same thing again?"),
-                line("Knowing yourself", if (noted >= 0.7f) 5 else if (noted >= 0.4f) 4 else if (noted > 0.1f) 3 else 1, "Always tells how it felt.", "Sometimes tells how it felt.", "Never says how it was. We are curious!"),
-                line("Balance", balance, "Knows when to stop.", "A little less would be fine too.", "Please also go outside."),
-                line("Homework", if (r.tasksGiven == 0) 3 else (r.tasksDone * 5f / r.tasksGiven).roundToInt(), "Every task done, no excuses.", if (r.tasksGiven == 0) "No tasks were given." else "Does some of it.", "The dog ate it, apparently."),
+                line(tr("Showing up"), if (share > 0.4f) 5 else if (share > 0.2f) 4 else if (share > 0.1f) 3 else 2, tr("A familiar face around here."), tr("Drops by when it suits. Fair enough."), tr("We barely know you.")),
+                line(tr("Curiosity"), if (variety >= 9) 5 else if (variety >= 6) 4 else if (variety >= 4) 3 else 2, tr("Tries everything on the menu."), tr("Has favourites and sticks to them."), tr("Same thing again?")),
+                line(tr("Knowing yourself"), if (noted >= 0.7f) 5 else if (noted >= 0.4f) 4 else if (noted > 0.1f) 3 else 1, tr("Always tells how it felt."), tr("Sometimes tells how it felt."), tr("Never says how it was. We are curious!")),
+                line(tr("Balance"), balance, tr("Knows when to stop."), tr("A little less would be fine too."), tr("Please also go outside.")),
+                line(tr("Homework"), if (r.tasksGiven == 0) 3 else (r.tasksDone * 5f / r.tasksGiven).roundToInt(), tr("Every task done, no excuses."), if (r.tasksGiven == 0) tr("No tasks were given.") else tr("Does some of it."), tr("The dog ate it, apparently.")),
             )
             val points = grades.sumOf { g -> MARKS.indexOf(g.mark) }
             val blocks = (0..7).map { b -> r.heat.sumOf { it[b] } }
             val badges = listOfNotNull(
-                "Night owl".takeIf { (blocks[0] + blocks[7]) * 2 >= r.sessions },
-                "Early bird".takeIf { (blocks[1] + blocks[2]) * 2 >= r.sessions },
-                "Weekend type".takeIf { (r.heat[5].sum() + r.heat[6].sum()) * 3 >= r.sessions * 2 },
-                "Explorer".takeIf { variety >= 9 },
-                "Zen master".takeIf { r.averageLevel?.let { it <= 3 } == true },
-                "Wanderer".takeIf { r.meters >= 5_000 },
-                "${r.bestStreak} days in a row".takeIf { r.bestStreak >= 3 && balance >= 3 },
-                "Taskmaster".takeIf { r.tasksDone >= 10 },
+                tr("Night owl").takeIf { (blocks[0] + blocks[7]) * 2 >= r.sessions },
+                tr("Early bird").takeIf { (blocks[1] + blocks[2]) * 2 >= r.sessions },
+                tr("Weekend type").takeIf { (r.heat[5].sum() + r.heat[6].sum()) * 3 >= r.sessions * 2 },
+                tr("Explorer").takeIf { variety >= 9 },
+                tr("Zen master").takeIf { r.averageLevel?.let { it <= 3 } == true },
+                tr("Wanderer").takeIf { r.meters >= 5_000 },
+                tr("{0} days in a row", r.bestStreak).takeIf { r.bestStreak >= 3 && balance >= 3 },
+                tr("Taskmaster").takeIf { r.tasksDone >= 10 },
             )
             return ReportCard(
                 title = TITLES[(points / 4).coerceIn(0, TITLES.lastIndex)],
@@ -198,13 +200,13 @@ data class ReportCard(val title: String, val grades: List<Grade>, val remark: St
         }
 
         private val MARKS = listOf("E", "D", "C", "B", "A", "A+")
-        private val TITLES = listOf("New in class", "Quiet talent", "Good company", "Steady hand", "Star pupil", "Head of the class", "Legend")
+        private val TITLES get() = listOf(tr("New in class"), tr("Quiet talent"), tr("Good company"), tr("Steady hand¦title"), tr("Star pupil"), tr("Head of the class"), tr("Legend"))
 
         private fun remark(m: Manner, good: Boolean, tooMuch: Boolean) = when (m) {
-            Manner.WARM -> if (tooMuch) "I enjoy every minute with you. Take a rest day too, for me?" else if (good) "I'm proud of you. You listen to yourself, and it shows." else "Every start is a good one. I'm glad you're here."
-            Manner.PLAYFUL -> if (tooMuch) "Even I need a nap after all of this. Your turn!" else if (good) "Top of the class! No gum under the table, please." else "Talks a lot, does little. I like you anyway."
-            Manner.CALM -> if (tooMuch) "Rest is part of it. Let some days be quiet." else if (good) "Calm, curious and kind to yourself. Keep that." else "No hurry. It will come."
-            Manner.COACH -> if (tooMuch) "Recovery is training too. Two rest days next week." else if (good) "Strong work. Same again, and keep noting how it felt." else "The basics are there. Pick one day and show up."
+            Manner.WARM -> if (tooMuch) tr("I enjoy every minute with you. Take a rest day too, for me?") else if (good) tr("I'm proud of you. You listen to yourself, and it shows.") else tr("Every start is a good one. I'm glad you're here.")
+            Manner.PLAYFUL -> if (tooMuch) tr("Even I need a nap after all of this. Your turn!") else if (good) tr("Top of the class! No gum under the table, please.") else tr("Talks a lot, does little. I like you anyway.")
+            Manner.CALM -> if (tooMuch) tr("Rest is part of it. Let some days be quiet.") else if (good) tr("Calm, curious and kind to yourself. Keep that.") else tr("No hurry. It will come.")
+            Manner.COACH -> if (tooMuch) tr("Recovery is training too. Two rest days next week.") else if (good) tr("Strong work. Same again, and keep noting how it felt.") else tr("The basics are there. Pick one day and show up.")
         }
     }
 }

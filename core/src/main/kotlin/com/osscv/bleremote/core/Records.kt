@@ -13,19 +13,21 @@ import kotlin.math.roundToInt
 
 /** Why a session ended. */
 @Serializable
-enum class EndReason(val label: String) {
+enum class EndReason(val labelEn: String) {
     FINISHED("Finished"),
     STOPPED("Stopped"),
     LIMIT("Auto-stop"),
     SHAKE("Shake"),
     SCREEN_OFF("Screen off"),
     PREVENTED("Auto-prevent"),
-    EMERGENCY("Emergency off"),
+    EMERGENCY("Emergency off");
+
+    val label: String get() = tr(labelEn)
 }
 
 /** What a session was started with. */
 @Serializable
-enum class Origin(val label: String) {
+enum class Origin(val labelEn: String) {
     OTHER("Other"),
     MODES("Modes"),
     PROGRAM("Scenes and programs"),
@@ -35,7 +37,9 @@ enum class Origin(val label: String) {
     GAME("Games and wheel"),
     VIDEO("Video and music"),
     AUTOMATIC("Alarms and plans"),
-    GUEST("Someone else"),
+    GUEST("Someone else");
+
+    val label: String get() = tr(labelEn)
 }
 
 /** One finished session, kept only on this phone. */
@@ -94,7 +98,7 @@ data class SessionRecord(
 
     /** The session as a program that can be played again, or null if there is nothing to replay. */
     fun toProgram(): ProgramSpec.Custom? =
-        ProgramSpec.Custom(title.ifBlank { "Session" }.take(ProgramSpec.MAX_NAME), steps, repeat = 1)
+        ProgramSpec.Custom(title.ifBlank { tr("Session") }.take(ProgramSpec.MAX_NAME), steps, repeat = 1)
             .takeIf { it.validate() == null }
 
     companion object {
@@ -223,7 +227,10 @@ object RecordCodec {
     fun encode(records: List<SessionRecord>): String = json.encodeToString(list, records)
 
     fun decode(text: String?): List<SessionRecord> =
-        if (text.isNullOrBlank()) emptyList() else runCatching { json.decodeFromString(list, text) }.getOrDefault(emptyList())
+        if (text.isNullOrBlank()) emptyList() else runCatching { json.decodeFromString(list, text) }.getOrDefault(emptyList()).map(::localized)
+
+    /** What the app itself wrote follows its language; words of the person stay. */
+    private fun localized(r: SessionRecord) = r.copy(title = Lang.local(r.title), place = Lang.local(r.place), labels = r.labels.map(Lang::local))
 
     /** For a spreadsheet: one row per session. */
     fun csv(records: List<SessionRecord>, zone: ZoneId): String = buildString {

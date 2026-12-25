@@ -97,7 +97,7 @@ class LanClient(
         if (status == 200) return text
         val reason = runCatching { json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()
         if (status == 401) token = null
-        throw Refused(reason ?: "That did not work", pinNeeded = status == 401)
+        throw Refused(reason ?: tr("That did not work"), pinNeeded = status == 401)
     }
 
     /** Straight to the other phone on the same Wi-Fi. */
@@ -132,7 +132,7 @@ class LanClient(
             while (true) {
                 val n = read(buffer)
                 if (n < 0) break
-                if (out.size() + n > limit) throw IOException("The answer is too long")
+                if (out.size() + n > limit) throw IOException(tr("The answer is too long"))
                 out.write(buffer, 0, n)
             }
             return out.toByteArray()

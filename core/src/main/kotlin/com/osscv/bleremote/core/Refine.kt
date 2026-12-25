@@ -16,14 +16,15 @@ sealed interface Refinement {
     companion object {
         /** Reads the changes asked for; empty when the text is a new request instead. */
         fun read(text: String): List<Refinement> {
-            val s = " " + text.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}:. ]"), " ").replace(Regex("\\s+"), " ").trim() + " "
+            val s = " " + Hears.english(text).lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}:. ]"), " ").replace(Regex("\\s+"), " ").trim() + " "
             // A long sentence or one naming modes is a new description, not a tweak.
             if (s.trim().split(' ').size > MAX_WORDS || Regex("\\b(mode|level)\\s*\\d").containsMatchIn(s)) return emptyList()
             fun has(pattern: String) = Regex("\\b(?:$pattern)\\b").containsMatchIn(s)
             val found = mutableListOf<Refinement>()
-            if (has("stronger|harder|more intense|more intensity|higher|more power|turn it up")) found += Stronger
+            val refused = refusesMore(s)
+            if (!refused && has("stronger|much stronger|harder|more intense|more intensity|higher|more power|turn it up")) found += Stronger
             if (has("softer|gentler|weaker|lighter|calmer|lower|less intense|turn it down|too strong|too much")) found += Softer
-            if (has("faster|quicker|speed it up|speed up")) found += Faster
+            if (!refused && has("faster|quicker|speed it up|speed up")) found += Faster
             if (has("slower|slow it down|slow down")) found += Slower
             val length = Regex("(\\d+(?:\\.\\d+)?)\\s*(hours?|hrs?|h|minutes?|mins?|min|m|seconds?|secs?|sec|s)\\b").find(s)
             if (length != null && (found.isNotEmpty() || has("make it|for|last|lasting|length|long|only|instead|just|to") || s.trim() == length.value)) {

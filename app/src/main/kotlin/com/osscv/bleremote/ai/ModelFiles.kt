@@ -14,6 +14,7 @@ import com.osscv.bleremote.core.ModelFormat
 import com.osscv.bleremote.core.ModelJob
 import com.osscv.bleremote.core.ModelOption
 import com.osscv.bleremote.core.ModelShelf
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.Prefs
 import java.io.File
 
@@ -95,7 +96,7 @@ object ModelFiles {
         val temp = File(folder(context), "$id.part")
         try {
             resolver.openInputStream(uri).use { input ->
-                checkNotNull(input) { "Cannot open the file" }
+                checkNotNull(input) { tr("Cannot open the file") }
                 temp.outputStream().use { output ->
                     val buffer = ByteArray(1 shl 20)
                     var copied = 0L

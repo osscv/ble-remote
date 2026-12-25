@@ -4,6 +4,7 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.widget.LinearLayout
 import androidx.core.widget.NestedScrollView
+import com.google.android.material.R as M
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.snackbar.Snackbar
@@ -16,6 +17,8 @@ import com.osscv.bleremote.core.SessionRecord
 import com.osscv.bleremote.core.Setting
 import com.osscv.bleremote.core.Timeline
 import com.osscv.bleremote.core.TimelineSegment
+import com.osscv.bleremote.core.comma
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
 import com.osscv.bleremote.data.RecordStore
@@ -26,7 +29,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.roundToInt
-import com.google.android.material.R as M
 
 /** Small cards side by side: an icon, a number and what it counts. */
 fun LinearLayout.statLine(vararg items: Triple<String, Int, Pair<Int, Hue>>) {
@@ -86,7 +88,7 @@ fun LinearLayout.sessionRow(r: SessionRecord, zone: ZoneId, onClick: () -> Unit)
 private fun shape(r: SessionRecord) = Timeline(r.steps.map { TimelineSegment(it.mode, it.seconds) }, Timeline.Ending.STOPS)
 
 /** From twenty hours on nobody asks for the minutes. */
-fun minutesText(value: Float): String = if (value >= 1_200) "${(value / 60).roundToInt()} h" else Durations.short((value * 60).roundToInt().let { if (it >= 60) it / 60 * 60 else it })
+fun minutesText(value: Float): String = if (value >= 1_200) tr("{0} h", (value / 60).roundToInt()) else Durations.short((value * 60).roundToInt().let { if (it >= 60) it / 60 * 60 else it })
 
 
 /** Everything about one session. */
@@ -112,7 +114,7 @@ class SessionSheet(private val activity: BaseActivity, private val gate: Command
                     (context.getString(R.string.records_peak) to prefs.modeNames.mode(r.peakLevel)).takeIf { !r.byHand },
                     (context.getString(R.string.records_ended) to r.end.label).takeIf { !r.byHand },
                     (context.getString(R.string.records_origin) to r.origin.label).takeIf { r.origin != Origin.OTHER },
-                    (context.getString(R.string.records_devices) to r.devices.mapNotNull { UserStore.get(context).deviceName(it) }.joinToString(", ")).takeIf { r.devices.isNotEmpty() },
+                    (context.getString(R.string.records_devices) to r.devices.mapNotNull { UserStore.get(context).deviceName(it) }.joinToString(comma)).takeIf { r.devices.isNotEmpty() },
                     (context.getString(R.string.records_place) to r.place).takeIf { r.place.isNotBlank() },
                     (context.getString(R.string.records_kind) to (where.spot?.name?.let { "$it · " }.orEmpty() + where.kind?.label)).takeIf { where.kind?.label.let { it != null && it != r.place } },
                     (context.getString(R.string.records_setting) to where.setting.label).takeIf { where.setting != Setting.UNKNOWN },

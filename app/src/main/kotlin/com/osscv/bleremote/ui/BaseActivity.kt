@@ -1,6 +1,7 @@
 package com.osscv.bleremote.ui
 
 import android.app.ActivityManager
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
@@ -21,6 +22,9 @@ import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.control.Tune
 import com.osscv.bleremote.core.DoublePress
 import com.osscv.bleremote.core.Interruption
+import com.osscv.bleremote.core.Lang
+import com.osscv.bleremote.core.Language
+import com.osscv.bleremote.data.AppLanguage
 import com.osscv.bleremote.data.Look
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.security.AppLock
@@ -33,13 +37,18 @@ abstract class BaseActivity : AppCompatActivity() {
 
     protected lateinit var prefs: Prefs
     private lateinit var look: Look
+    private lateinit var language: Language
     private lateinit var content: View
     private lateinit var lockOverlay: View
     private lateinit var biometricPrompt: BiometricPrompt
     private var onAuthenticated: (() -> Unit)? = null
     private val volumeKeys = DoublePress()
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppLanguage.follow(this)
+        language = Lang.current
         prefs = Prefs(this)
         look = prefs.look
         look.overlay?.let { theme.applyStyle(it, true) }
@@ -70,7 +79,7 @@ abstract class BaseActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (prefs.look != look) {
+        if (prefs.look != look || Lang.current != language) {
             // Chosen in Settings since this screen was made.
             recreate()
             return

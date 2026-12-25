@@ -51,7 +51,8 @@ data class Chat(
 
         fun titleFrom(text: String): String {
             val clean = text.trim().replace(Regex("\\s+"), " ")
-            val short = if (clean.length <= 40) clean else clean.take(40).substringBeforeLast(' ') + "…"
+            val most = if (Hears.isChinese(clean)) 20 else 40
+            val short = if (clean.length <= most) clean else clean.take(most).substringBeforeLast(' ') + "…"
             return short.replaceFirstChar { it.titlecase(Locale.ROOT) }
         }
     }

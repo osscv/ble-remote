@@ -10,6 +10,7 @@ import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.StartTarget
+import com.osscv.bleremote.data.AppLanguage
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.remoteController
 import com.osscv.bleremote.ui.MainActivity
@@ -20,6 +21,8 @@ import com.osscv.bleremote.ui.MainActivity
  * opens the app when something needs the user's attention.
  */
 class ActionActivity : Activity() {
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

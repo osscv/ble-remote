@@ -27,6 +27,7 @@ import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.control.Situation
+import com.osscv.bleremote.core.Lang
 import com.osscv.bleremote.core.LanServer
 import com.osscv.bleremote.share.Joined
 import com.osscv.bleremote.share.SharedSession
@@ -144,7 +145,7 @@ class CallActivity : BaseActivity() {
         }
         view.addJavascriptInterface(Bridge(), "Phone")
         findViewById<FrameLayout>(R.id.call_frame).addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        view.loadUrl("https://$HOST/call.html")
+        view.loadUrl("https://$HOST/call.html?lang=${Lang.current.tag}")
     }
 
     /** Only the app's own files; nothing else can be opened here. */
@@ -262,7 +263,7 @@ class CallActivity : BaseActivity() {
         /** Never looked up: every file comes from the app itself. */
         private const val HOST = "call.ble-remote.invalid"
         private const val EXTRA_JOINED = "joined"
-        private val FILES = mapOf("call.html" to "text/html", "call.js" to "text/javascript", "phone.js" to "text/javascript", "jakarta-semibold.woff2" to "font/woff2")
+        private val FILES = mapOf("call.html" to "text/html", "words.js" to "text/javascript", "call.js" to "text/javascript", "phone.js" to "text/javascript", "jakarta-semibold.woff2" to "font/woff2")
 
         /** [joined]: this phone controls the other one; otherwise people joined here. */
         fun open(context: Context, joined: Boolean) = context.startActivity(Intent(context, CallActivity::class.java).putExtra(EXTRA_JOINED, joined))

@@ -9,10 +9,12 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
-enum class MemoryKind(val label: String) {
+enum class MemoryKind(val labelEn: String) {
     LIKE("Likes"),
     DISLIKE("Doesn't like"),
-    ABOUT("About you"),
+    ABOUT("About you");
+
+    val label: String get() = tr(labelEn)
 }
 
 /** One thing the AI remembers. The person sees, changes and deletes them all. */
@@ -26,7 +28,14 @@ data class MemoryNote(
     val at: Long,
     /** Written or changed by the person, rather than picked up from talking. */
     val byHand: Boolean = false,
-)
+) {
+    /** [text] as the person sees it: what the app itself wrote is in their language. */
+    val shown: String get() = if (text.startsWith(CALLED)) tr("Called {0}", text.removePrefix(CALLED)) else text
+
+    companion object {
+        internal const val CALLED = "Called "
+    }
+}
 
 object Memories {
     const val MAX_TEXT = 120
@@ -51,7 +60,7 @@ object Memories {
 
     private fun key(text: String) = text.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 
-    private const val CALLED = "Called "
+    private const val CALLED = MemoryNote.CALLED
 
     /**
      * Something worth remembering in what was said, or null: "I love slow waves",
@@ -59,6 +68,7 @@ object Memories {
      */
     fun read(text: String, id: String, now: Long): MemoryNote? {
         val s = text.trim().trimEnd('.', '!').replace('’', '\'').replace(Regex("\\s+"), " ")
+        if (Hears.isChinese(s)) return readChinese(s, id, now)
         // A question or a wish for right now is not a fact about the person.
         if (s.endsWith("?") || s.length > 200) return null
         fun note(kind: MemoryKind, raw: String): MemoryNote? {
@@ -77,6 +87,31 @@ object Memories {
         HABIT.find(s)?.let { return note(MemoryKind.ABOUT, it.value) }
         return null
     }
+
+    /** "叫我小林", "我喜欢慢慢的波浪", "记住我腰不好", "我一般晚上用". */
+    private fun readChinese(text: String, id: String, now: Long): MemoryNote? {
+        val s = text.trimEnd('。', '！', '～', '~', ' ')
+        if (s.length > 200 || s.last() in "?？吗呢么") return null
+        fun note(kind: MemoryKind, raw: String): MemoryNote? {
+            val clean = raw.trim(' ', ',', '，', '.', '。', '"', '“', '”').trimEnd('了', '的', '啊', '呀', '哦', '呢', '吧', '啦', '哈').take(MAX_TEXT)
+            return if (clean.length < 2 || clean in ZH_EMPTY) null else MemoryNote(id, kind, clean, now)
+        }
+        ZH_CALL_ME.find(s)?.let { return MemoryNote(id, MemoryKind.ABOUT, CALLED + it.groupValues[1].trim(), now) }
+        ZH_REMEMBER.find(s)?.let { m -> return readChinese(m.groupValues[1], id, now) ?: note(MemoryKind.ABOUT, m.groupValues[1]) }
+        ZH_DISLIKE.find(s)?.let { return note(MemoryKind.DISLIKE, it.groupValues[1]) }
+        ZH_LIKE.find(s)?.let { return note(MemoryKind.LIKE, it.groupValues[1]) }
+        ZH_HABIT.find(s)?.let { return note(MemoryKind.ABOUT, it.value) }
+        return null
+    }
+
+    private const val ZH_VERY = "(?:真的|真|很|挺|最|更|比较|特别|非常|超级|超|也|一直|就|都|其实|蛮|好)*"
+    // "叫我起床" is an alarm, "叫我停" is not a name either.
+    private val ZH_CALL_ME = Regex("^(?:以后|今后|你|可以|请|就|都|要|得|记得)*(?:叫我|我叫|我的名字是|我的名字叫|我名字叫|称呼我为|称呼我|喊我)\\s*(?!起|醒|停|来|去|别|不|做|一声|的时候)([\\p{L}\\p{N}·' -]{1,12}?)(?:吧|就好|就行|就可以|好了|哦|啊)*$")
+    private val ZH_REMEMBER = Regex("^(?:请|你|帮我|要|可以)*(?:记住|记一下|记下来|记下)(?:一下|了)?[,，:：\\s]*(.+)$")
+    private val ZH_DISLIKE = Regex("我${ZH_VERY}(?:不太喜欢|不怎么喜欢|不喜欢|不爱|讨厌|受不了|从来不|从不)(.+)$")
+    private val ZH_LIKE = Regex("我${ZH_VERY}(?:喜欢|爱|偏爱|中意)(?!上了)(.+)$")
+    private val ZH_HABIT = Regex("我(?:一般|通常|平时|经常|总是|大多|往往|习惯).+$")
+    private val ZH_EMPTY = setOf("这个", "那个", "这样", "那样", "这种", "你", "它", "这些", "那些", "这里", "死了")
 
     private val CALL_ME = Regex("(?i)\\b(?:call me|my name is)\\s+([\\p{L}'-]+(?: [\\p{L}'-]+)?)$")
     private val REMEMBER = Regex("(?i)^(?:please )?remember(?: that)?,? (.+)$")
@@ -103,13 +138,15 @@ data class Habits(
     /** Usual level of the sessions that felt good, when enough were rated. */
     val goodLevel: Int?,
 ) {
-    enum class PartOfDay(val label: String, val hours: IntRange) {
+    enum class PartOfDay(val labelEn: String, val hours: IntRange) {
         MORNING("in the morning", 5..10),
         MIDDAY("around midday", 11..13),
         AFTERNOON("in the afternoon", 14..17),
         EVENING("in the evening", 18..22),
         NIGHT("at night", 23..28),
         ;
+
+        val label: String get() = tr(labelEn)
 
         companion object {
             fun of(hour: Int) = entries.first { hour in it.hours || hour + 24 in it.hours }
@@ -118,11 +155,11 @@ data class Habits(
 
     /** Plain sentences, for the memory screen and for a model. */
     fun sentences(): List<String> = listOfNotNull(
-        partOfDay?.let { p -> "Usually ${p.label}" + (day?.let { ", most often on ${it.getDisplayName(TextStyle.FULL, Locale.US)}s" } ?: "") },
-        minutes?.let { "About $it minutes at a time" },
-        level?.let { "Mostly around level $it" },
-        favourite?.let { "Plays \"$it\" most" },
-        feltBest?.takeIf { it != favourite }?.let { "\"$it\" felt best" },
+        partOfDay?.let { p -> day?.let { tr("Usually {0}, most often on {1}s", p.label, it.getDisplayName(TextStyle.FULL, Lang.locale)) } ?: tr("Usually {0}", p.label) },
+        minutes?.let { tr("About {0} minutes at a time", it) },
+        level?.let { tr("Mostly around level {0}", it) },
+        favourite?.let { tr("Plays \"{0}\" most", it) },
+        feltBest?.takeIf { it != favourite }?.let { tr("\"{0}\" felt best", it) },
     )
 
     companion object {
@@ -160,7 +197,9 @@ data class Habits(
 
 /** What a model is told about the person, short enough for a small one. */
 object AboutPerson {
-    fun prompt(notes: List<MemoryNote>, habits: Habits): String? {
+    fun prompt(notes: List<MemoryNote>, habits: Habits): String? = Lang.english { build(notes, habits) }
+
+    private fun build(notes: List<MemoryNote>, habits: Habits): String? {
         val likes = notes.filter { it.kind == MemoryKind.LIKE }.take(6).joinToString(", ") { it.text }
         val dislikes = notes.filter { it.kind == MemoryKind.DISLIKE }.take(6).joinToString(", ") { it.text }
         val about = notes.filter { it.kind == MemoryKind.ABOUT }.take(5).joinToString(". ") { it.text }

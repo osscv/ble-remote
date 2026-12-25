@@ -283,11 +283,11 @@ class ConnectTest {
     @Test
     fun `a slow visitor on the Wi-Fi does not keep others out`() {
         val lan = LanServer(java.net.InetAddress.getByName("127.0.0.1"), api, 0)
-        val slow = (1..7).map { java.net.Socket("127.0.0.1", lan.port).apply { getOutputStream().write("GET / HT".toByteArray()) } }
+        val slow = (1..6).map { java.net.Socket("127.0.0.1", lan.port).apply { getOutputStream().write("GET / HT".toByteArray()) } }
         try {
             LanClient("127.0.0.1", lan.port).apply { join(access.pin, "Sam") }.stop()
             assertEquals(listOf("stop"), calls.toList())
-            val more = (1..4).map { java.net.Socket("127.0.0.1", lan.port).apply { soTimeout = 2_000 } }
+            val more = (1..5).map { java.net.Socket("127.0.0.1", lan.port).apply { soTimeout = 2_000 } }
             assertTrue("too many from one address are closed", more.count { runCatching { it.getInputStream().read() }.getOrNull() == -1 } >= 3)
             more.forEach { it.close() }
         } finally {

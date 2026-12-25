@@ -211,7 +211,7 @@ class TileCache(
                 file.setLastModified(until)
                 return null
             }
-            if (code != HttpURLConnection.HTTP_OK) throw IOException("The map server answered $code")
+            if (code != HttpURLConnection.HTTP_OK) throw IOException(tr("The map server answered {0}", code))
             val bytes = connection.inputStream.use(::picture)
             own.mkdirs()
             // Written aside first, so a picture is never half there.
@@ -235,7 +235,7 @@ class TileCache(
             out.write(part, 0, n)
             if (out.size() > largest) break
         }
-        if (out.size() == 0 || out.size() > largest) throw IOException("Not a piece of map")
+        if (out.size() == 0 || out.size() > largest) throw IOException(tr("Not a piece of map"))
         return out.toByteArray()
     }
 

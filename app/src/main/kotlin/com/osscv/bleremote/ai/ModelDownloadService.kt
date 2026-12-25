@@ -17,8 +17,14 @@ import androidx.core.content.ContextCompat
 import com.osscv.bleremote.R
 import com.osscv.bleremote.core.ModelCatalog
 import com.osscv.bleremote.core.ModelOption
+import com.osscv.bleremote.data.AppLanguage
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.ui.AiActivity
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,11 +37,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.File
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 
 /** Progress of the model download, observed by Settings. */
 object ModelDownloads {
@@ -77,6 +78,8 @@ object ModelDownloads {
  * only place the app uses the network, and only when the user asks for it.
  */
 class ModelDownloadService : Service() {
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null

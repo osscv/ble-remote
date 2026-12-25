@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import com.google.android.material.R as M
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osscv.bleremote.R
@@ -12,9 +13,9 @@ import com.osscv.bleremote.core.RuleBook
 import com.osscv.bleremote.core.RuleScope
 import com.osscv.bleremote.core.Skill
 import com.osscv.bleremote.core.SkillFile
+import com.osscv.bleremote.core.comma
 import com.osscv.bleremote.data.UserStore
 import java.util.UUID
-import com.google.android.material.R as M
 
 /** What the AI knows how to do, and what it has to keep to. */
 class SkillsActivity : ScreenActivity(R.string.skills_rules) {
@@ -70,7 +71,7 @@ class SkillsActivity : ScreenActivity(R.string.skills_rules) {
     }
 
     /** What the app itself will keep to, so the person can see whether it was understood. */
-    private fun understood(r: Rule): String? = RuleBook.limits(listOf(r)).points(prefs.modeNames).takeIf { it.isNotEmpty() }?.let { getString(R.string.rule_kept, it.joinToString(", ")) }
+    private fun understood(r: Rule): String? = RuleBook.limits(listOf(r)).points(prefs.modeNames).takeIf { it.isNotEmpty() }?.let { getString(R.string.rule_kept, it.joinToString(comma)) }
 
     private fun rule(rule: Rule?) {
         var draft = rule ?: Rule(UUID.randomUUID().toString(), "")

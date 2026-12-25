@@ -1,10 +1,14 @@
 package com.osscv.bleremote.core
 
 /** Which outputs a command addresses. The stop code is [base]; modes are base + 1..9. */
-enum class Channel(val base: Int, val prefix: String) {
+enum class Channel(val base: Int, private val prefixEn: String) {
     ALL(0x00, ""),
     CH1(0x30, "Ch 1 "),
     CH2(0x40, "Ch 2 "),
+    ;
+
+    /** Goes before the name of a mode. */
+    val prefix: String get() = tr(prefixEn)
 }
 
 /** A one-byte command code. */
@@ -24,8 +28,8 @@ value class Command(val code: Int) {
 
     val label: String
         get() {
-            val ch = channel ?: return "Command 0x%02X".format(code)
-            return if (code == ch.base) "${ch.prefix}STOP" else "${ch.prefix}Mode ${code - ch.base}"
+            val ch = channel ?: return tr("Command {0}", "0x%02X".format(code))
+            return ch.prefix + if (code == ch.base) tr("STOP") else tr("Mode {0}", code - ch.base)
         }
 
     override fun toString(): String = label

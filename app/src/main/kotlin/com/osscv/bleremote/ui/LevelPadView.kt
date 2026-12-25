@@ -12,9 +12,10 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
+import com.google.android.material.color.MaterialColors
 import com.osscv.bleremote.core.LiveLevels
 import com.osscv.bleremote.core.ModeNames
-import com.google.android.material.color.MaterialColors
+import com.osscv.bleremote.core.tr
 
 /**
  * A tall pad of ten bands: Pause at the bottom, then Mode 1..9 upwards. With
@@ -45,7 +46,7 @@ class LevelPadView @JvmOverloads constructor(
         set(value) {
             if (value != field) {
                 field = value
-                contentDescription = value?.let { "Level ${labelFor(it)}" } ?: "Live pad"
+                contentDescription = value?.let { tr("Level {0}", labelFor(it)) } ?: tr("Live pad")
                 invalidate()
             }
         }
@@ -67,7 +68,7 @@ class LevelPadView @JvmOverloads constructor(
         invalidate()
     }
 
-    private fun labelFor(level: Int) = if (level == LiveLevels.PAUSED) "Pause" else names.mode(level)
+    private fun labelFor(level: Int) = if (level == LiveLevels.PAUSED) tr("Pause") else names.mode(level)
 
     private fun levelAt(y: Float): Int {
         val bands = LiveLevels.MAX + 1

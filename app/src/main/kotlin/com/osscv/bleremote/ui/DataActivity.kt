@@ -9,21 +9,20 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
-import com.osscv.bleremote.R
-import com.osscv.bleremote.core.DataFile
-import com.osscv.bleremote.core.DataKind
-import com.osscv.bleremote.core.UserData
-import com.osscv.bleremote.data.Sync
-import com.osscv.bleremote.data.UserStore
-import com.osscv.bleremote.surfaces.Surfaces
+import com.google.android.material.R as M
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.osscv.bleremote.R
+import com.osscv.bleremote.core.DataFile
+import com.osscv.bleremote.core.DataKind
+import com.osscv.bleremote.core.UserData
+import com.osscv.bleremote.core.tr
+import com.osscv.bleremote.data.Sync
+import com.osscv.bleremote.data.UserStore
+import com.osscv.bleremote.surfaces.Surfaces
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -31,7 +30,9 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import com.google.android.material.R as M
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Everything the app has saved: what it is, taking it along, keeping devices in step, and deleting it. */
 class DataActivity : ScreenActivity(R.string.data_title) {
@@ -264,7 +265,7 @@ class DataActivity : ScreenActivity(R.string.data_title) {
         val months = (data.records.map { month(it.startedAt) } + data.chats.map { month(it.changedAt) } + data.memory.map { month(it.at) } + data.usage.map { YearMonth.from(LocalDate.parse(it.day)) })
             .distinct().sortedDescending()
         if (months.isEmpty()) return toast(R.string.data_nothing)
-        val format = DateTimeFormatter.ofPattern("LLLL yyyy")
+        val format = DateTimeFormatter.ofPattern(tr("LLLL yyyy"))
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.data_clear_month)
             .setItems(months.map(format::format).toTypedArray()) { _, i -> confirmClear(months[i].atDay(1), months[i].atEndOfMonth(), format.format(months[i])) }

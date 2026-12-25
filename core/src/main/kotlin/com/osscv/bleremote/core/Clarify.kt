@@ -25,22 +25,26 @@ data class AskOption(val label: String, val code: String? = null)
  */
 object Clarifier {
 
-    enum class Strength(val label: String, val low: Int, val high: Int) {
+    enum class Strength(val labelEn: String, val low: Int, val high: Int) {
         GENTLE("gentle", 1, 3),
         MEDIUM("medium", 4, 6),
         STRONG("strong", 7, 9),
-        BUILD("gentle to strong", 1, 9),
+        BUILD("gentle to strong", 1, 9);
+
+        val label: String get() = tr(labelEn)
     }
 
-    enum class Shape(val label: String) {
+    enum class Shape(val labelEn: String) {
         STEADY("steady"),
         WAVES("in waves"),
         PULSES("in pulses with breaks"),
         BUILD("building up"),
-        RANDOM("with surprising changes"),
+        RANDOM("with surprising changes");
+
+        val label: String get() = tr(labelEn)
     }
 
-    enum class Pace(val label: String) { SLOW("slowly"), MEDIUM("at a medium pace"), FAST("quickly") }
+    enum class Pace(val labelEn: String) { SLOW("slowly"), MEDIUM("at a medium pace"), FAST("quickly"); val label: String get() = tr(labelEn) }
 
     /** What is known so far, from the description and the answers. */
     data class Facts(
@@ -126,7 +130,9 @@ object Clarifier {
     }
 
     /** Extra words for the AI, e.g. "lasts 20 minutes, gentle (modes 1 to 3), in waves, slowly". */
-    fun details(facts: Facts): String = listOfNotNull(
+    fun details(facts: Facts): String = Lang.english { describe(facts) }
+
+    private fun describe(facts: Facts): String = listOfNotNull(
         facts.lengthSeconds?.let { if (it == 0) "keeps going until stopped" else "lasts ${Durations.short(it)}" },
         facts.modes?.let { "modes ${it.first} to ${it.last}" }
             ?: facts.strength?.let { "${it.label} (modes ${it.low} to ${it.high})" },
@@ -148,7 +154,7 @@ object Clarifier {
         val pace = facts.pace ?: Pace.MEDIUM
         val length = facts.lengthSeconds ?: DEFAULT_LENGTH_SECONDS
         val untilStopped = length == 0
-        val title = name.take(ProgramSpec.MAX_NAME).ifBlank { "Described" }
+        val title = name.take(ProgramSpec.MAX_NAME).ifBlank { tr("Described") }
 
         val spec: ProgramSpec = when (shape) {
             Shape.STEADY -> ProgramSpec.Custom(
@@ -187,47 +193,42 @@ object Clarifier {
 
     // --- Questions ---
 
-    private val LENGTH = Ask(
+    private val LENGTH get() = Ask(
         "length",
-        "How long should it last?",
-        listOf(5, 10, 15, 20, 30).map { AskOption("$it min", "len:$it") } + AskOption("Until I stop", "len:0"),
+        tr("How long should it last?"),
+        listOf(5, 10, 15, 20, 30).map { AskOption(tr("{0} min", it), "len:$it") } + AskOption(tr("Until I stop"), "len:0"),
     )
-    private val STRENGTH = Ask(
+    private val STRENGTH get() = Ask(
         "strength",
-        "How strong?",
+        tr("How strong?"),
         listOf(
-            AskOption("Gentle", "str:gentle"),
-            AskOption("Medium", "str:medium"),
-            AskOption("Strong", "str:strong"),
-            AskOption("Gentle to strong", "str:build"),
+            AskOption(tr("Gentle"), "str:gentle"),
+            AskOption(tr("Medium"), "str:medium"),
+            AskOption(tr("Strong"), "str:strong"),
+            AskOption(tr("Gentle to strong"), "str:build"),
         ),
     )
-    private val SHAPE = Ask(
+    private val SHAPE get() = Ask(
         "shape",
-        "How should it move?",
+        tr("How should it move?"),
         listOf(
-            AskOption("Steady", "shape:steady"),
-            AskOption("Waves", "shape:waves"),
-            AskOption("Pulses with breaks", "shape:pulses"),
-            AskOption("Build up", "shape:build"),
-            AskOption("Surprise me", "shape:random"),
+            AskOption(tr("Steady"), "shape:steady"),
+            AskOption(tr("Waves"), "shape:waves"),
+            AskOption(tr("Pulses with breaks"), "shape:pulses"),
+            AskOption(tr("Build up"), "shape:build"),
+            AskOption(tr("Surprise me"), "shape:random"),
         ),
     )
-    private val PACE = Ask(
+    private val PACE get() = Ask(
         "pace",
-        "How quickly should it change?",
-        listOf(AskOption("Slowly", "pace:slow"), AskOption("Medium", "pace:medium"), AskOption("Quickly", "pace:fast")),
+        tr("How quickly should it change?"),
+        listOf(AskOption(tr("Slowly"), "pace:slow"), AskOption(tr("Medium"), "pace:medium"), AskOption(tr("Quickly"), "pace:fast")),
     )
 
     // --- Reading the description ---
 
     private fun normalize(text: String, names: ModeNames): String {
-        var s = " " + text.lowercase(Locale.ROOT) + " "
-        (1..Command.MODE_COUNT)
-            .map { it to names.mode(it).lowercase(Locale.ROOT) }
-            .filter { it.second != "mode ${it.first}" }
-            .sortedByDescending { it.second.length }
-            .forEach { (n, label) -> s = s.replace(Regex("(?<![\\p{L}])" + Regex.escape(label) + "(?![\\p{L}])"), " mode $n ") }
+        var s = names.toModes(text)
         for ((word, digit) in NUMBER_WORDS) s = s.replace(Regex("\\b$word\\b"), digit)
         return s.replace(Regex("\\s+"), " ").trim()
     }

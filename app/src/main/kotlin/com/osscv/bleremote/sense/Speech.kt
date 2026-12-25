@@ -11,6 +11,8 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.osscv.bleremote.core.Lang
+import com.osscv.bleremote.data.AppLanguage
 import java.util.Locale
 
 /**
@@ -26,8 +28,7 @@ class SpeechListener(
     /** 0..100 loudness while listening. */
     private val onLoudness: (Int) -> Unit = {},
     private val onState: (listening: Boolean) -> Unit = {},
-    /** Commands are English words; free text can be in any language. */
-    private val language: String = "en-US",
+    private val language: String = AppLanguage.speech,
 ) : RecognitionListener {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -153,7 +154,7 @@ class Speaker(context: Context, private val onSpeaking: (Boolean) -> Unit) {
 
     private fun onReady(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
-        tts.language = Locale.US
+        if (tts.setLanguage(Lang.locale) < TextToSpeech.LANG_AVAILABLE) tts.language = Locale.getDefault()
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = handler.post { onSpeaking(true) }.let {}
             override fun onDone(utteranceId: String?) = handler.post { onSpeaking(false) }.let {}

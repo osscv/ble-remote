@@ -295,10 +295,12 @@ class LinkedReplies {
 }
 
 /** Which kind of device is used. */
-enum class DeviceKind(val label: String) {
+enum class DeviceKind(val labelEn: String) {
     /** Only listens to advertising packets; nothing can be known about it. */
     BROADCAST("Broadcast"),
 
     /** Connects over Bluetooth, so the app knows whether it is there and often how full it is. */
-    LINKED("Connectable"),
+    LINKED("Connectable");
+
+    val label: String get() = tr(labelEn)
 }

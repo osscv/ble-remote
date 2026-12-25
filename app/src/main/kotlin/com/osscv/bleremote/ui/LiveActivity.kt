@@ -35,6 +35,7 @@ import com.osscv.bleremote.core.CadenceMeter
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.DrawnLoop
 import com.osscv.bleremote.core.Durations
+import com.osscv.bleremote.core.Lang
 import com.osscv.bleremote.core.LevelStabilizer
 import com.osscv.bleremote.core.LiveLevels
 import com.osscv.bleremote.core.LiveRecorder
@@ -599,7 +600,7 @@ class LiveActivity : BaseActivity() {
     companion object {
         /** For [Prefs.liveSource], to open with one pad per point. */
         const val POINTS = "points"
-        private const val LIVE_TITLE = "Live"
+        private val LIVE_TITLE get() = Lang.local("Live")
         private const val SEND_INTERVAL_MS = 250L
         private const val TILT_HOLD_MS = 250L
         private const val SOUND_HOLD_MS = 400L

@@ -3,12 +3,14 @@ package com.osscv.bleremote.core
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-enum class SceneCategory(val label: String) {
+enum class SceneCategory(val labelEn: String) {
     GENTLE("Gentle"),
-    BUILD("Build-up"),
+    BUILD("Build-up¦style"),
     RHYTHM("Rhythm"),
     INTENSE("Intense"),
-    SURPRISE("Surprise"),
+    SURPRISE("Surprise");
+
+    val label: String get() = tr(labelEn)
 }
 
 /** A ready-made program for a common scenario. */
@@ -29,7 +31,14 @@ data class Scene(
 /** Built-in scenes. They start with one tap and can be adjusted or copied into programs. */
 object Scenes {
 
-    val all: List<Scene> = listOf(
+    /** In the language that is on. */
+    val all: List<Scene> get() = if (Lang.chinese) chinese else english
+
+    private val chinese: List<Scene> by lazy {
+        english.map { it.copy(title = tr(it.title), description = tr(it.description), spec = it.spec.withName(tr(it.title))) }
+    }
+
+    private val english: List<Scene> = listOf(
         // Gentle
         Scene(
             "warm_up", "Warm-up", "Starts gentle and settles in the middle.", SceneCategory.GENTLE,
@@ -146,9 +155,9 @@ object SceneInfo {
     }
 
     fun strengthLabel(spec: ProgramSpec): String = when (strength(spec)) {
-        1 -> "Gentle"
-        2 -> "Medium"
-        else -> "Strong"
+        1 -> tr("Gentle")
+        2 -> tr("Medium")
+        else -> tr("Strong")
     }
 
     /** A short line about a sequence: "38 changes · 4 pauses · Mode 2–9". */
@@ -159,51 +168,55 @@ object SceneInfo {
         val high = modes.max()
         val range = when {
             low == high -> names.mode(low)
-            names.mode(low) == "Mode $low" && names.mode(high) == "Mode $high" -> "Mode $low–$high"
-            else -> "${names.mode(low)} to ${names.mode(high)}"
+            !names.own(low) && !names.own(high) -> tr("Mode {0}–{1}", low, high)
+            else -> tr("{0} to {1}", names.mode(low), names.mode(high))
         }
         return listOfNotNull(
-            "${spec.steps.size} " + if (spec.steps.size == 1) "step" else "changes",
+            if (spec.steps.size == 1) tr("1 step") else tr("{0} changes", spec.steps.size),
             when (pauses) {
                 0 -> null
-                1 -> "1 pause"
-                else -> "$pauses pauses"
+                1 -> tr("1 pause")
+                else -> tr("{0} pauses", pauses)
             },
             range,
         ).joinToString(" · ")
     }
 
     /** As [lengthLabel], without how it ends, for small cards. */
-    fun shortLength(spec: ProgramSpec): String = lengthLabel(spec).substringBefore(',')
+    fun shortLength(spec: ProgramSpec): String = lengthLabel(spec).substringBefore(',').substringBefore('，')
 
     /** "4:30 min", "Loops", "Holds at the end" or "Until STOP". */
     fun lengthLabel(spec: ProgramSpec): String {
         val t = spec.timeline()
         return when {
             spec is ProgramSpec.Limited -> Durations.short(spec.seconds)
-            spec is ProgramSpec.RandomMix && spec.totalMinutes == 0 -> "Until STOP"
+            spec is ProgramSpec.RandomMix && spec.totalMinutes == 0 -> tr("Until STOP")
             spec is ProgramSpec.RandomMix -> Durations.short(spec.totalMinutes * 60)
             t.ending == Timeline.Ending.LOOPS && spec is ProgramSpec.Custom && spec.repeat > 1 ->
                 Durations.short(t.totalSeconds * spec.repeat)
-            t.ending == Timeline.Ending.LOOPS -> "Loops"
-            t.ending == Timeline.Ending.HOLDS -> "${Durations.short(t.totalSeconds)}, then holds"
+            t.ending == Timeline.Ending.LOOPS -> tr("Loops")
+            t.ending == Timeline.Ending.HOLDS -> tr("{0}, then holds", Durations.short(t.totalSeconds))
             else -> Durations.short(t.totalSeconds)
         }
     }
 }
 
 /** How a scene can be adjusted before starting it. */
-enum class Strength(val shift: Int, val label: String) {
+enum class Strength(val shift: Int, val labelEn: String) {
     SOFTER(-2, "softer"),
     ORIGINAL(0, ""),
-    STRONGER(2, "stronger"),
+    STRONGER(2, "stronger");
+
+    val label: String get() = tr(labelEn)
 }
 
 /** How quickly a scene moves: every step is halved or doubled. */
-enum class Pace(val factor: Double, val label: String) {
+enum class Pace(val factor: Double, val labelEn: String) {
     SHORTER(0.5, "faster"),
     ORIGINAL(1.0, ""),
-    LONGER(2.0, "slower"),
+    LONGER(2.0, "slower");
+
+    val label: String get() = tr(labelEn)
 }
 
 object SceneTuning {
@@ -211,8 +224,8 @@ object SceneTuning {
     /** Shifts every mode by [strength] (kept within 1..9) and scales every time by [pace]. */
     fun tune(spec: ProgramSpec, strength: Strength, pace: Pace): ProgramSpec {
         if (strength == Strength.ORIGINAL && pace == Pace.ORIGINAL) return spec
-        val suffix = listOf(strength.label, pace.label).filter { it.isNotEmpty() }.joinToString(", ")
-        val name = "${spec.name} ($suffix)".take(ProgramSpec.MAX_NAME)
+        val suffix = listOf(strength.label, pace.label).filter { it.isNotEmpty() }.joinToString(comma)
+        val name = (spec.name + tr(" ({0})", suffix)).take(ProgramSpec.MAX_NAME)
         fun mode(m: Int) = if (m == 0) 0 else (m + strength.shift).coerceIn(1, Command.MODE_COUNT)
         fun secs(s: Int, max: Int) = (s * pace.factor).roundToInt().coerceIn(1, max)
         return when (spec) {

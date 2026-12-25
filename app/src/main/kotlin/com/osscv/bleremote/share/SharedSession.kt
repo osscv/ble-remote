@@ -45,13 +45,11 @@ import com.osscv.bleremote.core.SessionGate
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.ShareMode
 import com.osscv.bleremote.core.Starter
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
 import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.service.RunNotifications
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
@@ -59,6 +57,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Lets others in on this phone: people on the same Wi-Fi from their browser, people
@@ -454,7 +455,7 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
 
     private fun allItems(): List<LanItem> =
         Scenes.all.map { LanItem("scene:${it.id}", it.title, it.category.label, SceneInfo.lengthLabel(it.spec), it.strength, it.description, LanItem.wave(it.spec)) } +
-            ProgramStore(app).all().map { LanItem("program:${it.id}", it.spec.name, "Programs", SceneInfo.lengthLabel(it.spec), SceneInfo.strength(it.spec), it.spec.describe(prefs.modeNames), LanItem.wave(it.spec)) }
+            ProgramStore(app).all().map { LanItem("program:${it.id}", it.spec.name, tr("Programs"), SceneInfo.lengthLabel(it.spec), SceneInfo.strength(it.spec), it.spec.describe(prefs.modeNames), LanItem.wave(it.spec)) }
 
     private fun find(itemId: String): ProgramSpec? {
         val id = itemId.substringAfter(':')

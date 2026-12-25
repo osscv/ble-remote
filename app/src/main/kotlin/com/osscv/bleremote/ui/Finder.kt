@@ -116,6 +116,7 @@ class Finder(private val activity: BaseActivity, private val gate: CommandGate) 
             set(Group.SAFETY, R.drawable.ic_lock, R.string.app_lock, "pin fingerprint password protect secure"),
             set(Group.SAFETY, R.drawable.ic_stat_remote, R.string.discreet, "neutral text lock screen private"),
             set(Group.LOOK, R.drawable.ic_star, R.string.look_colours, "theme design violet black green wallpaper style"),
+            set(Group.LOOK, R.drawable.ic_chat, R.string.language, "chinese english 中文 简体 translate translation"),
             set(Group.LOOK, R.drawable.ic_moon, R.string.look_brightness, "dark light mode night theme"),
             set(Group.LOOK, R.drawable.ic_edit, R.string.mode_names, "rename mode level label"),
             set(Group.LOOK, R.drawable.ic_bolt, R.string.favourite, "quick settings tile widget home screen one tap start"),

@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const HUES = { 'Gentle': 'mint', 'Build-up': 'blue', 'Rhythm': 'lilac', 'Intense': 'rose', 'Surprise': 'amber' };
+const HUES = { 'Gentle': 'mint', 'Build-up': 'blue', 'Rhythm': 'lilac', 'Intense': 'rose', 'Surprise': 'amber', '轻柔': 'mint', '渐强': 'blue', '节奏': 'lilac', '强劲': 'rose', '惊喜': 'amber' };
 const RELAY = 'relay' in document.documentElement.dataset;
 let last = null, token = null, timer = 0, dragging = false, lastSent = 0, pending = null, names = '', items = [], group = '';
 const keep = {
@@ -35,7 +35,7 @@ const locked = {
     let text = ''; for (let i = 0; i < all.length; i += 8192) text += String.fromCharCode(...all.subarray(i, i + 8192));
     const res = await fetch('r/' + this.room + '/ask', { method: 'POST', body: JSON.stringify({ data: btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }), cache: 'no-store' });
     const answer = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(answer.error || 'The server does not answer');
+    if (!res.ok) throw new Error(answer.error || tr('The server does not answer'));
     const back = this.raw(answer.data);
     const open = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: back.subarray(0, 12), additionalData: this.utf('reply|' + this.room + '|' + this.id + '|' + n) }, this.key, back.subarray(12));
     const reply = JSON.parse(new TextDecoder().decode(open));
@@ -53,8 +53,8 @@ async function direct(method, path, body) {
 async function api(path, body) {
   const method = body ? 'POST' : 'GET', text = body ? JSON.stringify(body) : '';
   const { status, data } = RELAY ? await locked.ask(method, '/api/' + path, text) : await direct(method, '/api/' + path, text);
-  if (status === 401) { leave('Enter the PIN again.'); throw new Error(data.error); }
-  if (status >= 300) throw new Error(data.error || 'That did not work');
+  if (status === 401) { leave(tr('Enter the PIN again.')); throw new Error(data.error); }
+  if (status >= 300) throw new Error(data.error || tr('That did not work'));
   return data;
 }
 
@@ -85,7 +85,7 @@ function showGroups() {
   const all = ['', ...new Set(items.map(i => i.group))];
   if (!all.includes(group)) group = '';
   $('groups').replaceChildren(...all.map(g => {
-    const b = button(g || 'All', () => { group = g; for (const o of $('groups').children) o.setAttribute('aria-pressed', String(o === b)); showItems(); });
+    const b = button(g || tr('All'), () => { group = g; for (const o of $('groups').children) o.setAttribute('aria-pressed', String(o === b)); showItems(); });
     b.setAttribute('aria-pressed', String(g === group));
     return b;
   }));
@@ -103,7 +103,7 @@ function showItems() {
     b.querySelector('strong').textContent = item.title;
     b.querySelector('.about').textContent = item.description || '';
     b.querySelector('.meta').textContent = '●'.repeat(item.strength) + '○'.repeat(3 - item.strength) + ' · ' + item.length;
-    b.setAttribute('aria-label', 'Play ' + item.title + ', ' + item.length);
+    b.setAttribute('aria-label', tr('Play {0}, {1}', item.title, item.length));
     b.dataset.title = item.title;
     b.addEventListener('click', () => act('play', { id: item.id }));
     return b;
@@ -125,7 +125,7 @@ function tick() {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     if (!token) return;
-    try { if (!document.hidden) { render(await api('state')); fail(null, true); } } catch (e) { if (token) fail(new Error('Not connected. Trying again…')); }
+    try { if (!document.hidden) { render(await api('state')); fail(null, true); } } catch (e) { if (token) fail(new Error(tr('Not connected. Trying again…'))); }
     tick();
   }, 1000);
 }
@@ -134,7 +134,7 @@ let quiet = 0;
 function fail(e, onlyConnection) {
   const box = $('error');
   if (e) { box.textContent = e.message; quiet = Date.now(); }
-  else if (!onlyConnection || Date.now() - quiet > 3000 || box.textContent.startsWith('Not connected')) box.textContent = '';
+  else if (!onlyConnection || Date.now() - quiet > 3000 || box.textContent === tr('Not connected. Trying again…')) box.textContent = '';
   box.hidden = !box.textContent;
 }
 
@@ -145,9 +145,9 @@ async function act(path, body) {
 const KINDS = { running: 'Running', paused: 'Paused', stopping: 'Stopping' };
 function render(s) {
   const on = s.kind !== 'idle';
-  $('kind').textContent = KINDS[s.kind] || '';
+  $('kind').textContent = tr(KINDS[s.kind] || '');
   $('title').textContent = s.title;
-  $('detail').textContent = s.detail || (on ? '' : 'Pick a mode or a scene.');
+  $('detail').textContent = s.detail || (on ? '' : tr('Pick a mode or a scene.'));
   $('clock').textContent = s.clock || '';
   $('clock-label').textContent = s.clockLabel || '';
   $('now').classList.toggle('on', on);
@@ -155,7 +155,7 @@ function render(s) {
   $('bar').style.setProperty('--p', s.progress || 0);
   $('stop-bar').classList.toggle('on', on);
   $('stop-bar').classList.toggle('beat', s.kind === 'running' || s.kind === 'paused');
-  $('stop-label').textContent = s.kind === 'stopping' ? 'Stopping…' : 'STOP';
+  $('stop-label').textContent = tr(s.kind === 'stopping' ? 'Stopping…' : 'STOP');
   last = s;
   $('held').hidden = !s.held;
   $('watch').hidden = s.held || s.mode !== 'WATCH';
@@ -198,20 +198,20 @@ function showLine(s) {
     let li = box.children[i];
     if (!li || li.dataset.id !== String(l.id)) {
       const next = document.createElement('li'); next.dataset.id = l.id;
-      const who = document.createElement('span'); who.className = 'who'; who.append(l.name + (l.mine ? ' (you)' : ''), document.createElement('small'));
+      const who = document.createElement('span'); who.className = 'who'; who.append(l.mine ? tr('{0} (you)', l.name) : l.name, document.createElement('small'));
       const clock = document.createElement('span'); clock.className = 'time';
       next.append(who, clock);
-      if (l.mine) next.append(button('End', () => act('leave', { id: l.id })));
+      if (l.mine) next.append(button(tr('End'), () => act('leave', { id: l.id })));
       if (li) li.replaceWith(next); else box.append(next);
       li = next;
     }
     li.classList.toggle('current', l.now);
-    li.querySelector('small').textContent = (l.now ? 'Now: ' : 'Next: ') + l.what;
-    li.querySelector('.time').textContent = (l.now ? '' : 'in ') + time(l.seconds);
+    li.querySelector('small').textContent = tr(l.now ? 'Now: {0}' : 'Next: {0}', l.what);
+    li.querySelector('.time').textContent = l.now ? time(l.seconds) : tr('in {0}', time(l.seconds));
   });
   box.hidden = !rows.length;
   $('turn').hidden = rows.some(l => l.mine) || s.held || s.mode === 'WATCH';
-  $('turn').textContent = rows.length ? 'Get in line' : 'Take control';
+  $('turn').textContent = tr(rows.length ? 'Get in line' : 'Take control');
 }
 $('turn').addEventListener('click', () => act('turn', {}));
 
@@ -239,7 +239,7 @@ function showPoints(s, no) {
   });
 }
 function paint(input, out, level) {
-  const word = level ? last.names[level - 1] : 'off';
+  const word = level ? last.names[level - 1] : tr('off');
   input.value = level; input.style.setProperty('--value', level); input.setAttribute('aria-valuetext', word); out.textContent = word;
 }
 
@@ -268,9 +268,9 @@ function showTalk(s) {
   if (s.said > heard && !fetching) load();
   const unread = $('chat').open ? 0 : heard - read;
   $('unread').hidden = !unread; $('unread').textContent = unread > 99 ? '99+' : unread;
-  $('chat-open').setAttribute('aria-label', unread ? 'Chat, ' + unread + ' new' : 'Chat');
+  $('chat-open').setAttribute('aria-label', unread ? tr('Chat, {0} new', unread) : tr('Chat'));
   $('call-open').hidden = !('RTCPeerConnection' in window);
-  $('call-open').textContent = s.call ? 'Join the call' : 'Call';
+  $('call-open').textContent = tr(s.call ? 'Join the call' : 'Call');
 }
 async function load() {
   fetching = true;
@@ -303,14 +303,14 @@ $('write').addEventListener('submit', async e => {
 let call = null;
 $('call-open').addEventListener('click', async () => {
   if (call) return;
-  if (!last || !last.call) { fail(new Error('Nobody is in the call yet. The other phone starts it.')); return; }
+  if (!last || !last.call) { fail(new Error(tr('Nobody is in the call yet. The other phone starts it.'))); return; }
   $('chat').close(); $('call').show();
   let ice = [];
   if (RELAY) ice = await api('ice').then(r => r.iceServers || []).catch(() => []);
   // Without https, browsers keep the camera and microphone to themselves: then this side only watches and listens.
   const media = !!navigator.mediaDevices;
   const now = call = new Call($('call-box'), {
-    host: false, media: { audio: media, video: media }, ice, name: 'The other side',
+    host: false, media: { audio: media, video: media }, ice, name: tr('The other side'),
     send: (to, note) => { api('notes', { send: [note] }).then(got => got.forEach(n => now.note(n))).catch(() => {}); },
     ended: why => { call = null; $('call').close(); if (why) fail(new Error(why)); },
   });
@@ -324,7 +324,7 @@ $('call-close').addEventListener('click', () => { if (call) call.end(''); else $
 addEventListener('pagehide', () => { if (call) call.end(''); });
 
 function showLevel(level) {
-  const word = level ? last.names[level - 1] : last.kind === 'idle' ? 'off' : 'paused';
+  const word = level ? last.names[level - 1] : tr(last.kind === 'idle' ? 'off' : 'paused');
   $('level').value = level;
   $('level').style.setProperty('--value', level);
   $('level').setAttribute('aria-valuetext', word);
@@ -377,12 +377,12 @@ $('join').addEventListener('submit', async e => {
     keep.set('t', token);
     $('pin').value = '';
     enter();
-  } catch (err) { $('join-error').textContent = err instanceof TypeError ? 'Not connected to the other phone.' : err.message; }
+  } catch (err) { $('join-error').textContent = err instanceof TypeError ? tr('Not connected to the other phone.') : err.message; }
 });
 
 async function begin() {
   if (RELAY) {
-    $('where').textContent = 'From anywhere, locked end to end';
+    $('where').textContent = tr('From anywhere, locked end to end');
     const link = /^#([\w-]{43})$/.exec(location.hash);
     if (link) {
       if (link[1] !== keep.get('k')) { keep.set('k', link[1]); keep.set('t', null); if (token) leave(''); }
@@ -390,11 +390,11 @@ async function begin() {
       history.replaceState(null, '', location.pathname);
     }
     const key = keep.get('k');
-    const problem = !window.crypto || !crypto.subtle ? 'This page needs https. Whoever runs this server has to switch it on.' : !key ? 'Open the whole link you were sent. The part after the # is missing.' : '';
+    const problem = !window.crypto || !crypto.subtle ? tr('This page needs https. Whoever runs this server has to switch it on.') : !key ? tr('Open the whole link you were sent. The part after the # is missing.') : '';
     $('join-error').textContent = problem;
     for (const e of $('join').elements) e.disabled = !!problem;
     if (problem) return;
-    try { await locked.open(key); } catch (e) { keep.set('k', null); $('join-error').textContent = 'This link is damaged. Ask for it again.'; return; }
+    try { await locked.open(key); } catch (e) { keep.set('k', null); $('join-error').textContent = tr('This link is damaged. Ask for it again.'); return; }
   }
   token = keep.get('t');
   if (token) enter();

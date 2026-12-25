@@ -19,12 +19,12 @@ class Call {
     this.others = document.createElement('div'); this.others.className = 'call-others';
     this.status = document.createElement('p'); this.status.className = 'call-status'; this.status.setAttribute('role', 'status');
     this.mine = document.createElement('video'); this.mine.className = 'call-mine'; this.mine.muted = true; this.mine.playsInline = true; this.mine.autoplay = true; this.mine.hidden = true;
-    this.mine.setAttribute('aria-label', 'You');
+    this.mine.setAttribute('aria-label', tr('You'));
     const bar = document.createElement('div'); bar.className = 'call-bar';
-    this.mic = this.button('mic', 'Microphone', () => this.toggle('audio', this.mic));
-    this.camera = this.button('camera', 'Camera', () => this.toggle('video', this.camera));
-    this.flip = this.button('turn', 'Other camera', () => this.other());
-    bar.append(this.mic, this.camera, this.flip, this.button('end', 'End the call', () => this.end('')));
+    this.mic = this.button('mic', tr('Microphone'), () => this.toggle('audio', this.mic));
+    this.camera = this.button('camera', tr('Camera'), () => this.toggle('video', this.camera));
+    this.flip = this.button('turn', tr('Other camera'), () => this.other());
+    bar.append(this.mic, this.camera, this.flip, this.button('end', tr('End the call'), () => this.end('')));
     bar.lastChild.classList.add('call-end');
     box.replaceChildren(this.others, this.status, this.mine, bar);
   }
@@ -48,7 +48,7 @@ class Call {
     }
     if (this.over) { this.free(); return; }
     this.show();
-    if (this.o.host) this.say('Waiting for the others to join the call…');
+    if (this.o.host) this.say(tr('Waiting for the others to join the call…'));
     else await this.ring();
   }
 
@@ -74,22 +74,22 @@ class Call {
       if (this.over) { next.stop(); return; }
       this.local.addTrack(next);
       for (const p of this.peers.values()) for (const s of p.pc.getSenders()) if (s.track === old || s.video) { s.video = true; await s.replaceTrack(next); }
-    } catch (e) { this.say('The other camera does not work.'); }
+    } catch (e) { this.say(tr('The other camera does not work.')); }
     this.show();
   }
 
   peer(who, name) {
     const pc = new RTCPeerConnection({ iceServers: this.o.ice || [] });
-    const video = document.createElement('video'); video.playsInline = true; video.autoplay = true; video.setAttribute('aria-label', name || 'The other side');
+    const video = document.createElement('video'); video.playsInline = true; video.autoplay = true; video.setAttribute('aria-label', name || tr('The other side'));
     const stream = new MediaStream(); video.srcObject = stream;
     const p = { pc, video, stream, name };
     this.drop(who); this.peers.set(who, p); this.others.append(video);
-    pc.addEventListener('track', e => { stream.addTrack(e.track); video.srcObject = stream; video.play().catch(() => this.say('Tap the picture to hear the sound.')); });
+    pc.addEventListener('track', e => { stream.addTrack(e.track); video.srcObject = stream; video.play().catch(() => this.say(tr('Tap the picture to hear the sound.'))); });
     video.addEventListener('click', () => { video.play().then(() => this.say('')).catch(() => {}); });
     pc.addEventListener('connectionstatechange', () => {
       if (this.peers.get(who) !== p) return;
       if (pc.connectionState === 'connected') { clearTimeout(p.timer); this.say(''); }
-      if (pc.connectionState === 'disconnected') this.say('The connection is weak…');
+      if (pc.connectionState === 'disconnected') this.say(tr('The connection is weak…'));
       if (pc.connectionState === 'failed') this.lost(who);
     });
     p.timer = setTimeout(() => { if (pc.connectionState !== 'connected') this.lost(who); }, 25000);
@@ -98,8 +98,8 @@ class Call {
 
   lost(who) {
     this.drop(who);
-    if (this.o.host) this.say(this.peers.size ? '' : 'The direct connection did not work. Some networks need a TURN server.');
-    else this.end('The direct connection did not work. Some networks need a TURN server.');
+    if (this.o.host) this.say(this.peers.size ? '' : tr('The direct connection did not work. Some networks need a TURN server.'));
+    else this.end(tr('The direct connection did not work. Some networks need a TURN server.'));
   }
 
   drop(who) {
@@ -116,7 +116,7 @@ class Call {
   }
 
   async ring() {
-    this.say('Calling…');
+    this.say(tr('Calling…'));
     this.id = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
     const { pc } = this.peer('host', this.o.name);
     for (const kind of ['audio', 'video']) { const t = this.track(kind); pc.addTransceiver(t || kind, { direction: t ? 'sendrecv' : 'recvonly' }); }
@@ -130,7 +130,7 @@ class Call {
     if (this.over || typeof m !== 'object' || !m) return;
     try {
       if (this.o.host) {
-        if (m.t === 'bye') { this.drop(from); if (!this.peers.size) this.say('Waiting for the others to join the call…'); }
+        if (m.t === 'bye') { this.drop(from); if (!this.peers.size) this.say(tr('Waiting for the others to join the call…')); }
         if (m.t !== 'offer' || (!this.peers.has(from) && this.peers.size >= 4)) return;
         const { pc } = this.peer(from, name);
         await pc.setRemoteDescription({ type: 'offer', sdp: String(m.sdp) });
@@ -138,7 +138,7 @@ class Call {
         await pc.setLocalDescription(await pc.createAnswer());
         this.o.send(from, JSON.stringify({ t: 'answer', id: m.id, sdp: await this.ready(pc) }));
       } else if (m.t === 'answer' && m.id === this.id) await this.peers.get('host')?.pc.setRemoteDescription({ type: 'answer', sdp: String(m.sdp) });
-      else if (m.t === 'bye') this.end('The call has ended.', true);
+      else if (m.t === 'bye') this.end(tr('The call has ended.'), true);
     } catch (e) { this.lost(this.o.host ? from : 'host'); }
   }
 

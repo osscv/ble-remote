@@ -53,10 +53,12 @@ object WhereLabels {
 }
 
 /** In a room, in the open, or on the way. */
-enum class Setting(val label: String) { INDOORS("Indoors"), OUTDOORS("Outdoors"), MOVING("On the way"), UNKNOWN("Not known") }
+enum class Setting(val labelEn: String) { INDOORS("Indoors"), OUTDOORS("Outdoors¦setting"), MOVING("On the way"), UNKNOWN("Not known"); val label: String get() = tr(labelEn) }
 
-enum class Move(val label: String) {
+enum class Move(val labelEn: String) {
     WALK("Walk"), RUN("Run"), RIDE("Bike"), DRIVE("Car or train");
+
+    val label: String get() = tr(labelEn)
 
     companion object {
         /** By speed, unless the person said what something as fast as this was. */
@@ -67,8 +69,10 @@ enum class Move(val label: String) {
 }
 
 /** Part of the day, four of them. */
-enum class DayPart(val label: String) {
+enum class DayPart(val labelEn: String) {
     NIGHT("at night"), MORNING("in the morning"), AFTERNOON("in the afternoon"), EVENING("in the evening");
+
+    val label: String get() = tr(labelEn)
 
     companion object {
         fun of(hour: Int) = if (hour < 6) NIGHT else if (hour < 12) MORNING else if (hour < 18) AFTERNOON else EVENING

@@ -20,6 +20,7 @@ import com.osscv.bleremote.core.AiPlace
 import com.osscv.bleremote.core.InstalledModel
 import com.osscv.bleremote.core.ModelFormat
 import com.osscv.bleremote.core.ModelText
+import com.osscv.bleremote.core.tr
 import java.io.Closeable
 import java.io.File
 import kotlin.random.Random
@@ -85,14 +86,14 @@ class LocalAi(private val context: Context, val model: InstalledModel) : Brain {
 
     private fun load(): Runner {
         val file = ModelFiles.file(context, model)
-        check(file.exists()) { "No model file" }
+        check(file.exists()) { tr("No model file") }
         return try {
             when (ModelFormat.of(model.file)) {
                 ModelFormat.LITERTLM -> LiteRtRunner(context, file, model.thinks)
                 else -> TaskRunner(context, file, model.thinks)
             }
         } catch (e: LinkageError) {
-            throw IllegalStateException("This kind of model does not run on this phone", e)
+            throw IllegalStateException(tr("This kind of model does not run on this phone"), e)
         }
     }
 

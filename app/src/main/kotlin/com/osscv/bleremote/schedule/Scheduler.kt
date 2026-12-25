@@ -18,6 +18,7 @@ import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.SessionGate
 import com.osscv.bleremote.core.StartTarget
 import com.osscv.bleremote.core.Starter
+import com.osscv.bleremote.core.comma
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.service.RunNotifications
 import java.time.Instant
@@ -114,7 +115,7 @@ object Scheduler {
         val missed = prefs.alarms.filter { it.enabled && !it.repeats && prefs.alarmDue(it.id) in 1 until now - MISSED_GRACE_MS }
         if (missed.isNotEmpty()) {
             prefs.alarms = prefs.alarms.map { a -> if (missed.any { it.id == a.id }) a.copy(enabled = false) else a }
-            prefs.scheduleNotice = context.getString(R.string.alarm_missed, missed.joinToString(", ") { timeText(prefs.alarmDue(it.id)) })
+            prefs.scheduleNotice = context.getString(R.string.alarm_missed, missed.joinToString(comma) { timeText(prefs.alarmDue(it.id)) })
         }
         apply(context)
     }

@@ -10,10 +10,12 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.graphics.ColorUtils
+import com.google.android.material.color.MaterialColors
 import com.osscv.bleremote.core.Command
+import com.osscv.bleremote.core.comma
 import com.osscv.bleremote.core.Timeline
 import com.osscv.bleremote.core.WaveShape
-import com.google.android.material.color.MaterialColors
+import com.osscv.bleremote.core.tr
 
 /**
  * Draws a program as a smooth wave: time runs left to right, height is the mode, pauses
@@ -132,13 +134,13 @@ class TimelineView @JvmOverloads constructor(
     }
 
     private fun describe(t: Timeline): String {
-        val steps = t.segments.joinToString(", ") { if (it.mode == 0) "pause" else "mode ${it.mode}" }
+        val steps = t.segments.joinToString(comma) { if (it.mode == 0) tr("pause") else tr("mode {0}", it.mode) }
         val end = when (t.ending) {
-            Timeline.Ending.STOPS -> "then stops"
-            Timeline.Ending.LOOPS -> "then repeats"
-            Timeline.Ending.HOLDS -> "then holds"
+            Timeline.Ending.STOPS -> tr("then stops")
+            Timeline.Ending.LOOPS -> tr("then repeats")
+            Timeline.Ending.HOLDS -> tr("then holds")
         }
-        return "Preview: $steps, $end"
+        return tr("Preview: {0}, {1}", steps, end)
     }
 
     private companion object {

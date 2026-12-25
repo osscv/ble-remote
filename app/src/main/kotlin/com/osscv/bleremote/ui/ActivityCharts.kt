@@ -12,8 +12,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
+import com.google.android.material.R as M
 import com.osscv.bleremote.R
 import com.osscv.bleremote.core.RecordStats
+import com.osscv.bleremote.core.comma
+import com.osscv.bleremote.core.tr
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -22,7 +25,6 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
-import com.google.android.material.R as M
 
 /** One ring: how much of something is done. */
 class Ring(val label: String, val value: String, val fraction: Float, val colour: Int)
@@ -69,8 +71,8 @@ class WeekChart(context: Context, private val stats: RecordStats) : View(context
     private val rect = RectF()
 
     init {
-        contentDescription = DayOfWeek.entries.zip(stats.week).joinToString(", ") { (d, m) ->
-            "${d.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${m.roundToInt()} min"
+        contentDescription = DayOfWeek.entries.zip(stats.week).joinToString(comma) { (d, m) ->
+            "${d.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${tr("{0} min", m.roundToInt())}"
         }
     }
 
@@ -134,7 +136,7 @@ class MonthCalendar(context: Context, private val onPick: (LocalDate) -> Unit) :
     private fun show(value: YearMonth) {
         month = value
         val locale = Locale.getDefault()
-        title.text = DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(month).replaceFirstChar { it.titlecase(locale) }
+        title.text = DateTimeFormatter.ofPattern(tr("LLLL yyyy"), locale).format(month).replaceFirstChar { it.titlecase(locale) }
         forward.isEnabled = month < YearMonth.from(today)
         forward.imageAlpha = if (forward.isEnabled) 255 else 70
         back.isEnabled = (days.keys.minOrNull() ?: today) < month.atDay(1)

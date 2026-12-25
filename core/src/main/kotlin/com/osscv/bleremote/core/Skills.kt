@@ -27,9 +27,9 @@ data class Skill(
     )
 
     fun problem(): String? = when {
-        name.isBlank() -> "Give it a name"
-        instructions.isBlank() -> "Write what the AI should do"
-        !always && description.isBlank() -> "Say when it should be used"
+        name.isBlank() -> tr("Give it a name")
+        instructions.isBlank() -> tr("Write what the AI should do")
+        !always && description.isBlank() -> tr("Say when it should be used")
         else -> null
     }
 
@@ -97,7 +97,10 @@ object SkillFile {
 object SkillPicker {
     private val SMALL = setOf("the", "and", "use", "when", "this", "that", "with", "for", "you", "your", "person", "wants", "want", "talks", "about", "asks", "user", "should", "something", "some", "into", "from", "are", "has", "have", "can", "could", "would", "please", "make", "give", "play", "level", "mode", "getting", "better")
 
-    private fun words(text: String) = Regex("\\p{L}{3,}").findAll(text.lowercase(Locale.ROOT)).map { stem(it.value) }.filter { it !in SMALL }.toSet()
+    private fun words(text: String): Set<String> =
+        Regex("\\p{L}{3,}").findAll(Hears.english(text).lowercase(Locale.ROOT)).map { stem(it.value) }.filter { it !in SMALL }.toSet() + (Hears.pairs(text) - ZH_SMALL)
+
+    private val ZH_SMALL = setOf("使用", "用户", "时候", "什么", "怎么", "可以", "一个", "一下", "我想", "想要", "这个", "那个", "一点", "现在", "今天", "时使", "对方", "想做", "要做", "有点")
 
     /** "relaxing", "relaxed" and "relax" are the same thing here. */
     private fun stem(w: String): String = listOf("ing", "ed", "es", "s").firstOrNull { w.endsWith(it) && w.length - it.length >= 4 }?.let { w.removeSuffix(it) } ?: w
@@ -115,13 +118,13 @@ object SkillPicker {
     fun prompt(skills: List<Skill>, short: Boolean): String? {
         if (skills.isEmpty()) return null
         val room = (if (short) 600 else 3_000) / skills.size
-        return skills.joinToString("\n", prefix = "How to do this (limits and STOP always count more):\n") { "[${it.name}] " + it.instructions.replace(Regex("\\s+"), " ").take(room) }
+        return skills.joinToString("\n", prefix = "How to do this (limits and STOP always count more):\n") { "[${Lang.english { Lang.local(it.name) }}] " + Lang.english { Lang.local(it.instructions) }.replace(Regex("\\s+"), " ").take(room) }
     }
 }
 
 // --- Rules ---
 
-enum class RuleScope(val label: String) { EVERYWHERE("Everywhere"), CHAT("This chat"), PERSONA("One character") }
+enum class RuleScope(val labelEn: String) { EVERYWHERE("Everywhere"), CHAT("This chat"), PERSONA("One character"); val label: String get() = tr(labelEn) }
 
 /** Something the person laid down for the AI, in their own words: "never above 5", "always ask first". */
 @Serializable
@@ -169,11 +172,11 @@ data class RuleLimits(
     }
 
     fun points(names: ModeNames = ModeNames.DEFAULT): List<String> = listOfNotNull(
-        maxLevel.takeIf { it < Command.MODE_COUNT }?.let { "never above ${names.mode(it)}" },
-        maxMinutes?.let { "at most ${Durations.short(it * 60)}" },
-        avoid.takeIf { it.isNotEmpty() }?.joinToString(prefix = "no ") { it.label },
-        if (ask) "asks before it changes anything" else null,
-        if (noTasks) "no tasks" else null,
+        maxLevel.takeIf { it < Command.MODE_COUNT }?.let { tr("never above {0}", names.mode(it)) },
+        maxMinutes?.let { tr("at most {0}", Durations.short(it * 60)) },
+        avoid.takeIf { it.isNotEmpty() }?.let { a -> tr("no {0}", a.joinToString(comma) { it.label }) },
+        if (ask) tr("asks before it changes anything") else null,
+        if (noTasks) tr("no tasks") else null,
     )
 }
 
@@ -184,7 +187,7 @@ object RuleBook {
         val b = SessionBrief.read(r.text)
         RuleLimits(
             maxLevel = minOf(sum.maxLevel, b.maxLevel ?: Command.MODE_COUNT),
-            maxMinutes = listOfNotNull(sum.maxMinutes, b.minutes?.takeIf { it > 0 && LONGEST.containsMatchIn(r.text) }).minOrNull(),
+            maxMinutes = listOfNotNull(sum.maxMinutes, b.minutes?.takeIf { it > 0 && LONGEST.containsMatchIn(Hears.english(r.text)) }).minOrNull(),
             avoid = sum.avoid + b.avoid,
             ask = sum.ask || b.steers == false,
             noTasks = sum.noTasks || b.tasks == false,
@@ -217,7 +220,10 @@ object SkillShelf {
     /** Built-in ones keep the person's changes and never go missing. */
     fun decode(text: String?): List<Skill> {
         val saved = text?.let { runCatching { json.decodeFromString<List<Skill>>(it) }.getOrNull() }.orEmpty()
-        val builtIn = Skill.BUILT_IN.map { b -> saved.firstOrNull { it.id == b.id }?.copy(builtIn = true) ?: b }
+        val builtIn = Skill.BUILT_IN.map { b ->
+            // What the person did not change follows the language of the app.
+            (saved.firstOrNull { it.id == b.id }?.copy(builtIn = true) ?: b).let { it.copy(name = Lang.local(it.name), description = Lang.local(it.description), instructions = Lang.local(it.instructions)) }
+        }
         return (builtIn + saved.filter { s -> builtIn.none { it.id == s.id } }.map { it.copy(builtIn = false) }).distinctBy { it.id }.take(MAX)
     }
 

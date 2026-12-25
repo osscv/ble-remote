@@ -56,6 +56,7 @@ import com.osscv.bleremote.core.SessionBrief
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.SpokenChoice
 import com.osscv.bleremote.core.TaskTracker
+import com.osscv.bleremote.core.colon
 import com.osscv.bleremote.data.UserStore
 import com.osscv.bleremote.sense.FaceSense
 import com.osscv.bleremote.sense.LoudnessMeter
@@ -547,7 +548,7 @@ class GuideActivity : BaseActivity() {
             g.feel(guess, now())?.let(::apply)
             return
         }
-        if (g.plan != null) user.learn(text)?.let { note -> Toast.makeText(this, getString(R.string.memory_learned, note.text), Toast.LENGTH_SHORT).show() }
+        if (g.plan != null) user.learn(text)?.let { note -> Toast.makeText(this, getString(R.string.memory_learned, note.shown), Toast.LENGTH_SHORT).show() }
         // Without a question or its name, only clear wishes count, so talking to someone else changes nothing.
         if (match != null || clear != null || g.pending != null || called != null) {
             onAnswer(match ?: AskOption(text))
@@ -640,7 +641,7 @@ class GuideActivity : BaseActivity() {
             c = c.with(ChatLine(!line.fromGuide, line.text, stats[i].orEmpty()), System.currentTimeMillis())
         }
         savedLines = g.transcript.size
-        chat = c.copy(title = if (c.lines.count { it.mine } > 0 && !c.title.startsWith(getString(R.string.guide_title))) "${getString(R.string.guide_title)}: ${c.title}" else c.title)
+        chat = c.copy(title = if (c.lines.count { it.mine } > 0 && !c.title.startsWith(getString(R.string.guide_title))) getString(R.string.guide_title) + colon + c.title else c.title)
         chat?.let(user::saveChat)
     }
 

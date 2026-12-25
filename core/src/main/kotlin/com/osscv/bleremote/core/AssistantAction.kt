@@ -34,29 +34,37 @@ sealed interface AssistantAction {
         GAMES("game|games|play a game"),
         CONNECT("wi ?fi|guest|guests|let (?:someone|others|my \\w+|a friend) (?:control|join)|connect"),
         AUTOMATIC("automatic|automations?"),
-        RECORDS("records|history|statistics|stats"),
+        RECORDS("records|map|history|statistics|stats"),
         AI("ai model|model|api key|own key"),
         SETTINGS("settings"),
         DEVICE("device|check device|device id"),
-        SHARE("export|import|backup|back up|share my (?:programs|modes|settings)"),
+        SHARE("(?:export|import)(?: my| the)*(?: programs?| modes?| settings?| data| records?)?|backup|back up|share my (?:programs|modes|settings)"),
     }
 
     companion object {
         /** Reads a clear request; null means it is something to build, refine or ask the AI about. */
         fun read(text: String, names: ModeNames = ModeNames.DEFAULT, titles: List<String> = emptyList()): AssistantAction? {
-            val s = VoiceCommands.normalize(text.replace(Regex("(\\d)[:.](\\d\\d)"), "$1h$2").replace("a.m.", "am").replace("p.m.", "pm"))
+            if (Hears.isChinese(text)) {
+                ZH_RENAME.find(text.trim().trimEnd('。', '！', '!'))?.let { m ->
+                    val mode = Hears.number(m.groupValues[1])?.toInt() ?: 0
+                    val name = m.groupValues[2].trim().trim('“', '”', '"', '「', '」')
+                    if (mode in 1..Command.MODE_COUNT && name.length in 1..ModeNames.MAX_LENGTH) return Rename(mode, name)
+                }
+            }
+            val heard = Hears.english(Hears.apart(text, titles + (1..Command.MODE_COUNT).filter(names::own).map(names::mode)))
+            val s = VoiceCommands.normalize(heard.replace(Regex("(\\d)[:.](\\d\\d)"), "$1h$2").replace("a.m.", "am").replace("p.m.", "pm"))
             if (s.isEmpty()) return null
             fun has(p: String) = Regex("\\b(?:$p)\\b").containsMatchIn(s)
             fun only(p: String) = Regex("(?:please )?(?:$p)(?: please| now| it| everything)*").matches(s)
 
-            if (only("stop|stop all|turn off|turn it off|off|enough|end|end session|stop the session|switch off|quit")) return Stop
+            if (only("no more|stop|stop all|turn off|turn it off|off|enough|end|end session|stop the session|switch off|quit")) return Stop
             if (only("pause|wait|hold on")) return Pause
             if (only("continue|resume|go on|carry on")) return Resume
             if (only("help|what can you do|what can i say|how does this work")) return Help
             if (only("(?:a (?:bit|little) )?(?:more|stronger|harder|up)|turn it up|increase")) return More
             if (only("(?:a (?:bit|little) )?(?:less|softer|gentler|down)|turn it down|decrease|too strong|too much")) return Less
 
-            if (has("how (?:much|long|often|many)|summary|statistics|stats|my records|streak") && has("i|my|me|week|today|session|sessions|streak|stats|statistics|summary|records")) return Summary
+            if (has("how (?:much|long|often|many)|how (?:was|did) (?:my|this|last)|summary|statistics|stats|my records|streak") && has("i|my|me|week|today|session|sessions|streak|stats|statistics|summary|records")) return Summary
 
             val minutes = Regex("\\b(\\d{1,4}) ?(?:min|mins|minutes?|m)\\b").find(s)?.groupValues?.get(1)?.toInt()
                 ?: Regex("\\b(\\d{1,2}) ?(?:hours?|hrs?|h)\\b(?!\\d)").find(s)?.groupValues?.get(1)?.toInt()?.times(60)
@@ -96,7 +104,7 @@ sealed interface AssistantAction {
             if (spoken != null && onlyAbout(spoken.value)) return Level(spoken.groupValues[1].toInt(), length)
             for (n in 1..Command.MODE_COUNT) {
                 val own = VoiceCommands.normalize(names.mode(n))
-                if (names.mode(n) != "Mode $n" && own.isNotEmpty() && has(Regex.escape(own)) && onlyAbout(own)) return Level(n, length)
+                if (names.own(n) && own.isNotEmpty() && " $s ".contains(" $own ") && onlyAbout(own)) return Level(n, length)
             }
             // Only when it is all about that title: "start gentle and build up…" is a description.
             match(s, titles)?.let { if (onlyAbout(VoiceCommands.normalize(it))) return Play(it, length) }
@@ -107,7 +115,8 @@ sealed interface AssistantAction {
             return null
         }
 
-        private const val FILLERS = "play|start|put on|run|begin|launch|the|a|an|my|scene|program|called|for|please|now|again|me|just|can you|could you|i want|let s|some|go|to|set|change|switch"
+        private val ZH_RENAME = Regex("(?:模式|强度|档位|第)\\s*([1-9一二三四五六七八九])\\s*(?:档|级|号)?\\s*(?:的?名字)?\\s*(?:改名|重命名|命名|改叫|叫做|叫作|叫|取名|起名|改成叫)\\s*(?:为|成|叫|做|作)?\\s*(.+)$")
+        private const val FILLERS = "i|set to|play|start|put on|run|begin|launch|the|a|an|my|scene|program|called|for|please|now|again|me|just|can you|could you|i want|let s|some|go|to|set|change|switch"
 
         private fun match(s: String, titles: List<String>): String? =
             titles.filter { t -> VoiceCommands.normalize(t).let { it.isNotEmpty() && " $s ".contains(" $it ") } }.maxByOrNull { it.length }
@@ -149,6 +158,7 @@ sealed interface AssistantAction {
          * to say it is a program to build, or to answer in a sentence.
          */
         fun routePrompt(request: String, titles: List<String>): String = buildString {
+            val language = Lang.answerIn
             val example = titles.firstOrNull() ?: "Soft Tide"
             appendLine("You help with an app that controls a remote with modes 1 (gentlest) to 9 (strongest).")
             appendLine("Read the LAST request and answer it with exactly ONE line in one of these forms:")
@@ -163,6 +173,7 @@ sealed interface AssistantAction {
             appendLine("DO: open <live control|guide|video|games|wifi|automatic|records|ai model|settings|device|backup>")
             appendLine("BUILD   (they describe how something should feel or change over time)")
             appendLine("SAY: <one or two friendly sentences>   (they ask a question or just talk)")
+            language?.let { appendLine("$it This is for SAY; the DO lines stay in English, with names as they are listed.") }
             appendLine()
             // One example per form, in no order a small model could mistake for "always answer the first".
             appendLine("Request: that is too much for me")

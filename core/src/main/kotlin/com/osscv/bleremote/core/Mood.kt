@@ -3,7 +3,7 @@ package com.osscv.bleremote.core
 import java.util.Locale
 
 /** How the person seems to feel. Always a guess, never a reason to go stronger by itself. */
-enum class Mood(val label: String) {
+enum class Mood(val labelEn: String) {
     EXCITED("excited"),
     HAPPY("happy"),
     RELAXED("relaxed"),
@@ -13,11 +13,13 @@ enum class Mood(val label: String) {
     TOO_MUCH("overwhelmed"),
     ;
 
+    val label: String get() = tr(labelEn)
+
     val good: Boolean get() = this == EXCITED || this == HAPPY || this == RELAXED
 }
 
 /** Why the app thinks so. */
-enum class MoodClue(val label: String) {
+enum class MoodClue(val labelEn: String) {
     WORDS("your words"),
     LOUDER("you speak louder than before"),
     QUIETER("you speak quieter than before"),
@@ -25,7 +27,9 @@ enum class MoodClue(val label: String) {
     SLOWER("you speak slower than before"),
     SMILE("you are smiling"),
     EYES("your eyes are closed"),
-    MOVING("you are moving a lot"),
+    MOVING("you are moving a lot");
+
+    val label: String get() = tr(labelEn)
 }
 
 data class MoodGuess(
@@ -116,7 +120,7 @@ class MoodReader {
         private val WORDS: List<Pair<Mood, Regex>> = listOf(
             Mood.TOO_MUCH to "too much|too strong|too intense|too hard|hurts?|ouch|painful|pain|uncomfortable|overwhelm\\w*",
             Mood.BORED to "bored|boring|bore|dull|meh|tedious|monotonous|same (?:old )?thing|too easy|nothing happens|not much happening",
-            Mood.TIRED to "tired|sleepy|exhausted|worn out|drained|need sleep",
+            Mood.TIRED to "tired|sleepy|exhausted|worn out|drained|need sleep|sleep",
             Mood.STRESSED to "stress\\w*|anxious|nervous|worried|tense|frustrated|annoyed|angry|upset|sad|lonely|bad day|rough day|hard day|long day",
             Mood.EXCITED to "excit\\w*|thrilled|hyped|pumped|energetic|energized|amazing|awesome|incredible|wow|woo+|so good|can t wait|love (?:it|this)",
             Mood.RELAXED to "relax\\w*|calm|peaceful|chilled|chill|comfy|comfortable|cozy|at ease",
@@ -131,7 +135,7 @@ class MoodReader {
 
         /** The mood someone names, also turned around by a "not" just before it. */
         fun fromWords(text: String): Mood? {
-            val s = text.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+            val s = Hears.english(text).lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
             for ((mood, words) in WORDS) {
                 val found = words.find(s) ?: continue
                 return if (NOT.containsMatchIn(s.substring(0, found.range.first))) OPPOSITE[mood] else mood

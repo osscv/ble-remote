@@ -5,9 +5,9 @@ import com.osscv.bleremote.core.AiCall
 import com.osscv.bleremote.core.Chat
 import com.osscv.bleremote.core.Chats
 import com.osscv.bleremote.core.DataKind
-import com.osscv.bleremote.core.Favourites
 import com.osscv.bleremote.core.DeviceBook
 import com.osscv.bleremote.core.DeviceKind
+import com.osscv.bleremote.core.Favourites
 import com.osscv.bleremote.core.Habits
 import com.osscv.bleremote.core.KnownDevice
 import com.osscv.bleremote.core.Memories
@@ -26,13 +26,14 @@ import com.osscv.bleremote.core.UsageLog
 import com.osscv.bleremote.core.UserData
 import com.osscv.bleremote.core.WayLabel
 import com.osscv.bleremote.core.WhereLabels
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.sense.PlaceFinder
-import kotlinx.serialization.json.Json
-import kotlin.concurrent.thread
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import kotlin.concurrent.thread
+import kotlinx.serialization.json.Json
 
 /**
  * What belongs to the person: chats, what the AI remembers, AI usage, characters and
@@ -191,7 +192,7 @@ class UserStore private constructor(private val context: Context) {
     }
 
     fun saveDevice(device: KnownDevice) {
-        val new = device.copy(name = device.name.trim().take(KnownDevice.MAX_NAME).ifEmpty { "Device" }, changedAt = System.currentTimeMillis())
+        val new = device.copy(name = device.name.trim().take(KnownDevice.MAX_NAME).ifEmpty { tr("Device") }, changedAt = System.currentTimeMillis())
         devices.value = if (devices.value.any { it.id == new.id }) devices.value.map { if (it.id == new.id) new else it } else devices.value + new
     }
 
@@ -278,6 +279,11 @@ class UserStore private constructor(private val context: Context) {
 
         @Volatile
         private var instance: UserStore? = null
+
+        /** After the language changed. */
+        fun translate() {
+            instance?.run { listOf(personas, places, skills).forEach { it.translate() } }
+        }
 
         fun get(context: Context): UserStore =
             instance ?: synchronized(this) { instance ?: UserStore(context.applicationContext).also { instance = it } }

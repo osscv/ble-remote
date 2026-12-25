@@ -8,6 +8,7 @@ import android.media.MediaFormat
 import android.net.Uri
 import androidx.annotation.WorkerThread
 import com.osscv.bleremote.core.LoudnessCurve
+import com.osscv.bleremote.core.tr
 import java.io.IOException
 import java.nio.ByteOrder
 
@@ -32,15 +33,15 @@ object SoundFile {
             extractor.selectTrack(index)
             val format = extractor.getTrackFormat(index)
             val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
-            if (durationUs > MAX_US) throw IOException("The file is longer than four hours")
+            if (durationUs > MAX_US) throw IOException(tr("The file is longer than four hours"))
             codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             codec.configure(format, null, null, 0)
             codec.start()
             return decode(extractor, codec, format, durationUs, onProgress, cancelled)
         } catch (e: IllegalStateException) { // Includes MediaCodec.CodecException.
-            throw IOException("This phone cannot read the sound of that file", e)
+            throw IOException(tr("This phone cannot read the sound of that file"), e)
         } catch (e: IllegalArgumentException) {
-            throw IOException("This phone cannot read that file", e)
+            throw IOException(tr("This phone cannot read that file"), e)
         } finally {
             runCatching { codec?.stop() }
             codec?.release()
@@ -65,7 +66,7 @@ object SoundFile {
         var fed = false
         var lastPercent = -1
         while (true) {
-            if (cancelled()) throw IOException("Cancelled")
+            if (cancelled()) throw IOException(tr("Cancelled"))
             if (!fed) {
                 val i = codec.dequeueInputBuffer(TIMEOUT_US)
                 if (i >= 0) {

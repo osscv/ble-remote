@@ -2,6 +2,7 @@ package com.osscv.bleremote.surfaces
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.Context
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -13,6 +14,7 @@ import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.StatusFormatter
+import com.osscv.bleremote.data.AppLanguage
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.remoteController
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +29,8 @@ import kotlinx.coroutines.launch
 class RemoteTileService : TileService() {
 
     private var scope: CoroutineScope? = null
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
     override fun onStartListening() {
         super.onStartListening()

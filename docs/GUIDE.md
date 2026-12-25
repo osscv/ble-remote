@@ -1,6 +1,6 @@
 # Guide
 
-[← Back to the README](../README.md)
+[← Back to the README](../README.md) · [简体中文](GUIDE.zh-CN.md)
 
 **Play**: [Home](#home) · [Player](#player) · [Find anything](#find-anything) · [Your device](#your-device) · [Two at once](#two-at-once) · [Live control](#live-control) ·
 [Programs](#programs) · [Autopilot](#autopilot) · [Spin wheel](#spin-wheel) · [Video and music](#video-and-music) · [Games](#games)<br>
@@ -21,6 +21,8 @@ Wherever you can type, the **microphone** in the field lets you speak instead.
 - **First steps** leads you through setting up. Each step ticks itself off, and the card goes when all are done.
 - **Favourites**: tap the star on a scene, program or in the large player and it appears here, one tap away.
 - **For you now** suggests something that fits the time, the place and what you usually like, and says why.
+- The app speaks English and Simplified Chinese. It follows the phone; choose another one under **Settings → Look → Language**.
+  It then also understands you, answers and reads aloud in that language.
 - After a session, **How was it?** appears: one tap adds it to your [training log](#activity).
 
 ## Player

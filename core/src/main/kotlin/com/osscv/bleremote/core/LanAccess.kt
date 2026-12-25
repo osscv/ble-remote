@@ -59,7 +59,7 @@ class LanAccess(private val random: SecureRandom = SecureRandom(), private val c
         prune(now)
         if (guests.size >= MAX_GUESTS) return PairResult.Full
         val token = ByteArray(24).also(random::nextBytes).joinToString("") { "%02x".format(it) }
-        val clean = name.filter { !it.isISOControl() }.trim().take(MAX_NAME).ifEmpty { "Guest $nextId" }
+        val clean = name.filter { !it.isISOControl() }.trim().take(MAX_NAME).ifEmpty { tr("Guest {0}", nextId) }
         guests += Entry(nextId++, clean, token.toByteArray(), now)
         return PairResult.Ok(token)
     }

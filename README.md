@@ -16,6 +16,8 @@ Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 [![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey?style=flat-square)](#license)
 [![LINUX DO](https://img.shields.io/badge/LINUX-DO-F5B301?style=flat-square)](https://linux.do/)
 
+**English** · [简体中文](README.zh-CN.md)
+
 [Features](#features) · [AI](#ai) · [Install](#install) · [Quick start](#quick-start) · [Guide](docs/GUIDE.md) · [Technical](docs/TECHNICAL.md) · [Own server](server/README.md) · [Privacy](app/src/main/assets/PRIVACY.md) · [Terms](app/src/main/assets/TERMS.md) · [Disclaimer](app/src/main/assets/DISCLAIMER.md)
 
 <picture>
@@ -73,6 +75,7 @@ Phone, tablet, TV or any browser. No accounts, no ads, no tracking.
 |---|---|
 | 🛑 **Auto-prevent** | Stops for calls, meetings or unplugged headphones, and does not start during them. |
 | 🚨 **Emergency off** | Hold STOP: everything ends, everyone is out, and the app closes. |
+| 🌐 **Two languages** | English and Simplified Chinese (简体中文), on every screen, for talking to it, and in the browser page. |
 | 🕶️ **Discreet** | Leaves the recent apps, with another icon and name if you like. |
 | 🗂️ **Your data** | Export, sync between your devices, or delete by day, month or all. |
 
@@ -184,7 +187,7 @@ What the app cannot promise: [**Disclaimer**](app/src/main/assets/DISCLAIMER.md)
 ## Build
 
 ```
-./gradlew :core:test                # 352 unit tests, run before every release
+./gradlew :core:test                # 378 unit tests, run before every release
 ./gradlew :app:testDebugUnitTest    # tests of the service and the screens, on a simulated phone
 ./gradlew assembleDebug             # one APK per processor in app/build/outputs/apk/debug/
 node --test server/*.test.mjs       # tests of the server and the MCP bridge

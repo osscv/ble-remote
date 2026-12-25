@@ -133,7 +133,7 @@ data class OwnWheel(
     }
 
     fun tidy(): OwnWheel = copy(
-        name = name.filterNot { it.isISOControl() }.trim().take(MAX_NAME).ifEmpty { "Wheel" },
+        name = name.filterNot { it.isISOControl() }.trim().take(MAX_NAME).ifEmpty { tr("Wheel") },
         fields = fields.map { it.tidy() }.filter { it.label.isNotEmpty() }.take(Wheel.MAX),
         out = out.filter { it in fields.indices }.toSet(),
     )
@@ -148,7 +148,7 @@ data class OwnWheel(
             text?.let { runCatching { json.decodeFromString<List<OwnWheel>>(it) }.getOrNull() }.orEmpty().map { it.tidy() }.distinctBy { it.id }.take(MAX)
 
         /** One field per line; "Name x3" makes it three times as likely. */
-        fun fields(text: String): List<WheelField> = text.split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
+        fun fields(text: String): List<WheelField> = text.split('\n', ',', '，', '、').map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
             val m = Regex("^(.+?)\\s*[x×*]\\s*([1-5])$").find(line)
             if (m != null) WheelField(m.groupValues[1], m.groupValues[2].toInt()) else WheelField(line)
         }.map { it.tidy() }.take(Wheel.MAX)

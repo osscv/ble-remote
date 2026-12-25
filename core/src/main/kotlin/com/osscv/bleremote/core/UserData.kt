@@ -19,7 +19,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /** What can be exported, synced and cleared on its own. */
-enum class DataKind(val label: String, val dated: Boolean) {
+enum class DataKind(val labelEn: String, val dated: Boolean) {
     RECORDS("Training records", true),
     CHATS("Chats", true),
     MEMORY("What the AI remembers", true),
@@ -34,6 +34,8 @@ enum class DataKind(val label: String, val dated: Boolean) {
     /** The spots and ways inside the records; the records themselves stay. */
     LOCATIONS("Where it was", true),
     ;
+
+    val label: String get() = tr(labelEn)
 
     companion object {
         /** What leaves the phone unless the person asks for more. */

@@ -7,18 +7,23 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** Ways to play by itself, second by second. */
-enum class PlayStyle(val label: String, val about: String) {
+enum class PlayStyle(val labelEn: String, val aboutEn: String) {
     TEASE("Tease", "Climbs, then drops just before the top. Every climb goes a little higher."),
     BUILD("Build", "Slowly stronger until the end, with short breathers."),
     WAVES("Waves", "Rolls up and down without a hard edge."),
     SURPRISE("Surprise", "You never know what comes next."),
     LAZY("Lazy", "Soft, long and quiet."),
-    LEARN("Learns you", "Tries things out and does more of what you like."),
+    LEARN("Learns you", "Tries things out and does more of what you like.");
+
+    val label: String get() = tr(labelEn)
+    val about: String get() = tr(aboutEn)
 }
 
 /** Small movements the autopilot puts together. */
-enum class Phrase(val label: String) {
-    HOLD("holds"), WAVE("waves"), STAIRS("steps up"), PULSES("pulses"), DROP("drops"), REST("rests")
+enum class Phrase(val labelEn: String) {
+    HOLD("holds"), WAVE("waves"), STAIRS("steps up"), PULSES("pulses"), DROP("drops"), REST("rests");
+
+    val label: String get() = tr(labelEn)
 }
 
 enum class Reaction { MORE, GOOD, LESS, TOO_MUCH, BORED }

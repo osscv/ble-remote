@@ -184,6 +184,16 @@ All of it is in `core` and works without the internet once the map data is there
 - `Finder` lists every screen and setting for the search, `Lookup` (in `core`) ranks them; tests check that every result leads somewhere.
 - `Favourites` (in `core`) are the starred modes, scenes and programs; they sync with the rest.
 
+## Languages
+
+- English is the source. Texts of the screens are in `values` and `values-zh-rCN`; texts made in `core` go through
+  `tr("…")`, with the translations in `core/src/main/resources/lang/zh.txt`. A test fails when one is missing.
+- `Hears` (in `core`) turns Chinese that is typed or spoken into the words the parsers know, using `lang/hear-zh.txt`.
+  Stop words, limits and refusals ("never above 5", "not stronger") have their own tests in both languages.
+- Prompts for the AI stay in English and end with the language to answer in.
+- `AppLanguage` keeps the choice: with the phone from Android 13 on, in the app's settings before that.
+- The browser page picks its language from the browser; its words are in `lan/words.js`.
+
 ## Project layout
 
 ```

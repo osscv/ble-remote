@@ -22,11 +22,12 @@ import com.osscv.bleremote.core.LinkedDriver
 import com.osscv.bleremote.core.LinkedDrivers
 import com.osscv.bleremote.core.LinkedPacket
 import com.osscv.bleremote.core.LinkedReplies
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.Prefs
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.UUID
 
 /**
  * A device that connects over Bluetooth (see [LinkedDrivers]). Unlike the broadcast kind
@@ -99,7 +100,7 @@ class LinkedDevice private constructor(context: Context, private val isSecond: B
             }
         }
 
-        override fun onScanFailed(errorCode: Int) = main.post { stopScan("Android could not search ($errorCode)") }.let {}
+        override fun onScanFailed(errorCode: Int) = main.post { stopScan(tr("Android could not search ({0})", errorCode)) }.let {}
     }
     private val scanTimeout = Runnable { stopScan() }
 

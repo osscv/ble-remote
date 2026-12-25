@@ -43,10 +43,10 @@ import org.robolectric.annotation.Config
 /** Every screen inflates and shows what it should. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class ScreensTest {
+open class ScreensTest {
 
-    private lateinit var app: Application
-    private lateinit var prefs: Prefs
+    protected lateinit var app: Application
+    protected lateinit var prefs: Prefs
 
     @Before
     fun setUp() {
@@ -189,8 +189,9 @@ class ScreensTest {
             val controller = Robolectric.buildActivity(com.osscv.bleremote.ui.LegalActivity::class.java, android.content.Intent().putExtra("paper", paper.name)).setup()
             assertEquals(context.getString(paper.title), controller.get().findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar).title.toString())
             val shown = descendants(controller.get().window.decorView).filterIsInstance<android.widget.TextView>().joinToString("\n") { it.text }
-            val last = context.assets.open(paper.file).bufferedReader().use { it.readText() }.trim().lines().last()
-            assertTrue(paper.file, last in shown)
+            val file = if (com.osscv.bleremote.core.Lang.chinese) "zh/${paper.file}" else paper.file
+            val last = context.assets.open(file).bufferedReader().use { it.readText() }.trim().lines().last()
+            assertTrue(file, last in shown)
         }
     }
 
@@ -233,11 +234,13 @@ class ScreensTest {
         }
     }
 
+    protected open val typo = "alrams"
+
     @Test
     fun search_findsAndOffersMore() {
         val activity = Robolectric.buildActivity(com.osscv.bleremote.ui.SearchActivity::class.java).setup().get()
         val content = activity.findViewById<View>(R.id.screen_content)
-        descendants(content).filterIsInstance<android.widget.EditText>().single().setText("alrams")
+        descendants(content).filterIsInstance<android.widget.EditText>().single().setText(typo)
         val texts = descendants(content).filterIsInstance<android.widget.TextView>().map { it.text.toString() }
         assertTrue(app.getString(R.string.alarms) in texts)
         assertTrue(app.getString(R.string.search_ask) in texts)
@@ -375,6 +378,6 @@ class ScreensTest {
         }
     }
 
-    private fun descendants(view: View): List<View> =
+    protected fun descendants(view: View): List<View> =
         listOf(view) + ((view as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).flatMap { descendants(g.getChildAt(it)) } } ?: emptyList())
 }

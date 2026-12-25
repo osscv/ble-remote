@@ -3,9 +3,9 @@ package com.osscv.bleremote.core
 import java.util.Locale
 import kotlin.random.Random
 
-enum class GuidePattern(val label: String) { STEADY("steady"), WAVES("waves"), PULSES("pulses") }
+enum class GuidePattern(val labelEn: String) { STEADY("steady"), WAVES("waves"), PULSES("pulses"); val label: String get() = tr(labelEn) }
 
-enum class GuideSpeed(val label: String) { SLOW("slow"), MEDIUM("medium"), FAST("fast") }
+enum class GuideSpeed(val labelEn: String) { SLOW("slow"), MEDIUM("medium"), FAST("fast"); val label: String get() = tr(labelEn) }
 
 /** What the guide plays: a level (0 = paused) held steady, in waves around it, or in pulses. */
 data class GuidePlan(
@@ -51,14 +51,14 @@ data class GuidePlan(
 
     /** "Mode 5 · waves · fast" */
     fun describe(names: ModeNames = ModeNames.DEFAULT): String = when {
-        paused -> "Paused"
+        paused -> tr("Paused")
         pattern == GuidePattern.STEADY -> names.mode(level)
         else -> "${names.mode(level)} · ${pattern.label} · ${speed.label}"
     }
 
     companion object {
         /** Title of everything the guide plays, so the screen can tell its session apart. */
-        const val NAME = "Guide"
+        val NAME get() = tr("Guide")
     }
 }
 
@@ -140,9 +140,9 @@ sealed interface GuideAction {
 
         /** Reads a typed (or model-written) answer; null if it is not clear. */
         fun fromText(text: String, askId: String? = null): GuideAction? {
-            val s = " " + text.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N} ]"), " ") + " "
+            val s = " " + Hears.english(text).lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N} ]"), " ") + " "
             fun has(vararg words: String) = words.any { Regex("\\b$it\\b").containsMatchIn(s) }
-            val number = Regex("\\b(?:mode|level)?\\s*([1-9])\\b").find(s)?.groupValues?.get(1)?.toInt()
+            val number = Regex("\\b(?:mode|level)?\\s*([1-9])\\b(?! ?(?:more )?(?:min|m\\b|sec|s\\b|h\\b|hour|times|x\\b))").find(s)?.groupValues?.get(1)?.toInt()
             val minutes = Regex("\\b(\\d{1,4})\\s*(?:min\\w*|m)\\b").find(s)?.groupValues?.get(1)?.toInt()
             val hours = Regex("\\b(\\d{1,2})\\s*(?:hours?|h)\\b").find(s)?.groupValues?.get(1)?.toInt()
             if (askId in OPENING_ASKS && has("stop", "quit", "cancel", "never mind")) return Stop
@@ -157,6 +157,10 @@ sealed interface GuideAction {
                     has("yes", "yeah", "yep", "sure", "ok", "okay", "go", "let s go", "start", "good", "great", "perfect", "sounds good", "fine", "do it") -> Go
                     else -> null
                 }
+            }
+            // "5 more minutes" is about time, not about strength.
+            Regex("\\b(\\d{1,3}) ?(?:more (min|hour)|(min|hour)\\w* (?:more|longer|extra))").find(s)?.let { m ->
+                return Extend((m.groupValues[1].toInt() * if ("hour" in m.value) 60 else 1).coerceIn(1, RunPlan.MAX_MINUTES))
             }
             if (askId == "length") {
                 if (has("until", "forever", "as long", "no limit", "keep going", "open")) return Length(0)
@@ -173,9 +177,10 @@ sealed interface GuideAction {
                 if (has("yes", "more", "keep going", "continue", "longer")) return Extend(5)
             }
             return when {
-                has("stop", "end", "enough", "finish\\w*", "done", "quit") -> Stop
+                has("stop", "end", "enough", "finish\\w*", "done", "quit", "turn (?:it )?off", "switch (?:it )?off", "red") -> Stop
                 has("pause", "break", "rest", "wait", "hold on") -> Pause
                 has("too much", "too strong", "too intense", "too hard", "back off", "ease off", "calm down") -> Less(1)
+                refusesMore(s) -> if (s.trim().endsWith("no more")) Stop else Keep
                 has("continue", "resume", "go on", "again", "back") -> Resume(gentler = has("gentl\\w*", "soft\\w*", "less", "lower"))
                 askId == "start" && has("gentl\\w*", "soft\\w*", "light\\w*", "low", "easy", "calm") -> Start(2)
                 askId == "start" && has("medium", "middle", "moderate", "normal") -> Start(5)
@@ -309,9 +314,9 @@ class GuideSession(
 
     /** Opens the conversation. Nothing plays until the start is agreed. */
     fun begin(): Turn {
-        val s = style ?: return turn(say = "Hi! I'll guide this session. Answer by tapping, or type your own.", ask = LENGTH, plan = null, checkInAt = null)
+        val s = style ?: return turn(say = tr("Hi! I'll guide this session. Answer by tapping, or type your own."), ask = LENGTH, plan = null, checkInAt = null)
         if (s.tasks && !s.limits.noTasks && senses.isNotEmpty()) setTasks(GuideAction.Tasks(on = true, reward = s.taskReward))
-        val hello = words(GuideMoment.HELLO, "", s.callName?.let { ", $it" } ?: "") + " I'm ${s.persona.name}."
+        val hello = words(GuideMoment.HELLO, "", s.callName?.let { comma + it } ?: "") + tr(" I'm {0}.", s.persona.name)
         s.brief?.mood?.let { mood = it }
         return if (s.brief != null) propose(hello) else turn(hello, FEEL, null, null)
     }
@@ -324,23 +329,23 @@ class GuideSession(
         val understood = s.brief?.points(names).orEmpty()
         val say = listOfNotNull(
             before,
-            understood.takeIf { it.isNotEmpty() }?.joinToString("; ", "I understood: ", "."),
+            understood.takeIf { it.isNotEmpty() }?.let { tr("I understood: {0}.", it.joinToString(if (Lang.chinese) "；" else "; ")) },
             ideaText(idea),
-        ).joinToString(" ")
+        ).let(::sentences)
         analysis = GuideAnalysis(
-            noticed = listOfNotNull(mood?.let { "You feel ${it.label}" }, place?.let { "Place: ${it.name}" }, s.habits.sentences().firstOrNull()),
-            doing = "Waiting for your go",
-            why = if (s.brief != null) "This is your own plan" else if (mood != null) "It fits how you feel" else "It fits what you usually like",
+            noticed = listOfNotNull(mood?.let { tr("You feel {0}", it.label) }, place?.let { tr("Place: {0}", it.name) }, s.habits.sentences().firstOrNull()),
+            doing = tr("Waiting for your go"),
+            why = if (s.brief != null) tr("This is your own plan") else if (mood != null) tr("It fits how you feel") else tr("It fits what you usually like"),
         )
         return turn(say, PLAN, null, null)
     }
 
     private fun ideaText(o: GuideOpening): String {
-        val time = if (o.minutes == 0) "until you stop it" else Durations.short(o.minutes * 60)
+        val time = if (o.minutes == 0) tr("until you stop it") else Durations.short(o.minutes * 60)
         val how = GuidePlan(o.level, o.pattern, o.speed).describe(names)
-        val top = if (o.ceiling < Command.MODE_COUNT) ", never above ${names.mode(o.ceiling)}" else ""
-        val who = if (steersByItself()) "I'll change things along the way." else "I'll ask before I change anything."
-        return "My idea: $time, starting with $how$top. $who"
+        val top = if (o.ceiling < Command.MODE_COUNT) tr(", never above {0}", names.mode(o.ceiling)) else ""
+        val who = if (steersByItself()) tr("I'll change things along the way.") else tr("I'll ask before I change anything.")
+        return tr("My idea: {0}, starting with {1}{2}. {3}", time, how, top, who)
     }
 
     private fun steersByItself() = style?.let { !it.limits.ask && (it.brief?.steers ?: it.persona.steers) } == true
@@ -366,7 +371,7 @@ class GuideSession(
                 val after = if (action.steps < 0) before.softer() else before.stronger(ceiling)
                 opening = after
                 if (after == before) {
-                    turn(if (action.steps > 0) words(GuideMoment.LIMIT, "That is the limit.", names.mode(ceiling)) else "This is as soft as it gets.", PLAN, null, null)
+                    turn(if (action.steps > 0) words(GuideMoment.LIMIT, tr("That is the limit."), names.mode(ceiling)) else tr("This is as soft as it gets."), PLAN, null, null)
                 } else {
                     turn(ideaText(after), PLAN, null, null)
                 }
@@ -396,16 +401,16 @@ class GuideSession(
                 lastRiseMs = nowMs
                 interval = FIRST_CHECK_MS
                 val first = GuidePlan(idea.level, idea.pattern, idea.speed, ceiling)
-                explain(first, "that is what we agreed on", nowMs)
-                turn(words(GuideMoment.START, "Starting.", first.describe(names)), null, first, nowMs + interval)
+                explain(first, tr("that is what we agreed on"), nowMs)
+                turn(words(GuideMoment.START, tr("Starting."), first.describe(names)), null, first, nowMs + interval)
             }
-            GuideAction.Choose -> turn("Okay, you choose.", LENGTH, null, null)
+            GuideAction.Choose -> turn(tr("Okay, you choose."), LENGTH, null, null)
             else -> null
         }
     }
 
     private fun placeAsk(places: List<PlaceMode>) =
-        Ask("place", "And where are you?", places.map { AskOption(it.name, "place:${it.id}") } + AskOption("Skip", "place:skip"))
+        Ask("place", tr("And where are you?"), places.map { AskOption(it.name, "place:${it.id}") } + AskOption(tr("Skip"), "place:skip"))
 
     /** Any sign that the person is there: a tap, a word, a nod, a look at the phone. */
     fun sign(nowMs: Long) {
@@ -428,10 +433,10 @@ class GuideSession(
             interval = AFTER_CHANGE_MS
             moodAskedMs = nowMs
             val next = p.copy(level = level, speed = GuideSpeed.SLOW)
-            explain(next, "it was too much", nowMs, guess)
-            return turn(words(GuideMoment.TOO_MUCH, "Easing off.", names.mode(level)), BETTER, next, nowMs + interval)
+            explain(next, tr("it was too much"), nowMs, guess)
+            return turn(words(GuideMoment.TOO_MUCH, tr("Easing off."), names.mode(level)), BETTER, next, nowMs + interval)
         }
-        explain(p, "I keep an eye on how you feel", nowMs, guess)
+        explain(p, tr("I keep an eye on how you feel"), nowMs, guess)
         if (p.paused || pending != null || task != null || nowMs - moodAskedMs < MOOD_EVERY_MS) return null
         moodAskedMs = nowMs
         val (moment, ask) = when (guess.mood) {
@@ -450,14 +455,14 @@ class GuideSession(
         analysis = GuideAnalysis(
             noticed = listOfNotNull(
                 (guess?.mood ?: mood?.takeIf { nowMs - moodAtMs < MOOD_FADES_MS })?.let { m ->
-                    "You seem ${m.label}" + (guess?.clues?.takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")") { it.label } ?: "")
+                    tr("You seem {0}", m.label) + (guess?.clues?.takeIf { it.isNotEmpty() }?.let { c -> tr(" ({0})", c.joinToString(comma) { it.label }) } ?: "")
                 },
-                seen?.describe()?.replaceFirstChar { it.titlecase(Locale.ROOT) },
-                place?.takeIf { it.id != PlaceMode.HOME.id }?.let { "Place: ${it.name}" },
-                if (length > 0) "${Durations.short((elapsedMs(nowMs) / 60_000).toInt() * 60)} of ${Durations.short((length / 1000).toInt())} done" else null,
+                seen?.describe()?.let(::capital),
+                place?.takeIf { it.id != PlaceMode.HOME.id }?.let { tr("Place: {0}", it.name) },
+                if (length > 0) tr("{0} of {1} done", Durations.short((elapsedMs(nowMs) / 60_000).toInt() * 60), Durations.short((length / 1000).toInt())) else null,
             ),
-            doing = doing.describe(names) + if (ceiling < Command.MODE_COUNT) ", at most ${names.mode(ceiling)}" else "",
-            why = why.replaceFirstChar { it.titlecase(Locale.ROOT) },
+            doing = doing.describe(names) + if (ceiling < Command.MODE_COUNT) tr(", at most {0}", names.mode(ceiling)) else "",
+            why = capital(why),
         )
     }
 
@@ -491,7 +496,7 @@ class GuideSession(
         val action = GuideAction.fromText(text, pending?.id)
         if (action == null) {
             if (!recorded) transcript += GuideLine(false, text)
-            return turn(say = "Sorry, I didn't catch that. Tap an answer or try other words.", ask = pending, plan = null, checkInAt = null)
+            return turn(say = tr("Sorry, I didn't catch that. Tap an answer or try other words."), ask = pending, plan = null, checkInAt = null)
         }
         return act(action, if (recorded) null else text, nowMs)
     }
@@ -503,7 +508,7 @@ class GuideSession(
     fun read(option: AskOption): GuideAction? =
         option.code?.let { GuideAction.fromCode(it) }
             ?: GuideAction.fromText(option.label, pending?.id)
-            ?: GuideAction.More(1).takeIf { YES.containsMatchIn(option.label) && pending?.let { q -> OFFERS_MORE.containsMatchIn(q.text) } == true }
+            ?: GuideAction.More(1).takeIf { YES.containsMatchIn(Hears.english(option.label)) && pending?.let(::offersMore) == true }
 
     /**
      * A nod or a shake of the head (or a spoken yes/no) as an answer to the question on
@@ -512,8 +517,8 @@ class GuideSession(
     fun yesNo(yes: Boolean): AskOption? {
         val ask = pending ?: return if (plan == null || plan?.paused == true) null else if (yes) AskOption("👍", "keep") else AskOption("👎", "less")
         if (ask.id == "ai") {
-            if (yes) return AskOption("Yes", if (OFFERS_MORE.containsMatchIn(ask.text)) "more" else null)
-            return AskOption("No", if (OFFERS_MORE.containsMatchIn(ask.text)) "keep" else null)
+            if (yes) return AskOption(tr("Yes"), if (offersMore(ask)) "more" else null)
+            return AskOption(tr("No"), if (offersMore(ask)) "keep" else null)
         }
         val code = when (ask.id) {
             "how" -> if (yes) "keep" else "less"
@@ -527,6 +532,8 @@ class GuideSession(
         } ?: return null
         return ask.options.firstOrNull { it.code == code }
     }
+
+    private fun offersMore(ask: Ask) = OFFERS_MORE.containsMatchIn(Hears.english(ask.text))
 
     /** Records an answer that the model will respond to; the question is cleared. */
     fun note(said: String) {
@@ -550,7 +557,7 @@ class GuideSession(
                 is GuideAction.Length -> {
                     agree(action.minutes)
                     turn(
-                        say = if (action.minutes == 0) "Until you stop it, then." else "${Durations.short(action.minutes * 60)} it is.",
+                        say = if (action.minutes == 0) tr("Until you stop it, then.") else tr("{0} it is.", Durations.short(action.minutes * 60)),
                         ask = if (senses.isEmpty() || style != null) START else TASKS,
                         plan = null,
                         checkInAt = null,
@@ -558,7 +565,7 @@ class GuideSession(
                 }
                 is GuideAction.Tasks -> {
                     setTasks(action)
-                    turn(say = if (action.on) "Good, I'll have some for you." else "No tasks, then.", ask = START, plan = null, checkInAt = null)
+                    turn(say = if (action.on) tr("Good, I'll have some for you.") else tr("No tasks, then."), ask = START, plan = null, checkInAt = null)
                 }
                 is GuideAction.Start, is GuideAction.Level, GuideAction.Surprise -> {
                     if (lengthMs == null) agree(0)
@@ -581,10 +588,10 @@ class GuideSession(
                         val idea = GuideOpening(fitted.level, fitted.pattern, fitted.speed, ((lengthMs ?: 0L) / 60_000).toInt(), ceiling, if (start.surprise) Arc.SURPRISE else Arc.BUILD)
                         steering = Steering(idea, style?.let(GuideOpening::avoided).orEmpty(), random)
                     }
-                    explain(fitted, "you chose it", nowMs)
-                    turn(say = words(GuideMoment.START, "Starting with ${fitted.describe(names)}.", fitted.describe(names)), ask = null, plan = fitted, checkInAt = nowMs + interval)
+                    explain(fitted, tr("you chose it"), nowMs)
+                    turn(say = words(GuideMoment.START, tr("Starting with {0}.", fitted.describe(names)), fitted.describe(names)), ask = null, plan = fitted, checkInAt = nowMs + interval)
                 }
-                GuideAction.Stop -> finish("Okay, nothing started.")
+                GuideAction.Stop -> finish(tr("Okay, nothing started."))
                 else -> turn(
                     say = null,
                     ask = if (askId == "tasks") TASKS else if (askId == "feel") FEEL else if (askId == "plan") PLAN else if (askId == "start" || lengthMs != null) START else LENGTH,
@@ -604,52 +611,52 @@ class GuideSession(
                 if (level <= p.level && ceiling < Command.MODE_COUNT) {
                     atLimit(p.level + 1, nowMs)
                 } else if (level == p.level) {
-                    turn("This is the strongest (${names.mode(level)}).", null, null, nowMs + interval)
+                    turn(tr("This is the strongest ({0}).", names.mode(level)), null, null, nowMs + interval)
                 } else {
                     interval = AFTER_CHANGE_MS
                     lastRiseMs = nowMs
-                    explain(p.copy(level = level), "you asked for more", nowMs)
-                    turn(words(GuideMoment.UP, "A little more: ${names.mode(level)}.", names.mode(level)), null, p.copy(level = level), nowMs + interval)
+                    explain(p.copy(level = level), tr("you asked for more"), nowMs)
+                    turn(words(GuideMoment.UP, tr("A little more: {0}.", names.mode(level)), names.mode(level)), null, p.copy(level = level), nowMs + interval)
                 }
             }
             is GuideAction.Less -> {
                 happyStreak = 0
-                if (p.paused) return turn("It's paused.", READY, null, null)
+                if (p.paused) return turn(tr("It's paused."), READY, null, null)
                 val level = (p.level - action.steps).coerceAtLeast(1)
                 if (level == p.level) {
-                    turn("This is the gentlest. Pause instead?", GENTLEST, null, null)
+                    turn(tr("This is the gentlest. Pause instead?"), GENTLEST, null, null)
                 } else {
                     interval = AFTER_CHANGE_MS
-                    explain(p.copy(level = level), "you asked for less", nowMs)
-                    turn(words(GuideMoment.DOWN, "Easing off: ${names.mode(level)}.", names.mode(level)), null, p.copy(level = level), nowMs + interval)
+                    explain(p.copy(level = level), tr("you asked for less"), nowMs)
+                    turn(words(GuideMoment.DOWN, tr("Easing off: {0}.", names.mode(level)), names.mode(level)), null, p.copy(level = level), nowMs + interval)
                 }
             }
             GuideAction.Keep -> {
                 happyStreak++
                 interval = (interval * 3 / 2).coerceAtMost(MAX_CHECK_MS)
-                turn(words(GuideMoment.KEEP, if (happyStreak > 1) "Good, staying here." else "Great, I'll keep it like this."), null, null, nowMs + interval)
+                turn(words(GuideMoment.KEEP, if (happyStreak > 1) tr("Good, staying here.") else tr("Great, I'll keep it like this.")), null, null, nowMs + interval)
             }
             is GuideAction.Tasks -> {
                 setTasks(action)
-                turn(if (action.on) "I'll give you tasks now and then." else "Okay, no more tasks.", null, null, nowMs + interval)
+                turn(if (action.on) tr("I'll give you tasks now and then.") else tr("Okay, no more tasks."), null, null, nowMs + interval)
             }
             GuideAction.SkipTask -> {
                 val had = task != null
                 endTask()
-                turn(if (had) "Skipped. No problem." else null, null, null, nowMs + interval)
+                turn(if (had) tr("Skipped. No problem.") else null, null, null, nowMs + interval)
             }
             GuideAction.Pause -> {
                 endTask()
                 if (!p.paused) resumeLevel = p.level
-                turn(words(GuideMoment.PAUSE, "Paused."), READY, GuidePlan(0), null)
+                turn(words(GuideMoment.PAUSE, tr("Paused.")), READY, GuidePlan(0), null)
             }
             is GuideAction.Resume -> {
                 val level = if (action.gentler) (resumeLevel - 2).coerceAtLeast(1) else resumeLevel
                 val next = if (p.paused) GuidePlan(level) else p
                 interval = AFTER_CHANGE_MS
-                turn(words(GuideMoment.BACK, "Back to ${next.describe(names)}.", next.describe(names)), null, next, nowMs + interval)
+                turn(words(GuideMoment.BACK, tr("Back to {0}.", next.describe(names)), next.describe(names)), null, next, nowMs + interval)
             }
-            GuideAction.Stop -> finish(words(GuideMoment.END, "Ending now. Thanks!"))
+            GuideAction.Stop -> finish(words(GuideMoment.END, tr("Ending now. Thanks!")))
             GuideAction.Surprise -> {
                 happyStreak = 0
                 val base = if (p.paused) resumeLevel else p.level
@@ -659,20 +666,20 @@ class GuideSession(
                 val level = (base + random.nextInt(-1, 2)).coerceIn(1, ceiling)
                 val next = GuidePlan(level, pattern, GuideSpeed.entries.random(random))
                 interval = AFTER_CHANGE_MS
-                explain(next, "you wanted a change", nowMs)
-                turn(words(GuideMoment.CHANGE, "Let's try ${next.describe(names)}.", next.describe(names)), null, next, nowMs + interval)
+                explain(next, tr("you wanted a change"), nowMs)
+                turn(words(GuideMoment.CHANGE, tr("Let's try {0}.", next.describe(names)), next.describe(names)), null, next, nowMs + interval)
             }
             is GuideAction.Level -> {
                 happyStreak = 0
                 interval = AFTER_CHANGE_MS
                 if (action.level > ceiling) return atLimit(action.level, nowMs)
                 val next = p.copy(level = action.level)
-                turn("${names.mode(action.level)} it is.", null, next, nowMs + interval)
+                turn(tr("{0} it is.", names.mode(action.level)), null, next, nowMs + interval)
             }
             is GuideAction.Pattern -> {
                 val next = (if (p.paused) GuidePlan(resumeLevel) else p).copy(pattern = action.pattern)
                 interval = AFTER_CHANGE_MS
-                val say = if (action.pattern == GuidePattern.STEADY) "Holding steady at ${names.mode(next.level)}." else "Switching to ${next.describe(names)}."
+                val say = if (action.pattern == GuidePattern.STEADY) tr("Holding steady at {0}.", names.mode(next.level)) else tr("Switching to {0}.", next.describe(names))
                 turn(say, null, next, nowMs + interval)
             }
             GuideAction.Faster, GuideAction.Slower -> {
@@ -681,24 +688,24 @@ class GuideSession(
                 if (p.pattern == GuidePattern.STEADY) {
                     // Speed only means something when it moves.
                     val next = p.copy(pattern = GuidePattern.WAVES, speed = speed)
-                    turn("Adding some movement: ${next.describe(names)}.", null, next, nowMs + AFTER_CHANGE_MS)
+                    turn(tr("Adding some movement: {0}.", next.describe(names)), null, next, nowMs + AFTER_CHANGE_MS)
                 } else if (speed == p.speed) {
-                    turn(if (faster) "That's already the fastest." else "That's already the slowest.", null, null, nowMs + interval)
+                    turn(if (faster) tr("That's already the fastest.") else tr("That's already the slowest."), null, null, nowMs + interval)
                 } else {
-                    turn(if (faster) "A bit faster." else "A bit slower.", null, p.copy(speed = speed), nowMs + AFTER_CHANGE_MS)
+                    turn(if (faster) tr("A bit faster.") else tr("A bit slower."), null, p.copy(speed = speed), nowMs + AFTER_CHANGE_MS)
                 }
             }
             is GuideAction.Length -> {
                 agree(action.minutes)
                 endAsked = false
-                turn(if (action.minutes == 0) "No time limit, then." else "Okay, ${Durations.short(action.minutes * 60)} in total.", null, null, nowMs + interval)
+                turn(if (action.minutes == 0) tr("No time limit, then.") else tr("Okay, {0} in total.", Durations.short(action.minutes * 60)), null, null, nowMs + interval)
             }
             is GuideAction.Extend -> {
                 val elapsed = elapsedMs(nowMs)
                 agree(action.minutes, elapsed)
                 endAsked = false
                 val next = if (askId == "end" && resumeLevel > 0) p.copy(level = resumeLevel) else null
-                turn("${Durations.short(action.minutes * 60)} more.", null, next, nowMs + interval)
+                turn(tr("{0} more.", Durations.short(action.minutes * 60)), null, next, nowMs + interval)
             }
             is GuideAction.Start -> act(GuideAction.Level(action.level), null, nowMs)
             is GuideAction.Limit -> {
@@ -706,7 +713,7 @@ class GuideSession(
                 interval = AFTER_CHANGE_MS
                 val next = if (p.paused || action.level <= p.level) null else p.copy(level = p.level + 1)
                 if (next != null) lastRiseMs = nowMs
-                turn("Okay, up to ${names.mode(action.level)} from now on.", null, next, nowMs + interval)
+                turn(tr("Okay, up to {0} from now on.", names.mode(action.level)), null, next, nowMs + interval)
             }
             is GuideAction.Feel -> {
                 action.mood?.let { feel(MoodGuess(it, sure = true, listOf(MoodClue.WORDS)), nowMs) } ?: turn(null, null, null, nowMs + interval)
@@ -718,8 +725,8 @@ class GuideSession(
     /** The person wants more than they agreed to: their own limit only moves if they say so. */
     private fun atLimit(wanted: Int, nowMs: Long): Turn {
         val to = wanted.coerceAtMost(Command.MODE_COUNT)
-        val ask = Ask("limit", "Raise your limit?", listOf(AskOption("Yes, up to ${names.mode(to)}", "limit:$to"), AskOption("Stay below", "keep")), allowOther = false)
-        return turn(words(GuideMoment.LIMIT, "Your limit is ${names.mode(ceiling)}.", names.mode(ceiling)), ask, null, nowMs + interval)
+        val ask = Ask("limit", tr("Raise your limit?"), listOf(AskOption(tr("Yes, up to {0}", names.mode(to)), "limit:$to"), AskOption(tr("Stay below"), "keep")), allowOther = false)
+        return turn(words(GuideMoment.LIMIT, tr("Your limit is {0}.", names.mode(ceiling)), names.mode(ceiling)), ask, null, nowMs + interval)
     }
 
     private fun fit(p: GuidePlan) = p.copy(level = p.level.coerceAtMost(ceiling), max = ceiling)
@@ -734,9 +741,9 @@ class GuideSession(
                 endAsked = true
                 resumeLevel = p.level
                 val eased = if (p.paused) null else GuidePlan((p.level - 2).coerceAtLeast(1))
-                return turn("That's the ${Durations.short((length / 1000).toInt())} we agreed. Easing off.", END, eased, nowMs + END_WAIT_MS)
+                return turn(tr("That's the {0} we agreed. Easing off.", Durations.short((length / 1000).toInt())), END, eased, nowMs + END_WAIT_MS)
             }
-            return finish("No answer, so I'm ending here. Thanks!")
+            return finish(tr("No answer, so I'm ending here. Thanks!"))
         }
         if (p.paused) return turn(null, pending ?: READY, null, null)
         if (pending != null) {
@@ -747,16 +754,16 @@ class GuideSession(
                     pending = null
                     return steer(p, nowMs) ?: turn(null, null, null, nowMs + STEER_EVERY_MS)
                 }
-                if (pending !== HERE) return turn(words(GuideMoment.STILL_THERE, ""), HERE, null, nowMs + interval)
+                if (pending?.id != HERE.id) return turn(words(GuideMoment.STILL_THERE, ""), HERE, null, nowMs + interval)
                 // Nobody there: go easy, and look again now and then.
                 val again = minOf(timeLeftCheck(nowMs) ?: Long.MAX_VALUE, nowMs + RISE_EVERY_MS)
                 if (p.level <= EASY) return turn(null, HERE, null, again)
                 val next = GuidePlan(EASY, GuidePattern.STEADY, GuideSpeed.SLOW)
-                explain(next, "I have not heard from you", nowMs)
-                return turn("I'll go easy until I hear from you.", HERE, next, again)
+                explain(next, tr("I have not heard from you"), nowMs)
+                return turn(tr("I'll go easy until I hear from you."), HERE, next, again)
             }
             if (unanswered >= 2) {
-                return turn("I'll keep it like this. Tap whenever you like.", pending, null, timeLeftCheck(nowMs))
+                return turn(tr("I'll keep it like this. Tap whenever you like."), pending, null, timeLeftCheck(nowMs))
             }
             return turn(null, pending, null, nowMs + interval)
         }
@@ -768,7 +775,7 @@ class GuideSession(
                 task = next
                 previousTask = next.kind
                 tasksGiven++
-                return turn("Here's a task: ${next.text.replaceFirstChar { it.lowercase(Locale.ROOT) }}.", null, null, timeLeftCheck(nowMs)).copy(task = next)
+                return turn(tr("Here's a task: {0}.", next.text.replaceFirstChar { it.lowercase(Locale.ROOT) }), null, null, timeLeftCheck(nowMs)).copy(task = next)
             }
         }
         if (steering != null) {
@@ -794,16 +801,16 @@ class GuideSession(
         endTask()
         val p = plan
         if (!done || p == null) {
-            return turn(words(GuideMoment.TASK_MISSED, "That's okay, that one was hard."), pending, null, nowMs + interval)
+            return turn(words(GuideMoment.TASK_MISSED, tr("That's okay, that one was hard.")), pending, null, nowMs + interval)
         }
         tasksDone++
         lastSignMs = nowMs
         val level = p.level + 1
         if (taskReward && !p.paused && level <= ceiling) {
             interval = AFTER_CHANGE_MS
-            return turn("You did it: ${Durations.short(finished.seconds)}! Going up to ${names.mode(level)}.", null, p.copy(level = level), nowMs + interval)
+            return turn(tr("You did it: {0}! Going up to {1}.", Durations.short(finished.seconds), names.mode(level)), null, p.copy(level = level), nowMs + interval)
         }
-        return turn(words(GuideMoment.TASK_DONE, "You did it: ${Durations.short(finished.seconds)}!", Durations.short(finished.seconds)), pending, null, nowMs + interval)
+        return turn(words(GuideMoment.TASK_DONE, tr("You did it: {0}!", Durations.short(finished.seconds)), Durations.short(finished.seconds)), pending, null, nowMs + interval)
     }
 
     /** The agreed length, which a rule may cap; 0 = until stopped. */
@@ -860,7 +867,7 @@ class GuideSession(
             val candidate = GuidePlan(level, reply.pattern?.takeIf { it !in avoid } ?: p.pattern, reply.speed ?: p.speed, ceiling)
             if (candidate != p) {
                 if (level > p.level) lastRiseMs = nowMs
-                explain(candidate, if (checkIn) "I felt like a change" else "it answers what you said", nowMs)
+                explain(candidate, if (checkIn) tr("I felt like a change") else tr("it answers what you said"), nowMs)
                 if (level == 0 && !p.paused) resumeLevel = p.level
                 next = candidate
             }
@@ -870,7 +877,7 @@ class GuideSession(
             if (options.size >= 2) Ask("ai", q, options) else null
         }
         if (next != null) interval = AFTER_CHANGE_MS
-        if (next?.paused == true && ask == null) return turn(reply.say ?: "Paused.", READY, next, null)
+        if (next?.paused == true && ask == null) return turn(reply.say ?: tr("Paused."), READY, next, null)
         return turn(reply.say, ask, next, if ((next ?: p).paused) null else nowMs + interval)
     }
 
@@ -898,15 +905,15 @@ class GuideSession(
         elapsedSeconds = (elapsedMs(nowMs) / 1000).toInt(),
         lengthSeconds = lengthMs?.let { (it / 1000).toInt() } ?: 0,
         recent = transcript.takeLast(6),
-        senses = seen?.describe(),
-        task = task?.text,
+        senses = Lang.english { seen?.describe() },
+        task = Lang.english { task?.text },
         persona = style?.persona?.prompt(),
-        about = style?.let { AboutPerson.prompt(it.notes, it.habits) },
+        about = style?.let { Lang.english { AboutPerson.prompt(it.notes, it.habits) } },
         wishes = style?.brief?.words,
-        mood = mood?.takeIf { style != null && (moodAtMs == 0L || nowMs - moodAtMs < MOOD_FADES_MS) }?.label,
+        mood = mood?.takeIf { style != null && (moodAtMs == 0L || nowMs - moodAtMs < MOOD_FADES_MS) }?.labelEn,
         ceiling = ceiling,
         steers = steering != null,
-        skills = style?.let { s -> SkillPicker.pick(s.skills, (transcript.filter { !it.fromGuide }.takeLast(4).map { it.text } + listOfNotNull(s.brief?.words, mood?.label)).joinToString(" ")) }.orEmpty(),
+        skills = style?.let { s -> SkillPicker.pick(s.skills, (transcript.filter { !it.fromGuide }.takeLast(4).map { it.text } + listOfNotNull(s.brief?.words, mood?.labelEn)).joinToString(" ")) }.orEmpty(),
         rules = style?.rules.orEmpty(),
     )
 
@@ -943,40 +950,40 @@ class GuideSession(
 
         private fun opts(vararg pairs: Pair<String, String>) = pairs.map { AskOption(it.first, it.second) }
 
-        val LENGTH = Ask("length", "How long shall we go?", opts("10 min" to "len:10", "20 min" to "len:20", "30 min" to "len:30", "Until I stop" to "len:0"))
-        val START = Ask("start", "How would you like to start?", opts("Gentle" to "start:gentle", "Medium" to "start:medium", "Strong" to "start:strong", "Surprise me" to "start:surprise"))
-        val FEEL = Ask(
-            "feel", "How are you feeling right now?",
-            opts("Excited" to "feel:EXCITED", "Relaxed" to "feel:RELAXED", "Bored" to "feel:BORED", "Tired" to "feel:TIRED", "Stressed" to "feel:STRESSED", "Just start" to "feel:skip"),
+        val LENGTH get() = Ask("length", tr("How long shall we go?"), opts(tr("10 min") to "len:10", tr("20 min") to "len:20", tr("30 min") to "len:30", tr("Until I stop") to "len:0"))
+        val START get() = Ask("start", tr("How would you like to start?"), opts(tr("Gentle") to "start:gentle", tr("Medium") to "start:medium", tr("Strong") to "start:strong", tr("Surprise me") to "start:surprise"))
+        val FEEL get() = Ask(
+            "feel", tr("How are you feeling right now?"),
+            opts(tr("Excited") to "feel:EXCITED", tr("Relaxed") to "feel:RELAXED", tr("Bored") to "feel:BORED", tr("Tired") to "feel:TIRED", tr("Stressed") to "feel:STRESSED", tr("Just start") to "feel:skip"),
         )
-        val PLAN = Ask("plan", "Shall we?", opts("Let's go" to "plan:go", "Softer" to "plan:softer", "Stronger" to "plan:stronger", "I'll choose" to "plan:choose"))
-        private val BORED_ASK = Ask("bored", "What would help?", opts("Change it up" to "surprise", "A bit stronger" to "more", "Faster" to "faster", "I'm fine" to "keep"))
-        private val TENSE_ASK = Ask("tense", "What feels right?", opts("Softer" to "less", "Slower" to "slower", "Pause" to "pause", "I'm fine" to "keep"))
-        private val TIRED_ASK = Ask("tired", "What would you like?", opts("Slow down" to "slower", "Softer" to "less", "Finish" to "end", "Keep going" to "keep"))
-        private val BETTER = Ask("better", "Is this better?", opts("Yes, better" to "keep", "Still too much" to "less:2", "Pause" to "pause", "Stop" to "stop"))
-        private val HERE = Ask("here", "All good?", opts("I'm here" to "keep", "Softer" to "less", "Pause" to "pause", "Stop" to "stop"))
-        private val REACTIONS = mapOf(
-            Mood.EXCITED to "Excited? I like that!",
-            Mood.HAPPY to "Lovely, let's keep that feeling.",
-            Mood.RELAXED to "Nice. Let's keep it that way.",
-            Mood.BORED to "Bored? We can change that.",
-            Mood.TIRED to "Tired, got it. Then we take it slow.",
-            Mood.STRESSED to "Stressed, got it. Let's get that off your shoulders.",
-            Mood.TOO_MUCH to "That sounds like a lot. Very gentle, then.",
+        val PLAN get() = Ask("plan", tr("Shall we?"), opts(tr("Let's go") to "plan:go", tr("Softer") to "plan:softer", tr("Stronger") to "plan:stronger", tr("I'll choose") to "plan:choose"))
+        private val BORED_ASK get() = Ask("bored", tr("What would help?"), opts(tr("Change it up") to "surprise", tr("A bit stronger") to "more", tr("Faster") to "faster", tr("I'm fine") to "keep"))
+        private val TENSE_ASK get() = Ask("tense", tr("What feels right?"), opts(tr("Softer") to "less", tr("Slower") to "slower", tr("Pause") to "pause", tr("I'm fine") to "keep"))
+        private val TIRED_ASK get() = Ask("tired", tr("What would you like?"), opts(tr("Slow down") to "slower", tr("Softer") to "less", tr("Finish") to "end", tr("Keep going") to "keep"))
+        private val BETTER get() = Ask("better", tr("Is this better?"), opts(tr("Yes, better") to "keep", tr("Still too much") to "less:2", tr("Pause") to "pause", tr("Stop") to "stop"))
+        private val HERE get() = Ask("here", tr("All good?"), opts(tr("I'm here") to "keep", tr("Softer") to "less", tr("Pause") to "pause", tr("Stop") to "stop"))
+        private val REACTIONS get() = mapOf(
+            Mood.EXCITED to tr("Excited? I like that!"),
+            Mood.HAPPY to tr("Lovely, let's keep that feeling."),
+            Mood.RELAXED to tr("Nice. Let's keep it that way."),
+            Mood.BORED to tr("Bored? We can change that."),
+            Mood.TIRED to tr("Tired, got it. Then we take it slow."),
+            Mood.STRESSED to tr("Stressed, got it. Let's get that off your shoulders."),
+            Mood.TOO_MUCH to tr("That sounds like a lot. Very gentle, then."),
         )
-        val HOW = Ask("how", "How is this?", opts("More" to "more", "Just right" to "keep", "Less" to "less", "Pause" to "pause"))
-        val READY_FOR_MORE = Ask("ready", "Ready for a little more?", opts("Yes, a bit more" to "more", "Stay here" to "keep", "Change it up" to "surprise"))
-        val MOVE = Ask("move", "Want it to move?", opts("Waves" to "pattern:waves", "Pulses" to "pattern:pulses", "Keep it steady" to "keep"))
-        val SPEED = Ask("speed", "Faster or slower changes?", opts("Faster" to "faster", "Just right" to "keep", "Slower" to "slower", "Steady" to "pattern:steady"))
-        val READY = Ask("paused", "Ready to continue?", opts("Continue" to "resume", "Gentler" to "resume:gentler", "Stop" to "stop"))
-        val GENTLEST = Ask("gentlest", "Pause, or stay at the gentlest?", opts("Pause" to "pause", "Stay here" to "keep", "Stop" to "stop"))
-        val TASKS = Ask(
-            "tasks", "Want me to give you tasks?",
-            opts("Yes, and go up when I finish one" to "tasks:up", "Yes, just tasks" to "tasks:on", "No tasks" to "tasks:off"),
+        val HOW get() = Ask("how", tr("How is this?"), opts(tr("More") to "more", tr("Just right") to "keep", tr("Less") to "less", tr("Pause") to "pause"))
+        val READY_FOR_MORE get() = Ask("ready", tr("Ready for a little more?"), opts(tr("Yes, a bit more") to "more", tr("Stay here") to "keep", tr("Change it up") to "surprise"))
+        val MOVE get() = Ask("move", tr("Want it to move?"), opts(tr("Waves") to "pattern:waves", tr("Pulses") to "pattern:pulses", tr("Keep it steady") to "keep"))
+        val SPEED get() = Ask("speed", tr("Faster or slower changes?"), opts(tr("Faster") to "faster", tr("Just right") to "keep", tr("Slower") to "slower", tr("Steady") to "pattern:steady"))
+        val READY get() = Ask("paused", tr("Ready to continue?"), opts(tr("Continue") to "resume", tr("Gentler") to "resume:gentler", tr("Stop") to "stop"))
+        val GENTLEST get() = Ask("gentlest", tr("Pause, or stay at the gentlest?"), opts(tr("Pause") to "pause", tr("Stay here") to "keep", tr("Stop") to "stop"))
+        val TASKS get() = Ask(
+            "tasks", tr("Want me to give you tasks?"),
+            opts(tr("Yes, and go up when I finish one") to "tasks:up", tr("Yes, just tasks") to "tasks:on", tr("No tasks") to "tasks:off"),
         )
         private val YES = Regex("(?i)\\b(yes|yeah|yep|sure|okay|ok|please|go on|do it)\\b")
         private val OFFERS_MORE = Regex("(?i)\\b(more|stronger|higher|up|increase|intense|harder|further)\\b")
-        val END = Ask("end", "Keep going?", opts("5 more min" to "extend:5", "10 more min" to "extend:10", "End now" to "end"))
+        val END get() = Ask("end", tr("Keep going?"), opts(tr("5 more min") to "extend:5", tr("10 more min") to "extend:10", tr("End now") to "end"))
     }
 }
 
@@ -1015,6 +1022,11 @@ object GuidePrompt {
 
     /** [event] says what just happened, e.g. the answer. [short] keeps it small, for models with little room. */
     fun build(state: State, event: String, short: Boolean = false): String = buildString {
+        val language = Lang.answerIn
+        Lang.english { write(state, event, short, language) }
+    }
+
+    private fun StringBuilder.write(state: State, event: String, short: Boolean, language: String?) {
         val room = if (short) 220 else 700
         appendLine("You are a friendly guide running a live session on a remote with levels 1 (gentlest) to 9 (strongest); level 0 pauses.")
         appendLine("Patterns: steady (one level), waves (rises and falls around the level), pulses (on and off).")
@@ -1041,6 +1053,7 @@ object GuidePrompt {
             for (line in state.recent.takeLast(if (short) 3 else 6)) appendLine((if (line.fromGuide) "Guide: " else "Person: ") + line.text.replace('\n', ' '))
         }
         appendLine("What happened: ${event.replace('\n', ' ')}")
+        language?.let { appendLine("$it This is for SAY, ASK and OPTIONS.") }
         appendLine("Reply in exactly this format and nothing else:")
         appendLine("LEVEL: <0-9>")
         appendLine("PATTERN: <steady, waves or pulses>")
@@ -1078,12 +1091,12 @@ object GuidePrompt {
         if (listed.isNotEmpty() && fields["options"].isNullOrEmpty()) fields["options"] = listed.joinToString("|")
         if (fields.isEmpty()) return null
         val level = fields["level"]?.let { Regex("\\d").find(it)?.value?.toInt() }?.takeIf { it in 0..Command.MODE_COUNT }
-        val pattern = fields["pattern"]?.lowercase(Locale.ROOT)?.let { v -> GuidePattern.entries.firstOrNull { v.contains(it.label.trimEnd('s')) } }
-        val speed = fields["speed"]?.lowercase(Locale.ROOT)?.let { v -> GuideSpeed.entries.firstOrNull { v.contains(it.label) } }
+        val pattern = fields["pattern"]?.lowercase(Locale.ROOT)?.let { v -> GuidePattern.entries.firstOrNull { v.contains(it.labelEn.trimEnd('s')) } }
+        val speed = fields["speed"]?.lowercase(Locale.ROOT)?.let { v -> GuideSpeed.entries.firstOrNull { v.contains(it.labelEn) } }
         val say = fields["say"]?.let(::clean)?.take(MAX_SAY)?.ifEmpty { null }
         val ask = fields["ask"]?.let(::clean)?.take(MAX_ASK)?.ifEmpty { null }
         val options = fields["options"].orEmpty()
-            .split('|', '/', ';')
+            .split('|', '/', ';', '｜', '；')
             .map { clean(it).take(MAX_OPTION) }
             .filter { it.isNotEmpty() }
             .distinct()
@@ -1092,8 +1105,8 @@ object GuidePrompt {
         return Reply(level, pattern, speed, say, ask, if (options.size >= 2) options else emptyList())
     }
 
-    private val FIELD = Regex("(?i)^(level|pattern|speed|say|ask|options)\\s*[:=]\\s*(.*)$")
-    private val NUMBERED = Regex("(?i)^(?:answer|option)?\\s*\\d*\\s*[:.)]\\s*")
+    private val FIELD = Regex("(?i)^(level|pattern|speed|say|ask|options)\\s*[:=：]\\s*(.*)$")
+    private val NUMBERED = Regex("(?i)^(?:answer|option)?\\s*\\d*\\s*[:.)：、]\\s*")
 
     private fun clean(s: String) = s.trim().trim('"', '\'', '*', '`', '<', '>', '[', ']').replace(Regex("\\s+"), " ").trim()
 

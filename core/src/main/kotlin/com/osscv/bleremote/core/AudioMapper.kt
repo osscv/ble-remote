@@ -4,10 +4,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** How a video's or song's sound becomes levels. */
-enum class SoundStyle(val label: String, val help: String) {
+enum class SoundStyle(val labelEn: String, val helpEn: String) {
     LOUDNESS("Loudness", "Louder parts are stronger"),
     BEAT("Beat", "Kicks in on beats and sudden sounds"),
-    FLOW("Flow", "Slow, smooth changes with the mood"),
+    FLOW("Flow", "Slow, smooth changes with the mood");
+
+    val label: String get() = tr(labelEn)
+    val help: String get() = tr(helpEn)
 }
 
 /** Levels over time that play in sync with a file. */

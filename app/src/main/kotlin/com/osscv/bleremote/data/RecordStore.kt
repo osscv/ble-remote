@@ -35,6 +35,9 @@ class RecordStore private constructor(private val context: Context) :
         @Volatile
         private var instance: RecordStore? = null
 
+        /** After the language changed. */
+        fun translate() = instance?.translate() ?: Unit
+
         fun get(context: Context): RecordStore =
             instance ?: synchronized(this) { instance ?: RecordStore(context.applicationContext).also { instance = it } }
     }

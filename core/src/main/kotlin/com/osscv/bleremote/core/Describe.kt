@@ -17,20 +17,27 @@ object ProgramText {
     fun parse(text: String, names: ModeNames = ModeNames.DEFAULT, name: String? = null): ProgramSpec? {
         val clean = normalize(text, names)
         if (clean.isBlank()) return null
+        val most = SessionBrief.ceiling(clean)
+        val wish = SessionBrief.withoutCeiling(clean).trim()
+        if (wish.isEmpty()) return null
         val title = (name?.trim()?.takeIf { it.isNotEmpty() } ?: titleFrom(text)).take(ProgramSpec.MAX_NAME)
-        val spec = when (kindOf(clean)) {
-            Kind.RANDOM -> parseRandom(clean, title)
-            Kind.RAMP -> parseRamp(clean, title)
-            Kind.SEQUENCE -> parseSequence(clean, title)
+        val spec = when (kindOf(wish)) {
+            Kind.RANDOM -> parseRandom(wish, title)
+            Kind.RAMP -> parseRamp(wish, title)
+            Kind.SEQUENCE -> parseSequence(wish, title)
         }
-        return spec?.takeIf { it.validate() == null }
+        return spec?.takeIf { it.validate() == null }?.let { if (most != null) it.capped(most) else it }
     }
 
     /** A short title from the first words of [text], e.g. "Start gentle build". */
     fun titleFrom(text: String): String {
+        if (Hears.isChinese(text)) {
+            // There are no spaces to count words by: the first part of the sentence.
+            return text.trim().split(Regex("[，。,.;；!！?？\\n]")).first { it.isNotBlank() }.trim().take(14)
+        }
         val words = text.trim().replace(Regex("[^\\p{L}\\p{N} &'-]"), " ").split(Regex("\\s+")).filter { it.isNotBlank() }
         val title = words.take(4).joinToString(" ").take(30)
-        return title.replaceFirstChar { it.titlecase(Locale.ROOT) }.ifEmpty { "Described" }
+        return capital(title).ifEmpty { tr("Described") }
     }
 
     // --- Normalising ---
@@ -43,13 +50,7 @@ object ProgramText {
     )
 
     private fun normalize(text: String, names: ModeNames): String {
-        var s = " " + text.lowercase(Locale.ROOT) + " "
-        // Custom mode names first, longest first, so "Pulse" becomes "mode 3".
-        (1..Command.MODE_COUNT)
-            .map { it to names.mode(it).lowercase(Locale.ROOT) }
-            .filter { it.second != "mode ${it.first}" }
-            .sortedByDescending { it.second.length }
-            .forEach { (n, label) -> s = s.replace(Regex("(?<![\\p{L}])" + Regex.escape(label) + "(?![\\p{L}])"), " mode $n ") }
+        var s = names.toModes(text)
         for ((word, digit) in numberWords.entries.sortedByDescending { it.key.length }) {
             s = s.replace(Regex("\\b" + Regex.escape(word) + "\\b"), digit)
         }
@@ -105,7 +106,8 @@ object ProgramText {
     private fun parseSequence(s: String, title: String): ProgramSpec? {
         var repeat = 1
         val steps = mutableListOf<SeqStep>()
-        var lastSeconds = DEFAULT_STEP_SECONDS
+        val each = Regex("(${durationRegex.pattern})\\s*(?:each|per step)").find(s)?.let { durations(it.value).first() }
+        var lastSeconds = each ?: DEFAULT_STEP_SECONDS
         for (raw in s.removePrefix("sequence").removePrefix(":").split(",")) {
             var part = raw.trim()
             if (part.isEmpty()) continue
@@ -130,7 +132,7 @@ object ProgramText {
     }
 
     private val REPEAT_REGEX = Regex("\\b(?:repeat(?:ed)?\\s*(\\d+)(?:\\s*(?:x|times))?|(\\d+)\\s*(?:x|times))\\b")
-    private val LOOP_REGEX = Regex("\\b(repeat|loop|loops|forever|until stop|until stopped|on repeat|continuously|again and again)\\b")
+    private val LOOP_REGEX = Regex("\\b(repeat|loop|loops|forever|until stop|until stopped|on repeat|continuously|again and again|alternat\\w+|taking turns)\\b")
 
     /** 0 for "loop/forever", N for "repeat N / N times", null if there is no repeat. */
     private fun repeatOf(part: String): Int? {
@@ -172,7 +174,8 @@ object ProgramText {
         val step = when {
             perStep != null -> perStep
             total != null -> ceil(total.toDouble() / levels).toInt()
-            else -> durations(s).firstOrNull() ?: DEFAULT_RAMP_SECONDS
+            // "Slow waves, 20 min" is how long it lasts; "ramp 1 to 9, 30 s" is one step.
+            else -> durations(s).firstOrNull()?.let { if (it >= WHOLE_FROM_SECONDS) ceil(it.toDouble() / levels).toInt() else it } ?: DEFAULT_RAMP_SECONDS
         }.coerceIn(1, ProgramSpec.MAX_RAMP_STEP_SECONDS)
 
         val ending = when {
@@ -184,6 +187,9 @@ object ProgramText {
     }
 
     // --- Random ---
+
+    /** "from 3 to 5", "3-5", "between 3 and 5": all levels in between as well. */
+    private val RANGE = Regex("(?:mode |level )?\\b([1-9]) ?(?:to|-) ?(?:mode |level )?([1-9])\\b|\\bbetween (?:mode |level )?([1-9]) and (?:mode |level )?([1-9])\\b")
 
     private fun parseRandom(s: String, title: String): ProgramSpec? {
         var rest = s
@@ -215,12 +221,13 @@ object ProgramText {
             else -> Regex("\\b(?:for|over|lasting)\\s*(${durationRegex.pattern})").find(rest)?.let {
                 rest = rest.replace(it.value, " ")
                 ceil(durations(it.value).first() / 60.0).toInt()
-            } ?: 0
+            } ?: durations(rest).firstOrNull { it >= 60 }?.let { it / 60 } ?: 0
         }
 
         val noTime = withoutDurations(rest)
         val modes = when {
             noTime.contains(Regex("\\ball\\b")) -> (1..Command.MODE_COUNT).toList()
+            RANGE.containsMatchIn(noTime) -> RANGE.find(noTime)!!.groupValues.drop(1).filter { it.isNotEmpty() }.map { it.toInt() }.let { (a, b) -> (minOf(a, b)..maxOf(a, b)).toList() }
             modesIn(noTime).isNotEmpty() -> modesIn(noTime)
             noTime.contains(Regex("\\b(strong|high|intense)\\b")) -> (6..9).toList()
             noTime.contains(Regex("\\b(gentle|low|soft|light)\\b")) -> (1..4).toList()
@@ -238,6 +245,7 @@ object ProgramText {
     }
 
     private const val DEFAULT_STEP_SECONDS = 60
+    private const val WHOLE_FROM_SECONDS = 180
     private const val DEFAULT_RAMP_SECONDS = 30
     private const val DEFAULT_RANDOM_MIN = 10
     private const val DEFAULT_RANDOM_MAX = 60
@@ -249,7 +257,7 @@ object AssistantPrompt {
     /** The instruction sent to the model; it must answer in one of three one-line forms. */
     fun build(request: String, names: ModeNames = ModeNames.DEFAULT): String {
         val custom = (1..Command.MODE_COUNT)
-            .filter { names.mode(it) != "Mode $it" }
+            .filter { names.own(it) }
             .joinToString("; ") { "\"${names.mode(it)}\" is mode $it" }
         return buildString {
             appendLine("You write programs for a remote with 9 modes. Mode 1 is the gentlest, mode 9 the strongest.")

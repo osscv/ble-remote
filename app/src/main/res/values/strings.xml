@@ -498,11 +498,7 @@
     <string name="connect_on">Turn on</string>
     <string name="connect_off">Turn off</string>
     <string name="connect_rules">You stay in charge</string>
-    <string name="connect_rules_text">• Your STOP puts everyone on hold until you allow them again.
-• Nobody can go above the level you set.
-• Anyone can always stop.
-• On the same Wi-Fi the page is not encrypted, so use a Wi-Fi you trust.
-• Only let in people who want this as much as you do.</string>
+    <string name="connect_rules_text">• Your STOP puts everyone on hold until you allow them again.\n• Nobody can go above the level you set.\n• Anyone can always stop.\n• On the same Wi-Fi the page is not encrypted, so use a Wi-Fi you trust.\n• Only let in people who want this as much as you do.</string>
     <string name="connect_steps">Scan or open this address on the same Wi-Fi</string>
     <string name="connect_pin">PIN</string>
     <string name="connect_qr">QR code for the address</string>
@@ -1712,4 +1708,7 @@
     <string name="records_kind">Kind of place</string>
     <string name="records_way">Way</string>
     <string name="report_where">Where</string>
+    <string name="lang">en</string>
+    <string name="language">Language</string>
+    <string name="language_phone">Like the phone</string>
 </resources>

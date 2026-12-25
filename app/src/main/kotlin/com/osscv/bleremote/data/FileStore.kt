@@ -9,7 +9,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /** One value kept in a private file that is not part of the phone's backups. Main thread only. */
-open class FileStore<T>(context: Context, name: String, decode: (String?) -> T, private val encode: (T) -> String) {
+open class FileStore<T>(context: Context, name: String, private val decode: (String?) -> T, private val encode: (T) -> String) {
 
     private val file = File(context.applicationContext.noBackupFilesDir, name)
     private val mutable = MutableStateFlow(decode(runCatching { file.readText() }.getOrNull()))
@@ -30,6 +30,11 @@ open class FileStore<T>(context: Context, name: String, decode: (String?) -> T, 
                 }
             }
         }
+
+    /** Reads the value anew: names of built-in things follow the language. Nothing is written. */
+    fun translate() {
+        mutable.value = decode(encode(mutable.value))
+    }
 
     private companion object {
         val writer: ExecutorService = Executors.newSingleThreadExecutor()

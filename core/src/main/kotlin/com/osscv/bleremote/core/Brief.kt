@@ -3,11 +3,13 @@ package com.osscv.bleremote.core
 import java.util.Locale
 
 /** How strong it gets over the session. */
-enum class Arc(val label: String) {
+enum class Arc(val labelEn: String) {
     BUILD("builds up slowly"),
     STEADY("stays even"),
     WAVY("goes up and down"),
-    SURPRISE("full of surprises"),
+    SURPRISE("full of surprises");
+
+    val label: String get() = tr(labelEn)
 }
 
 /**
@@ -36,22 +38,22 @@ data class SessionBrief(
 
     /** What was understood, as short points to show back. */
     fun points(names: ModeNames = ModeNames.DEFAULT): List<String> = listOfNotNull(
-        minutes?.let { if (it == 0) "Until you stop it" else Durations.short(it * 60) },
-        startLevel?.let { "Starts with ${names.mode(it)}" },
-        maxLevel?.let { "Never above ${names.mode(it)}" },
-        arc?.label?.replaceFirstChar { it.titlecase(Locale.ROOT) },
-        pattern?.let { p -> p.label.replaceFirstChar { it.titlecase(Locale.ROOT) } + (speed?.let { ", ${it.label}" } ?: "") }
-            ?: speed?.let { "${it.label.replaceFirstChar { c -> c.titlecase(Locale.ROOT) }} changes" },
-        avoid.takeIf { it.isNotEmpty() }?.joinToString(prefix = "No ") { it.label },
-        tasks?.let { if (it) "With tasks" else "No tasks" },
-        steers?.let { if (it) "I decide what comes next" else "I ask before I change anything" },
+        minutes?.let { if (it == 0) tr("Until you stop it") else Durations.short(it * 60) },
+        startLevel?.let { tr("Starts with {0}", names.mode(it)) },
+        maxLevel?.let { tr("Never above {0}", names.mode(it)) },
+        arc?.label?.let(::capital),
+        pattern?.let { p -> capital(p.label) + (speed?.let { comma + it.label } ?: "") }
+            ?: speed?.let { tr("{0} changes¦speed", capital(it.label)) },
+        avoid.takeIf { it.isNotEmpty() }?.let { a -> tr("No {0}", a.joinToString(comma) { it.label }) },
+        tasks?.let { if (it) tr("With tasks") else tr("No tasks") },
+        steers?.let { if (it) tr("I decide what comes next") else tr("I ask before I change anything") },
     )
 
     companion object {
         const val MAX_WORDS = 500
 
         fun read(text: String, names: ModeNames = ModeNames.DEFAULT): SessionBrief {
-            val s = " " + digits(text.lowercase(Locale.ROOT).replace('’', '\'')) + " "
+            val s = " " + digits((if (Hears.isChinese(text)) names.toModes(text) else text).lowercase(Locale.ROOT).replace('’', '\'')) + " "
             fun has(pattern: String) = Regex("\\b(?:$pattern)\\b").containsMatchIn(s)
             val avoid = GuidePattern.entries.filter { p ->
                 val word = when (p) {
@@ -69,7 +71,7 @@ data class SessionBrief(
             }
             return SessionBrief(
                 words = text.trim().replace(Regex("\\s+"), " ").take(MAX_WORDS),
-                minutes = if (has("until i (?:say )?stop|no limit|as long as|open end")) 0 else minutes(s),
+                minutes = if (has("until i (?:say )?stop|no limit|as long as|open end|forever")) 0 else minutes(s),
                 maxLevel = ceiling(s),
                 startLevel = start(s),
                 arc = when {
@@ -105,11 +107,21 @@ data class SessionBrief(
          * wish, also ones a model turns into a program, so a limit said in words holds.
          */
         fun ceiling(text: String): Int? {
-            val s = " " + digits(text.lowercase(Locale.ROOT).replace('’', '\'')) + " "
+            val s = " " + digits(Hears.english(text).lowercase(Locale.ROOT).replace('’', '\'')) + " "
+            BELOW.find(s)?.let { return (it.groupValues[1].toInt() - 1).coerceAtLeast(1) }
+            return AT_MOST.find(s)?.groupValues?.get(1)?.toInt()
+        }
+
+        /** [text] without the words [ceiling] reads, so "not above 6" is not taken for a wish for level 6. */
+        internal fun withoutCeiling(text: String): String = AT_MOST.replace(BELOW.replace(text, " "), " ")
+
+        private val BELOW: Regex
+        private val AT_MOST: Regex
+        init {
             val level = "(?:mode |level |number )?([1-9])\\b(?! ?(?:min|sec|s\\b|h\\b|hour|times|x\\b|%|:))"
-            Regex("\\b(?:below|under|less than|lower than) $level").find(s)?.let { return (it.groupValues[1].toInt() - 1).coerceAtLeast(1) }
+            BELOW = Regex("\\b(?:below|under|less than|lower than) $level")
             val words = "(?:never|not|don't|do not|no|nothing)(?: \\w+)?(?: \\w+)? (?:above|over|past|beyond|higher than|stronger than|more than)|max(?:imum)?(?: of| is| at)?|at most|no more than|up to at most|limit(?: of| is| at)?|cap(?: of| at| is)?"
-            return Regex("\\b(?:$words) $level").find(s)?.groupValues?.get(1)?.toInt()
+            AT_MOST = Regex("\\b(?:$words) $level")
         }
 
         private fun start(s: String): Int? {

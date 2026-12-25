@@ -13,7 +13,6 @@ import androidx.core.content.ContextCompat
 import com.osscv.bleremote.R
 import com.osscv.bleremote.sense.SpeechListener
 import com.google.android.material.textfield.TextInputLayout
-import java.util.Locale
 
 /** A microphone on a text field, for when typing is not possible. */
 object VoiceInput {
@@ -40,7 +39,7 @@ object VoiceInput {
             }
             withMicrophone(activity) {
                 listener = SpeechListener(
-                    activity, continuous = false, language = Locale.getDefault().toLanguageTag(),
+                    activity, continuous = false,
                     onText = { said -> add(input, said) },
                     onState = ::shown,
                 ).also { it.start() }

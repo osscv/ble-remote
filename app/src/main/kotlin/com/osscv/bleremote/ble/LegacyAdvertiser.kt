@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelUuid
 import com.osscv.bleremote.core.AdvertisingFormat
+import com.osscv.bleremote.core.tr
 
 /**
  * Broadcasts one payload at a time with BluetoothLeAdvertiser.startAdvertising
@@ -118,11 +119,11 @@ class LegacyAdvertiser(context: Context) {
     }
 
     companion object {
-        const val ERROR_PERMISSION = "Bluetooth permission not granted"
-        const val ERROR_NO_BLUETOOTH = "This phone has no Bluetooth"
-        const val ERROR_BLUETOOTH_OFF = "Bluetooth is off"
-        const val ERROR_UNSUPPORTED = "This phone cannot send BLE advertisements"
-        const val ERROR_INTERNAL = "Bluetooth internal error"
+        val ERROR_PERMISSION: String get() = tr("Bluetooth permission not granted")
+        val ERROR_NO_BLUETOOTH: String get() = tr("This phone has no Bluetooth")
+        val ERROR_BLUETOOTH_OFF: String get() = tr("Bluetooth is off")
+        val ERROR_UNSUPPORTED: String get() = tr("This phone cannot send BLE advertisements")
+        val ERROR_INTERNAL: String get() = tr("Bluetooth internal error")
 
         private val SERVICE_UUID: ParcelUuid = ParcelUuid.fromString(AdvertisingFormat.SERVICE_UUID)
 
@@ -142,10 +143,10 @@ class LegacyAdvertiser(context: Context) {
             .build()
 
         fun describeError(code: Int): String = when (code) {
-            AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE -> "Advertising data too large"
+            AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE -> tr("Advertising data too large")
             AdvertiseCallback.ADVERTISE_FAILED_TOO_MANY_ADVERTISERS ->
-                "No free advertising slot (another app may be advertising)"
-            AdvertiseCallback.ADVERTISE_FAILED_ALREADY_STARTED -> "Advertising already started"
+                tr("No free advertising slot (another app may be advertising)")
+            AdvertiseCallback.ADVERTISE_FAILED_ALREADY_STARTED -> tr("Advertising already started")
             AdvertiseCallback.ADVERTISE_FAILED_FEATURE_UNSUPPORTED -> ERROR_UNSUPPORTED
             else -> "$ERROR_INTERNAL ($code)"
         }

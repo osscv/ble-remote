@@ -12,6 +12,7 @@ import com.osscv.bleremote.core.CloudProvider
 import com.osscv.bleremote.core.HttpCall
 import com.osscv.bleremote.core.ModelJob
 import com.osscv.bleremote.core.ModelText
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.SecretStore
 import java.io.Closeable
@@ -112,7 +113,7 @@ class CloudAi(private val config: CloudConfig) : Brain {
             answer = again.second
         }
         if (status !in 200..299) throw IOException(CloudApi.problem(status, answer))
-        val text = ModelText.answer(CloudApi.readReply(answer) ?: throw IOException("The answer was empty"))
+        val text = ModelText.answer(CloudApi.readReply(answer) ?: throw IOException(tr("The answer was empty")))
         val millis = SystemClock.elapsedRealtime() - started
         val counted = CloudApi.readUsage(answer) ?: return Answer.estimated(prompt, text, millis)
         return Answer(text, counted.first, counted.second, millis)
@@ -129,7 +130,7 @@ class CloudAi(private val config: CloudConfig) : Brain {
         fun models(config: CloudConfig): List<String> {
             val (status, answer) = send(CloudApi.models(config))
             if (status !in 200..299) throw IOException(CloudApi.problem(status, answer))
-            return CloudApi.readModels(answer).ifEmpty { throw IOException("No models were found there") }
+            return CloudApi.readModels(answer).ifEmpty { throw IOException(tr("No models were found there")) }
         }
 
         private fun send(call: HttpCall, local: Boolean = false): Pair<Int, String> {
@@ -160,11 +161,11 @@ class CloudAi(private val config: CloudConfig) : Brain {
                 }.orEmpty()
                 return status to text
             } catch (e: java.net.UnknownHostException) {
-                throw IOException("No connection to ${connection.url.host}", e)
+                throw IOException(tr("No connection to {0}", connection.url.host), e)
             } catch (e: java.net.ConnectException) {
-                throw IOException("${connection.url.host} does not answer", e)
+                throw IOException(tr("{0} does not answer", connection.url.host), e)
             } catch (e: java.net.SocketTimeoutException) {
-                throw IOException("${connection.url.host} took too long to answer", e)
+                throw IOException(tr("{0} took too long to answer", connection.url.host), e)
             } finally {
                 connection.disconnect()
             }

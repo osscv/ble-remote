@@ -13,8 +13,11 @@ class GuideVoice(private val manner: Manner, private val random: Random = Random
         val lines = checkNotNull(LINES[manner]).getValue(moment)
         val pick = lines.filter { it != last[moment] }.ifEmpty { lines }.random(random)
         last[moment] = pick
-        return pick.replace("{x}", x)
+        return tr(pick).let { if (Lang.chinese) apart(it, x) else it.replace("{x}", x) }
     }
+
+    /** "从模式 3 开始": a space only where Chinese and digits or Latin letters meet. */
+    private fun apart(line: String, x: String) = Hears.spaced(line.replace("{x}", x))
 
     companion object {
         private val LINES: Map<Manner, Map<GuideMoment, List<String>>> = mapOf(

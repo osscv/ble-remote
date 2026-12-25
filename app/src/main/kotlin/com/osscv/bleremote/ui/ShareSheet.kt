@@ -8,6 +8,10 @@ import android.net.Uri
 import android.widget.CheckBox
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import com.google.android.material.R as M
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osscv.bleremote.R
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.OwnWheel
@@ -17,17 +21,15 @@ import com.osscv.bleremote.core.SessionRecord
 import com.osscv.bleremote.core.ShareBundle
 import com.osscv.bleremote.core.ShareCodec
 import com.osscv.bleremote.core.SharedSettings
+import com.osscv.bleremote.core.colon
+import com.osscv.bleremote.core.comma
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.data.ProgramStore
-import com.osscv.bleremote.surfaces.Surfaces
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osscv.bleremote.data.UserStore
+import com.osscv.bleremote.surfaces.Surfaces
 import java.io.File
-import java.util.UUID
 import java.time.ZoneId
-import com.google.android.material.R as M
+import java.util.UUID
 
 /** Giving programs, mode names and settings to someone else, or keeping them as a backup. */
 object ShareSheet {
@@ -182,10 +184,10 @@ object ShareSheet {
                             row(icon, context.getString(title), detail, box, top = 6).root.setOnClickListener { box.toggle() }
                             box.setOnCheckedChangeListener { _, on -> set(on) }
                         }
-                        extra(bundle.personas.isNotEmpty(), R.drawable.ic_person, R.string.import_personas, bundle.personas.joinToString("\n") { "${it.name}: ${PersonaSheet.describe(it)}" }, true) { usePersonas = it }
-                        extra(bundle.wheels.isNotEmpty(), R.drawable.ic_wheel, R.string.import_wheels, bundle.wheels.joinToString("\n") { w -> "${w.name}: ${w.fields.joinToString { it.label }}" }, true) { useWheels = it }
+                        extra(bundle.personas.isNotEmpty(), R.drawable.ic_person, R.string.import_personas, bundle.personas.joinToString("\n") { it.name + colon + PersonaSheet.describe(it) }, true) { usePersonas = it }
+                        extra(bundle.wheels.isNotEmpty(), R.drawable.ic_wheel, R.string.import_wheels, bundle.wheels.joinToString("\n") { w -> w.name + colon + w.fields.joinToString(comma) { it.label } }, true) { useWheels = it }
                         extra(bundle.chats.isNotEmpty(), R.drawable.ic_voice, R.string.import_chats, bundle.chats.joinToString("\n") { it.title }, true) { useChats = it }
-                        extra(bundle.modeNames.isNotEmpty(), R.drawable.ic_edit, R.string.import_names, bundle.modeNames.toSortedMap().entries.joinToString(", ") { activity.getString(R.string.mode_named, it.key, it.value) }, useNames) { useNames = it }
+                        extra(bundle.modeNames.isNotEmpty(), R.drawable.ic_edit, R.string.import_names, bundle.modeNames.toSortedMap().entries.joinToString(comma) { activity.getString(R.string.mode_named, it.key, it.value) }, useNames) { useNames = it }
                         extra(bundle.settings != null, R.drawable.ic_settings, R.string.import_settings, context.getString(R.string.import_settings_text), false) { useSettings = it }
                         extra(bundle.deviceId != null, R.drawable.ic_stat_remote, R.string.import_device, bundle.deviceId.orEmpty(), false) { useDevice = it }
                         if (imported.skipped > 0) soft(context.resources.getQuantityString(R.plurals.import_skipped, imported.skipped, imported.skipped), top = 8)

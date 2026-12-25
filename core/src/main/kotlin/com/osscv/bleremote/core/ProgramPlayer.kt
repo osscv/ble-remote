@@ -131,7 +131,7 @@ class ProgramPlayer(private val program: ProgramSpec, private val highest: Int, 
             return
         }
         val each = max(ms / level, MIN_STEP_MS)
-        cursor = StepCursor((level downTo 1).asSequence().map { Step.Send(Command.mode(it, from.channel!!), each, WINDING_DOWN) })
+        cursor = StepCursor((level downTo 1).asSequence().map { Step.Send(Command.mode(it, from.channel!!), each, tr("winding down")) })
         naturalEnd = now + each * level
     }
 
@@ -202,7 +202,6 @@ class ProgramPlayer(private val program: ProgramSpec, private val highest: Int, 
 
     companion object {
         const val WIND_DOWN_MS = 60_000L
-        const val WINDING_DOWN = "winding down"
         private const val MIN_STEP_MS = 5_000L
         private const val MAX_SHIFT = Command.MODE_COUNT - 1
         private const val MAX_MS = ProgramSpec.MAX_STEP_SECONDS * 1_000L

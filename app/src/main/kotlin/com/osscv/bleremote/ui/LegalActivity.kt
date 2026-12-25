@@ -11,6 +11,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import com.osscv.bleremote.R
+import com.osscv.bleremote.core.Lang
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.R as M
@@ -33,7 +34,7 @@ class LegalActivity : ScreenActivity(R.string.privacy_title) {
 
     override fun render() {
         content.removeAllViews()
-        val text = assets.open(paper.file).bufferedReader().use { it.readText() }
+        val text = assets.open(if (Lang.chinese) "zh/${paper.file}" else paper.file).bufferedReader().use { it.readText() }
         content.card(top = 4) {
             for (line in text.lines()) when {
                 line.startsWith("# ") || line.isBlank() -> {}

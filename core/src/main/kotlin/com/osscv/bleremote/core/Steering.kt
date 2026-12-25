@@ -129,13 +129,13 @@ class Steering(private val opening: GuideOpening, private val avoid: Set<GuidePa
         return Move(
             plan,
             when {
-                against -> "you seem ${mood!!.label}, so I make it easier"
-                progress > EASE_FROM && level < now.level -> "we are close to the end, so I slow down"
-                level > now.level && mood?.good == true -> "you seem ${mood.label}, and we are ${(progress * 100).roundToInt()}% through"
-                level > now.level -> "it is time for the next step"
-                mood == Mood.BORED -> "you seemed bored, so I change the rhythm"
-                level < now.level -> "a little rest before it goes on"
-                else -> "some change keeps it interesting"
+                against -> tr("you seem {0}, so I make it easier", mood!!.label)
+                progress > EASE_FROM && level < now.level -> tr("we are close to the end, so I slow down")
+                level > now.level && mood?.good == true -> tr("you seem {0}, and we are {1}% through", mood.label, (progress * 100).roundToInt())
+                level > now.level -> tr("it is time for the next step")
+                mood == Mood.BORED -> tr("you seemed bored, so I change the rhythm")
+                level < now.level -> tr("a little rest before it goes on")
+                else -> tr("some change keeps it interesting")
             },
         )
     }

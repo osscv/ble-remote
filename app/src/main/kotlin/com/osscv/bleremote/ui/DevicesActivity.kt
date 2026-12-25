@@ -3,6 +3,7 @@ package com.osscv.bleremote.ui
 import android.text.format.DateUtils
 import android.widget.LinearLayout
 import android.widget.Toast
+import com.google.android.material.R as M
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osscv.bleremote.R
@@ -13,6 +14,8 @@ import com.osscv.bleremote.core.DeviceKind
 import com.osscv.bleremote.core.KnownDevice
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.RecordFilter
+import com.osscv.bleremote.core.colon
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.RecordStore
 import com.osscv.bleremote.data.UserStore
 import java.time.Instant
@@ -21,7 +24,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import com.google.android.material.R as M
 
 /** The person's devices under their own names, and when each was used. */
 class DevicesActivity : ScreenActivity(R.string.devices_title) {
@@ -140,8 +142,8 @@ class DevicesActivity : ScreenActivity(R.string.devices_title) {
         val line = soft(getString(R.string.devices_30), top = 14)
         add(
             DayBars(
-                context, days.map { perDay[it] ?: 0f }, days.mapIndexed { i, d -> if ((29 - i) % 7 == 0) DateTimeFormatter.ofPattern("d MMM").format(d) else "" },
-                days.map { "${DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(it)}: ${minutesText(perDay[it] ?: 0f)}" }, ::minutesText,
+                context, days.map { perDay[it] ?: 0f }, days.mapIndexed { i, d -> if ((29 - i) % 7 == 0) DateTimeFormatter.ofPattern(tr("d MMM")).format(d) else "" },
+                days.map { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(it) + colon + minutesText(perDay[it] ?: 0f) }, ::minutesText,
             ) { line.text = it },
             top = 4, height = dp(130),
         )

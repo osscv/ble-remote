@@ -95,7 +95,7 @@ class CadenceMeter {
 }
 
 /** What can start a session by itself while the app is waiting. */
-enum class AutoTrigger(val label: String) { NOISE("noise"), WALKING("walking") }
+enum class AutoTrigger(val labelEn: String) { NOISE("noise"), WALKING("walking"); val label: String get() = tr(labelEn) }
 
 /** Loudness as 0..100 for a meter, and the threshold a sensitivity setting stands for. */
 object NoiseLevel {

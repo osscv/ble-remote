@@ -15,7 +15,7 @@ import java.net.URI
 
 /** AI services that work with the person's own key. */
 enum class CloudProvider(
-    val label: String,
+    private val labelEn: String,
     val baseUrl: String,
     /** Where to get a key. */
     val keyPage: String,
@@ -38,17 +38,22 @@ enum class CloudProvider(
 
     /** The person's own computer on the same network; see [ComputerServer]. */
     COMPUTER("My computer", "", "", needsKey = false),
+    ;
+
+    val label: String get() = tr(labelEn)
 }
 
 data class CloudConfig(val provider: CloudProvider, val baseUrl: String, val key: String, val model: String)
 
 /** Programs that run AI models on a computer and answer in the usual format. */
-enum class ComputerServer(val label: String, val port: Int, /** The setting that lets the phone in. */ val open: String) {
+enum class ComputerServer(val label: String, val port: Int, /** The setting that lets the phone in. */ val openEn: String) {
     OLLAMA("Ollama", 11434, "Settings → Expose Ollama to the network, or start it with OLLAMA_HOST=0.0.0.0"),
     LM_STUDIO("LM Studio", 1234, "Developer → Start server, and switch on Serve on local network"),
     KOBOLDCPP("KoboldCpp", 5001, "Start it with a model; it accepts the local network by itself"),
     LLAMA_CPP("llama.cpp", 8080, "llama-server -m model.gguf --host 0.0.0.0"),
     ;
+
+    val open: String get() = tr(openEn)
 
     /**
      * The full address from what was typed: "192.168.1.20", "my-pc", "192.168.1.20:5000" or
@@ -172,12 +177,12 @@ object CloudApi {
             }
         }.getOrNull()?.take(200)
         val meaning = when (status) {
-            401, 403 -> "The key was not accepted"
-            402 -> "This account has no credit"
-            404 -> "That address or model was not found"
-            429 -> "Too many requests, or the account's limit is reached"
-            in 500..599 -> "The service has a problem right now"
-            else -> "The service answered with an error ($status)"
+            401, 403 -> tr("The key was not accepted")
+            402 -> tr("This account has no credit")
+            404 -> tr("That address or model was not found")
+            429 -> tr("Too many requests, or the account's limit is reached")
+            in 500..599 -> tr("The service has a problem right now")
+            else -> tr("The service answered with an error ({0})", status)
         }
         return if (detail == null) meaning else "$meaning: $detail"
     }

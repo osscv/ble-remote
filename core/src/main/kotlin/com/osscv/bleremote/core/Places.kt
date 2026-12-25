@@ -25,7 +25,7 @@ data class PlaceMode(
     fun limit(usual: Int): Int = listOf(usual, stopAfterMinutes).filter { it > 0 }.minOrNull() ?: 0
 
     fun tidy() = copy(
-        name = name.filterNot { it.isISOControl() }.trim().take(MAX_NAME).ifEmpty { "Place" },
+        name = name.filterNot { it.isISOControl() }.trim().take(MAX_NAME).ifEmpty { tr("Place") },
         maxLevel = maxLevel.coerceIn(1, Command.MODE_COUNT),
         stopAfterMinutes = stopAfterMinutes.coerceIn(0, RunPlan.MAX_MINUTES),
         radius = radius.coerceIn(50, 5_000),
@@ -59,7 +59,7 @@ object Places {
     /** The saved places; built-in ones keep the person's changes and never go missing. */
     fun decode(text: String?): List<PlaceMode> {
         val saved = text?.let { runCatching { json.decodeFromString<List<PlaceMode>>(it) }.getOrNull() }.orEmpty().map { it.tidy() }
-        val builtIn = PlaceMode.BUILT_IN.map { b -> saved.firstOrNull { it.id == b.id }?.copy(builtIn = true) ?: b }
+        val builtIn = PlaceMode.BUILT_IN.map { b -> (saved.firstOrNull { it.id == b.id }?.copy(builtIn = true) ?: b).let { it.copy(name = Lang.local(it.name)) } }
         return (builtIn + saved.filter { s -> builtIn.none { it.id == s.id } }.map { it.copy(builtIn = false) }).distinctBy { it.id }.take(MAX)
     }
 }

@@ -34,8 +34,8 @@ data class AiCall(
 
     /** "412 tokens · 3.2 s · 18 tokens/s" */
     fun line(): String {
-        val about = if (estimated) "about " else ""
-        return "$about${count(tokens)} tokens · ${seconds(millis)} · ${speed(speed)}"
+        val line = tr("{0} tokens · {1} · {2}", count(tokens), seconds(millis), speed(speed))
+        return if (estimated) tr("about {0}", line) else line
     }
 
     companion object {
@@ -52,10 +52,10 @@ data class AiCall(
         fun count(tokens: Int) = count(tokens.toLong())
 
         fun seconds(millis: Long): String =
-            if (millis < 60_000) String.format(Locale.ROOT, "%.1f s", millis / 1000.0) else Durations.short((millis / 1000).toInt())
+            if (millis < 60_000) tr("{0} s", String.format(Locale.ROOT, "%.1f", millis / 1000.0)) else Durations.short((millis / 1000).toInt())
 
         fun speed(perSecond: Float): String =
-            if (perSecond < 10) String.format(Locale.ROOT, "%.1f tokens/s", perSecond) else "${Math.round(perSecond)} tokens/s"
+            tr("{0} tokens/s", if (perSecond < 10) String.format(Locale.ROOT, "%.1f", perSecond) else Math.round(perSecond))
     }
 }
 

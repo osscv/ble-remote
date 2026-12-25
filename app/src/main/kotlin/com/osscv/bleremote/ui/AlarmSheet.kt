@@ -3,6 +3,7 @@ package com.osscv.bleremote.ui
 import android.content.Context
 import android.text.format.DateFormat
 import android.widget.Toast
+import com.google.android.material.R as M
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.datepicker.CalendarConstraints
@@ -16,6 +17,7 @@ import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.core.Alarm
 import com.osscv.bleremote.core.Durations
 import com.osscv.bleremote.core.StartTarget
+import com.osscv.bleremote.core.tr
 import com.osscv.bleremote.data.PhoneCalendar
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.schedule.Scheduler
@@ -30,13 +32,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
-import com.google.android.material.R as M
 
 /** Everything about one alarm or plan: when, which days, what plays, for how long and how it starts. */
 object AlarmSheet {
 
     fun time(context: Context, hour: Int, minute: Int): String =
-        DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a").format(LocalTime.of(hour, minute))
+        DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else tr("h:mm a")).format(LocalTime.of(hour, minute))
 
     fun day(context: Context, d: LocalDate): String = when (d) {
         LocalDate.now() -> context.getString(R.string.today)

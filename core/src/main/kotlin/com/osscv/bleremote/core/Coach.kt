@@ -19,11 +19,11 @@ data class Glimpse(
 ) {
     /** For the model, e.g. "in view, still, smiling, quiet". */
     fun describe(): String? = listOfNotNull(
-        face?.let { if (it) "in view" else "not in view" },
-        movement?.let { if (it < STILL) "still" else if (it > MOVING) "moving a lot" else "moving a little" },
-        smile?.takeIf { it > SMILE }?.let { "smiling" },
-        eyesClosed?.takeIf { it }?.let { "eyes closed" },
-        loudness?.let { if (it < QUIET) "quiet" else if (it > 60) "loud" else null },
+        face?.let { if (it) tr("in view") else tr("not in view") },
+        movement?.let { if (it < STILL) tr("still") else if (it > MOVING) tr("moving a lot") else tr("moving a little") },
+        smile?.takeIf { it > SMILE }?.let { tr("smiling") },
+        eyesClosed?.takeIf { it }?.let { tr("eyes closed") },
+        loudness?.let { if (it < QUIET) tr("quiet") else if (it > 60) tr("loud") else null },
     ).joinToString(", ").ifEmpty { null }
 
     companion object {
@@ -35,7 +35,7 @@ data class Glimpse(
 }
 
 /** Something to do while the session plays, checked by what the phone notices. */
-enum class TaskKind(val text: String, val needs: Sense) {
+enum class TaskKind(val textEn: String, val needs: Sense) {
     STILL("Stay completely still", Sense.MOTION),
     MOVE("Keep moving", Sense.MOTION),
     QUIET("Stay quiet", Sense.VOICE),
@@ -43,6 +43,8 @@ enum class TaskKind(val text: String, val needs: Sense) {
     EYES("Close your eyes and relax", Sense.CAMERA),
     SMILE("Hold a smile", Sense.CAMERA),
     ;
+
+    val text: String get() = tr(textEn)
 
     /** Whether [g] fulfils the task right now; null when it cannot be told. */
     fun met(g: Glimpse): Boolean? = when (this) {
@@ -56,7 +58,7 @@ enum class TaskKind(val text: String, val needs: Sense) {
 }
 
 data class CoachTask(val kind: TaskKind, val seconds: Int) {
-    val text: String get() = "${kind.text} for ${Durations.short(seconds)}"
+    val text: String get() = tr("{0} for {1}", kind.text, Durations.short(seconds))
 
     companion object {
         /** A task that the switched-on senses can check, different from [previous]; harder ones come later. */

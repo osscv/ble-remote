@@ -46,10 +46,10 @@ object DeviceBook {
     fun seen(book: List<KnownDevice>, id: String, name: String, kind: DeviceKind, now: Long, sent: String? = null): List<KnownDevice> {
         val old = book.firstOrNull { it.id == id }
         if (old != null) return if (old.sent == null && sent != null) book.map { if (it.id == id) it.copy(sent = sent) else it } else book
-        return (book + KnownDevice(id, name.trim().take(KnownDevice.MAX_NAME).ifEmpty { "Device ${book.size + 1}" }, kind, now, now, sent)).takeLast(MAX)
+        return (book + KnownDevice(id, name.trim().take(KnownDevice.MAX_NAME).ifEmpty { tr("Device {0}", book.size + 1) }, kind, now, now, sent)).takeLast(MAX)
     }
 
-    fun name(book: List<KnownDevice>, id: String): String? = if (id == KnownDevice.PHONE) "This phone" else book.firstOrNull { it.id == id }?.name
+    fun name(book: List<KnownDevice>, id: String): String? = if (id == KnownDevice.PHONE) tr("This phone") else book.firstOrNull { it.id == id }?.name
 
     fun use(records: List<SessionRecord>, id: String): DeviceUse {
         val mine = records.filter { id in it.devices }

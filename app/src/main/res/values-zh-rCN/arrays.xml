@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simplified Chinese. The rule ideas and the wheel ideas are read by the app: keep commas and the bar as they are. -->
+<resources>
+    <string-array name="training_labels">
+        <item>已完成</item>
+        <item>提前停止</item>
+        <item>放松</item>
+        <item>强烈</item>
+        <item>太强</item>
+        <item>想再来</item>
+    </string-array>
+    <string-array name="persona_names">
+        <item>小夜</item>
+        <item>阿乐</item>
+        <item>米卡</item>
+        <item>小椒</item>
+        <item>星星</item>
+        <item>蜜糖</item>
+        <item>船长</item>
+        <item>可可</item>
+        <item>小河</item>
+        <item>饼干</item>
+        <item>薇拉</item>
+        <item>王牌</item>
+    </string-array>
+    <string-array name="legal_points">
+        <item>下载并使用本应用，即表示你同意使用条款、免责声明和隐私政策。</item>
+        <item>这是一个业余项目，为了好玩，也为了学习低功耗蓝牙（BLE）的工作原理。它不用于商业，也不是为了绕过任何限制而制作的。</item>
+        <item>仅限成年人使用。请遵守你所在地的法律、当地规定和年龄限制。</item>
+        <item>只用于你自己，或自愿同意的成年人。绝不强迫任何人，也不向任何人施压。</item>
+        <item>使用由你自己控制，责任由你自己承担；在法律允许的范围内，开发者不承担责任。</item>
+        <item>感到疼痛或不对劲时请停止。请让设备自身的开关保持在伸手可及之处。本应用不提供任何担保，也不是医疗产品。AI 和所有推测都可能出错。</item>
+        <item>不会向开发者发送任何内容：没有账号，没有跟踪，没有统计。你创建的内容都留在这台设备上，除非你自己分享、同步或连接了某项服务。地图从 OpenStreetMap 加载，对方能看到你查看的区域，但看不到你的位置点。</item>
+    </string-array>
+    <string-array name="wheel_ideas">
+        <item>是或否|是,否,也许</item>
+        <item>轮到谁|我,你,一起</item>
+        <item>小挑战|保持不动 30 秒,忍住不笑,闭眼一分钟,哼一首歌,单脚站立,这轮跳过</item>
+        <item>下一步|强一级,轻一级,暂停一分钟,时间加倍,换人控制,保持不变</item>
+    </string-array>
+    <string-array name="wheel_colors">
+        <item>淡紫</item>
+        <item>琥珀</item>
+        <item>薄荷</item>
+        <item>玫瑰</item>
+        <item>蓝色</item>
+        <item>沙色</item>
+    </string-array>
+    <string-array name="rule_ideas">
+        <item>绝不超过 5</item>
+        <item>最多 20 分钟</item>
+        <item>改变之前先问我</item>
+        <item>不要脉冲</item>
+        <item>回答要非常简短</item>
+    </string-array>
+    <string-array name="assistant_examples">
+        <item>慢慢的波浪，20 分钟</item>
+        <item>来点轻柔的，慢慢变强</item>
+        <item>给我惊喜，10 分钟</item>
+        <item>工作日早上 7 点叫醒我</item>
+        <item>我这周怎么样？</item>
+    </string-array>
+</resources>
