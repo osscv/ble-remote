@@ -218,6 +218,9 @@ class ReportTest {
     fun `suggestions have a reason, fit the place and the time that is left`() {
         val all = Suggestions.now(moment(at("2026-05-04", 21)))
         assertTrue(all.isNotEmpty() && all.all { it.why.isNotBlank() && it.minutes >= 3 })
+        for (h in listOf(8, 14, 20)) Suggestions.now(moment(at("2026-05-04", h))).let { few ->
+            assertEquals("three different ideas also without any records", 3, few.map { it.title }.toSet().size)
+        }
         val tight = Suggestions.now(moment(at("2026-05-04", 15), free = 20))
         assertTrue(tight.first().why.contains("20 min") && tight.all { it.minutes <= 15 })
         val quiet = PlaceMode.BUILT_IN.first { it.id == "travel" }

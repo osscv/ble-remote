@@ -521,7 +521,7 @@
     <string name="connect_limit">Strongest level for others</string>
     <string name="connect_limit_text">Applies at once, also to what they start.</string>
     <string name="connect_held">Everyone is on hold</string>
-    <string name="connect_held_text">You pressed STOP, so nobody else can start anything.</string>
+    <string name="connect_held_text">STOP was pressed here, or the time limit was reached. Until you allow it, nobody else can start anything.</string>
     <string name="connect_allow">Allow again</string>
     <string name="join_title">Control another phone</string>
     <string name="join_row_text">Use this device as the remote for another phone</string>

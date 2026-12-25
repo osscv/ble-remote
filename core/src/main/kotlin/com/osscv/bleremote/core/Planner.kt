@@ -111,6 +111,13 @@ object Suggestions {
         val played = m.records.map { it.title }.toSet()
         Scenes.all.filter { it.title !in played && it.strength <= allowed(m.place.maxLevel) }.takeIf { it.isNotEmpty() }?.let { new ->
             add(new[Math.floorMod(today.dayOfYear, new.size)].id, "You have not tried this one yet")
+            for (i in 1 until minOf(most, new.size)) if (out.size < most) add(new[Math.floorMod(today.dayOfYear + i, new.size)].id, "Also new to you")
+        }
+        // Everything tried: something that suits the time of day.
+        if (out.size < most) when {
+            late || hour < 11 -> pick(SceneCategory.GENTLE, "An easy one")
+            hour < 18 -> pick(SceneCategory.RHYTHM, "For a break in the day")
+            else -> pick(SceneCategory.BUILD, "For the evening")
         }
         return out.take(most)
     }

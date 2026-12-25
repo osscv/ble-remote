@@ -45,6 +45,7 @@ import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.ProgramCodec
 import com.osscv.bleremote.core.ProgramLength
 import com.osscv.bleremote.core.ProgramSpec
+import com.osscv.bleremote.core.SessionGate
 import com.osscv.bleremote.core.SessionMeter
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.ShakeDetector
@@ -233,6 +234,7 @@ class RunService : Service() {
         val id = intent.getLongExtra(EXTRA_SESSION, 0)
         if (!gate.mayContinue(id)) {
             // STOP was pressed, or something else started, before this arrived.
+            RemoteCommands.playOnceOn = null
             leaveIfUnused()
             return
         }
@@ -342,8 +344,8 @@ class RunService : Service() {
 
     private fun onAutoChange(change: HoldTrigger.Change) {
         if (change == HoldTrigger.Change.ON) {
-            // Someone is already using it: leave that alone.
-            if (sessionOpen) return
+            // Someone is already using it, or has just started something: leave that alone.
+            if (sessionOpen || gate.state == SessionGate.State.OPEN) return
             Situation.blocks(this, Starter.AUTOMATIC)?.let {
                 SessionStore.setNotice(it)
                 return

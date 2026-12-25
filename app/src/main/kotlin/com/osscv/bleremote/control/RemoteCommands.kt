@@ -191,6 +191,8 @@ object RemoteCommands {
             true
         } catch (e: IllegalStateException) {
             // E.g. ForegroundServiceStartNotAllowedException when called from the background.
+            // A service that is in the foreground already can still be reached.
+            if (RunService.isForeground && runCatching { context.startService(intent) }.isSuccess) return true
             SessionStore.setError("Could not start: ${e.message}")
             false
         } catch (e: SecurityException) {
