@@ -136,7 +136,7 @@ You need Android 8.0 or newer.
 > TVs and emulators often cannot reach the device themselves. There, choose **Control another
 > phone** and use them as the big remote. [More about other devices](docs/GUIDE.md#tv-tablet-and-pc)
 
-1. On the phone, sign in to GitHub and open [**Releases**](https://github.com/osscv/ble-remote/releases).
+1. On the phone, open [**Releases**](https://github.com/osscv/ble-remote/releases).
 2. Download the newest file for your device and open it. Allow installing from your
    browser if Android asks.
 
