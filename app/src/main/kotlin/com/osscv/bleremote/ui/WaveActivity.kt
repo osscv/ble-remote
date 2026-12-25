@@ -34,6 +34,7 @@ class WaveActivity : ScreenActivity(R.string.wave_title) {
     private var undoButton: MaterialButton? = null
     private var play: MaterialButton? = null
     private var playing = false
+    private var session = 0L
     private var started = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,7 +111,7 @@ class WaveActivity : ScreenActivity(R.string.wave_title) {
         pad?.wave = new
         refreshButtons()
         // While it plays, the new drawing is used from its beginning.
-        if (playing && !new.empty) RemoteCommands.start(this, program(), Origin.PROGRAM).also { started = SystemClock.elapsedRealtime() }
+        if (!new.empty && RemoteCommands.update(this, program(), session)) started = SystemClock.elapsedRealtime()
     }
 
     private fun refreshButtons() {
@@ -135,7 +136,8 @@ class WaveActivity : ScreenActivity(R.string.wave_title) {
         }
         if (!ready()) return
         gate.run(needsBluetooth = true) {
-            playing = RemoteCommands.start(this, program(), Origin.PROGRAM)
+            session = RemoteCommands.open(this, program(), Origin.PROGRAM)
+            playing = session != 0L
             started = SystemClock.elapsedRealtime()
             refreshButtons()
             tick()
@@ -151,7 +153,8 @@ class WaveActivity : ScreenActivity(R.string.wave_title) {
     }
 
     override fun onSession(state: SessionState) {
-        if (playing && !SessionStore.isActive && SystemClock.elapsedRealtime() - started > 1_500) {
+        // Stopped from anywhere, or something else plays now.
+        if (playing && !SessionStore.gate.mayContinue(session)) {
             playing = false
             pad?.playhead = null
             refreshButtons()

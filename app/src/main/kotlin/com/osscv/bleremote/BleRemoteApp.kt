@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.osscv.bleremote.control.RemoteCommands
 import com.osscv.bleremote.control.RemoteController
 import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.core.SessionPhase
@@ -46,6 +47,8 @@ class BleRemoteApp : Application() {
             override fun onStart(owner: LifecycleOwner) = sync()
             override fun onStop(owner: LifecycleOwner) = sync()
         })
+
+        appScope.launch { RemoteCommands.recover(this@BleRemoteApp) }
 
         // Keep the widget and tile in step with the session (only on real changes, not ticks).
         appScope.launch {

@@ -213,6 +213,16 @@ class PlayTest {
         assertEquals(1, Alarms.next(listOf(weekday, sunday), now)!!.first.id)
         assertEquals(java.time.LocalDate.of(2026, 12, 25), weekday.next(now).toLocalDate())
         assertNull(Alarms.next(listOf(off), now))
+
+        // A full list: only a plan whose day is over makes room.
+        val full = (1..Alarms.MAX).map { weekday.copy(id = it) }
+        assertFalse(Alarms.hasRoom(full, now))
+        assertNull(Alarms.with(full, weekday.copy(id = 999), now))
+        assertEquals("changing one always works", Alarms.MAX, Alarms.with(full, full[3].copy(hour = 5), now)!!.size)
+        val over = full.drop(1) + weekday.copy(id = 500, repeats = false, date = "2020-01-01")
+        assertTrue(Alarms.hasRoom(over, now))
+        assertEquals(999, Alarms.with(over, weekday.copy(id = 999), now)!!.last().id)
+        assertTrue(Alarms.with(over, weekday.copy(id = 999), now)!!.none { it.id == 500 })
         assertEquals(all, Alarms.decode(Alarms.encode(all)))
         assertEquals(5, Alarms.newId(all))
         assertTrue(Alarms.decode("""[{"id":1,"hour":99,"minute":0}]""").isEmpty())

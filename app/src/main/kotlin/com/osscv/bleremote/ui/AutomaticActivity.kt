@@ -86,7 +86,7 @@ class AutomaticActivity : ScreenActivity(R.string.auto_title) {
     private fun alarms() {
         val list = Scheduler.all(this).sortedWith(compareBy({ it.hour }, { it.minute }))
         content.header(getString(R.string.alarms), getString(R.string.alarm_add), R.drawable.ic_add, top = 4) {
-            if (list.size >= Alarms.MAX) return@header
+            if (!Scheduler.checkRoom(this)) return@header
             AlarmSheet.edit(this, gate, Alarm(Alarms.newId(list), 7, 0, target = StartTarget.Mode(3).encode(), gentle = true, minutes = 15), isNew = true, ::render)
         }
         prefs.scheduleNotice?.let { notice ->

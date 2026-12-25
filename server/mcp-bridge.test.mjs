@@ -46,6 +46,11 @@ test('trouble comes back as an answer, never as silence', async t => {
   await c.until(2);
   assert.equal(c.lines.find(l => l.id === null).error.code, -32700);
   assert.match(c.lines.find(l => l.id === 7).error.message, /key is not right/);
+  const off = talk(direct(await phone(t, () => ({ status: 404, text: '{"error":"Not switched on"}' })), 'KEY'));
+  off.send({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
+  await off.until(1);
+  assert.equal(off.lines[0].id, 3);
+  assert.match(off.lines[0].error.message, /Not switched on/);
   const gone = talk(direct('http://127.0.0.1:9/mcp', 'KEY'));
   gone.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
   await gone.until(1);

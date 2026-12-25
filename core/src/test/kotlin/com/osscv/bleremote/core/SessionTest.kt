@@ -45,6 +45,29 @@ class SessionTest {
         assertEquals(SessionGate.State.OPEN, gate.state)
     }
 
+    @Test
+    fun gate_aStartOnItsWayIsVoidAfterStop_butNotAfterTheOldOneEnds() {
+        val gate = SessionGate()
+        val first = gate.next
+        assertEquals(first, gate.open())
+        // The first one ends by itself in the moment the second is started.
+        val second = gate.open()
+        gate.ended(first)
+        assertTrue(gate.mayContinue(second))
+        // STOP, before that start has arrived anywhere.
+        val before = gate.stops
+        gate.stopping()
+        assertFalse(gate.mayContinue(second))
+        assertEquals(before + 1, gate.stops)
+        gate.ended(second)
+        gate.closed()
+        assertEquals(SessionGate.State.IDLE, gate.state)
+        assertEquals("ending by itself is not a STOP", before + 1, gate.stops)
+        val third = gate.open()
+        gate.ended(third)
+        assertFalse(gate.mayContinue(third))
+    }
+
     // --- Records ---
 
     @Test

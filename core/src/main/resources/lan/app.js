@@ -13,7 +13,7 @@ const keep = {
  * locked with it here and unlocked on the other phone, so the server passes on what it cannot read.
  */
 const locked = {
-  key: null, room: '', n: 0, id: '',
+  key: null, room: '', n: 0, id: '', word: '',
   b64: bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
   raw: text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)),
   utf: text => new TextEncoder().encode(text),
@@ -22,9 +22,14 @@ const locked = {
     this.room = this.b64((await crypto.subtle.digest('SHA-256', this.utf('room|' + link))).slice(0, 16));
     this.id = this.b64(crypto.getRandomValues(new Uint8Array(12))); this.n = 0;
   },
+  // The phone changes its word every minute. With an old one nothing was done, and the answer holds the new one.
   async ask(method, path, body) {
+    const first = await this.once(method, path, body);
+    return first.status === 428 ? this.once(method, path, body) : first;
+  },
+  async once(method, path, body) {
     const n = ++this.n, iv = crypto.getRandomValues(new Uint8Array(12));
-    const plain = JSON.stringify({ c: this.id, n, m: method, p: path, t: token, b: body });
+    const plain = JSON.stringify({ c: this.id, n, m: method, p: path, t: token, b: body, e: this.word });
     const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: this.utf('ask|' + this.room) }, this.key, this.utf(plain)));
     const all = new Uint8Array(12 + sealed.length); all.set(iv); all.set(sealed, 12);
     let text = ''; for (let i = 0; i < all.length; i += 8192) text += String.fromCharCode(...all.subarray(i, i + 8192));
@@ -34,6 +39,7 @@ const locked = {
     const back = this.raw(answer.data);
     const open = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: back.subarray(0, 12), additionalData: this.utf('reply|' + this.room + '|' + this.id + '|' + n) }, this.key, back.subarray(12));
     const reply = JSON.parse(new TextDecoder().decode(open));
+    this.word = reply.e || '';
     return { status: reply.s, data: reply.b ? JSON.parse(reply.b) : {} };
   },
 };
@@ -300,7 +306,7 @@ $('call-open').addEventListener('click', async () => {
   if (!last || !last.call) { fail(new Error('Nobody is in the call yet. The other phone starts it.')); return; }
   $('chat').close(); $('call').show();
   let ice = [];
-  if (RELAY) ice = await fetch('r/' + locked.room + '/ice', { cache: 'no-store' }).then(r => r.json()).then(r => r.iceServers || []).catch(() => []);
+  if (RELAY) ice = await api('ice').then(r => r.iceServers || []).catch(() => []);
   // Without https, browsers keep the camera and microphone to themselves: then this side only watches and listens.
   const media = !!navigator.mediaDevices;
   const now = call = new Call($('call-box'), {

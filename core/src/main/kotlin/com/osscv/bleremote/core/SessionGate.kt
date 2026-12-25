@@ -21,6 +21,13 @@ class SessionGate {
 
     private var lastId = 0L
 
+    /** The id the next [open] gives, so that a start can carry it. */
+    val next: Long get() = lastId + 1
+
+    /** Counts STOPs. Whoever has to wait before starting something looks whether it is still the same. */
+    var stops: Long = 0
+        private set
+
     /** Opens a session on a person's request, replacing any other. Returns its id. */
     fun open(): Long {
         lastId++
@@ -32,8 +39,16 @@ class SessionGate {
     /** True while session [id] is still the open one. */
     fun mayContinue(id: Long): Boolean = state == State.OPEN && id != 0L && id == current
 
-    /** STOP was requested, or the session is ending: no more updates from anyone. */
+    /** STOP was requested: no more updates from anyone. */
     fun stopping() {
+        stops++
+        state = State.STOPPING
+        current = 0
+    }
+
+    /** Session [id] came to its end. One that was opened a moment ago goes on. */
+    fun ended(id: Long) {
+        if (state == State.OPEN && current != id) return
         state = State.STOPPING
         current = 0
     }

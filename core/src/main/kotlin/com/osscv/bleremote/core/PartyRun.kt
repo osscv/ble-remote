@@ -18,6 +18,9 @@ interface PartyPlayer {
 
     /** Why nothing may start by itself now (a call, a meeting, quiet hours), or null. */
     fun blocked(): String?
+
+    /** Something the person at the phone started plays: the next turn and other AIs leave it alone. */
+    fun busy(): Boolean = false
 }
 
 /**
@@ -32,6 +35,11 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
     val notes = CallNotes()
 
     var mode = ShareMode.CONTROL
+        set(value) {
+            field = value
+            // Whoever may only watch has no turn any more either.
+            if (value == ShareMode.WATCH && queue.leaveAll(clock()) { it.startsWith(GUEST) }) changed()
+        }
     var maxLevel = Command.MODE_COUNT
 
     /** The person pressed STOP: nobody else starts anything until they allow it again. */
@@ -64,12 +72,14 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
 
     /** Plays [program] now, or puts it in the line when people take turns. */
     fun play(program: ProgramSpec, who: String, name: String): String? {
+        if (who == MCP && player.busy()) return BUSY
         val capped = program.capped(maxLevel)
         if (turns && !held && mode != ShareMode.WATCH && !(queue.mayControl(who))) return turn(who, name, capped)
         return refusal(who) ?: if (player.start(capped, false)) null else FAILED
     }
 
     fun level(levels: List<Int>, who: String, name: String): String? {
+        if (who == MCP && player.busy()) return BUSY
         // Nobody is waiting: touching it is enough to get a turn.
         if (turns && !held && mode != ShareMode.WATCH && queue.isEmpty && levels.any { it > 0 }) turn(who, name, null)
         return refusal(who) ?: if (player.level(levels.map { it.coerceIn(0, maxLevel) })) null else FAILED
@@ -163,17 +173,18 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
         val p = players[now.who]
         val program = when {
             p != null -> Autopilot.program(style(p.persona.manner), now.seconds, minOf(maxLevel, p.persona.maxLevel), random = random).copy(name = p.persona.name)
-            now.program != null -> ProgramLength.fit(now.program, now.seconds)
+            now.program != null -> ProgramLength.fit(now.program.capped(maxLevel), now.seconds)
             else -> null
         }
-        // Whoever was before is done, whatever comes next.
-        player.end()
         if (program == null) {
+            player.end()
             chat.say(SYSTEM, "", "Now: ${now.name}, ${Durations.short(now.seconds)}")
             return
         }
-        val blocked = player.blocked()
+        // It takes over from whoever was before without a STOP in between, so the session and its time limit go on.
+        val blocked = player.blocked() ?: if (player.busy()) BUSY else null
         if (blocked != null || !player.start(program, now.ai)) {
+            player.end()
             chat.say(SYSTEM, "", blocked ?: FAILED)
             return
         }
@@ -195,13 +206,15 @@ class PartyRun(private val player: PartyPlayer, private val random: Random = Ran
         const val HOST = "host"
         const val MCP = "mcp"
         private const val AI = "ai:"
+        private const val GUEST = "guest:"
         const val AI_NUMBER = -1
         const val SYSTEM = -2
         const val MAX_PLAYERS = 4
         const val HELD = "Control is on hold. The other phone has to allow it again."
+        const val BUSY = "Something the person here started themselves is playing"
         private const val FAILED = "That did not work on the other phone"
 
-        fun guest(id: Int) = "guest:$id"
+        fun guest(id: Int) = "$GUEST$id"
 
         /** How a character plays, from how it talks. */
         fun style(manner: Manner): PlayStyle = when (manner) {

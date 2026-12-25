@@ -86,6 +86,7 @@ class GuideActivity : BaseActivity() {
 
     private var guide: GuideSession? = null
     private var session = 0L
+    private var stopsBefore = 0L
     private var request = 0
     private var thinkingNow = false
     private var shownLines = 0
@@ -270,6 +271,7 @@ class GuideActivity : BaseActivity() {
     private fun begin() = gate.run(needsBluetooth = true) {
         request++
         session = 0
+        stopsBefore = SessionStore.gate.stops
         shownLines = 0
         content.removeAllViews()
         glimpse = Glimpse()
@@ -404,7 +406,7 @@ class GuideActivity : BaseActivity() {
         }
         SessionStore.tasks = g.tasksDone to g.tasksGiven
         if (turn.stop) {
-            if (SessionStore.gate.mayContinue(session)) RemoteCommands.stop(this)
+            RemoteCommands.end(this, session)
             session = 0
             // Let the last words be heard.
             handler.postDelayed({ if (guide === g) closeSenses() }, 4_000)
@@ -417,6 +419,8 @@ class GuideActivity : BaseActivity() {
     /** The first plan opens the session (it always follows the person's own answer); later ones only continue it. */
     private fun play(plan: GuidePlan): Boolean {
         if (session == 0L) {
+            // STOP while it was still thinking counts too.
+            if (SessionStore.gate.stops != stopsBefore) return false
             session = RemoteCommands.open(this, plan.program(), Origin.AI)
             return session != 0L
         }
@@ -428,7 +432,7 @@ class GuideActivity : BaseActivity() {
         handler.removeCallbacks(checkIn)
         request++
         thinkingNow = false
-        if (SessionStore.gate.mayContinue(session)) RemoteCommands.stop(this)
+        RemoteCommands.end(this, session)
         session = 0
         closeSenses()
         if (!g.ended) {

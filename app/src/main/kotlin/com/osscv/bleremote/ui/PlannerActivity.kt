@@ -169,10 +169,7 @@ class PlannerActivity : ScreenActivity(R.string.planner_title) {
     }
 
     private fun edit(alarm: Alarm) {
-        if (Scheduler.all(this).size >= Alarms.MAX) {
-            Toast.makeText(this, getString(R.string.plan_full, Alarms.MAX), Toast.LENGTH_LONG).show()
-            return
-        }
+        if (!Scheduler.checkRoom(this)) return
         AlarmSheet.edit(this, gate, alarm, isNew = true, ::render)
     }
 }

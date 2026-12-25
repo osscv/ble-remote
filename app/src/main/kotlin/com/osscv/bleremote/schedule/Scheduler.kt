@@ -5,14 +5,17 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.widget.Toast
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.control.Situation
 import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.core.Alarm
 import com.osscv.bleremote.core.Alarms
 import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.PlayOn
+import com.osscv.bleremote.core.SessionGate
 import com.osscv.bleremote.core.StartTarget
 import com.osscv.bleremote.core.Starter
 import com.osscv.bleremote.data.Prefs
@@ -34,12 +37,19 @@ object Scheduler {
 
     fun all(context: Context): List<Alarm> = Prefs(context).alarms
 
-    /** Adds or replaces an alarm and arms it. */
-    fun put(context: Context, alarm: Alarm) {
+    /** Adds or replaces an alarm and arms it; false when there is no room for another one. */
+    fun put(context: Context, alarm: Alarm): Boolean {
         val prefs = Prefs(context)
-        val list = prefs.alarms
-        prefs.alarms = (if (list.any { it.id == alarm.id }) list.map { if (it.id == alarm.id) alarm else it } else list + alarm).take(Alarms.MAX)
+        prefs.alarms = Alarms.with(prefs.alarms, alarm, ZonedDateTime.now()) ?: return false
         arm(context, alarm)
+        return true
+    }
+
+    fun hasRoom(context: Context): Boolean = Alarms.hasRoom(all(context), ZonedDateTime.now())
+
+    /** Says so when there is no room for another alarm. */
+    fun checkRoom(context: Context): Boolean = hasRoom(context).also {
+        if (!it) Toast.makeText(context, context.getString(R.string.plan_full, Alarms.MAX), Toast.LENGTH_LONG).show()
     }
 
     fun remove(context: Context, id: Int) {
@@ -81,6 +91,11 @@ object Scheduler {
         }
         Situation.blocks(context, Starter.AUTOMATIC)?.let {
             prefs.scheduleNotice = context.getString(R.string.alarm_prevented, timeText(System.currentTimeMillis()), it)
+            return
+        }
+        if (SessionStore.gate.state == SessionGate.State.OPEN) {
+            // Never in the place of what somebody plays right now.
+            prefs.scheduleNotice = context.getString(R.string.alarm_prevented, timeText(System.currentTimeMillis()), context.getString(R.string.alarm_busy))
             return
         }
         // Wakes with the phone's own vibration as well when asked, without changing the setting for good.

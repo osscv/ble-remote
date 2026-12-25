@@ -77,12 +77,19 @@ Everything goes through `RemoteCommands`:
 |---|---|
 | `open(program)` → session id, or `start(…)` | A person tapped or said something, or an alarm went off |
 | `update(program, id)` | Whatever keeps sending: sensors, drawing, video, the guide, autopilot, guests |
-| `stop()` | Anyone, any time |
+| `stop()` | Anyone, any time. From the person at the phone it also puts everyone who joined on hold |
+| `end(id)` | A game, the guide or autopilot that is over; puts nobody on hold |
 | `state` | Observing the session |
 
 `SessionGate` makes STOP final: `update` is refused once session `id` was stopped, ended by
-auto-stop or replaced. If Bluetooth is off when STOP is sent, the app owes it and sends it as soon
-as Bluetooth is back.
+auto-stop or replaced. A start carries its id too, so one that was still on its way when STOP was
+pressed is dropped. If Bluetooth is off when STOP is sent, the app owes it and sends it as soon
+as Bluetooth is back. While a session is open its device is remembered in `Prefs.openDevice`; if the
+app is ended in the middle, STOP is sent when it runs again.
+
+- The phone stays awake while something plays, so shaking, calls, the time limit and guests' STOP work with the screen off.
+- The time limit goes on when turns change or a guest stops and starts again within a minute. When it is reached, everyone is on hold.
+- Turns, alarms and other AIs never replace what the person started themselves.
 
 ## Interruptions
 
@@ -112,13 +119,16 @@ AI (MCP) ─────┘                       └─ RelayHost (own server) 
 | Message | base64url of a 12-byte nonce and AES-256-GCM |
 | Bound to a question | `ask\|room` as additional data; counter and client inside |
 | Bound to an answer | `reply\|room\|client\|counter` as additional data |
+| Only now | Every answer holds a random word that changes each minute; a request has to bring the last or the current one. With another one nothing happens, and the answer (428) holds the right word |
 
-So the server can drop messages, but not read, change, replay or swap them. The PIN is checked on the phone.
+So the server can delay or drop messages, but not read, change, repeat or swap them. The PIN is checked on the phone: five wrong
+ones make a new PIN and pause joining, one minute at first and up to an hour. Someone who was removed needs the new PIN too.
 
 **Calls** are WebRTC between two browsers, or the app's own page in a WebView. Only the set-up goes through `HostApi`.
 
 **MCP.** `McpServer` answers at `/mcp` with a bearer key. It speaks the stateless version 2026-07-28 and the older ones that begin with
-`initialize`. Its tools go through `PartyRun` like a guest, with their own highest level and longest time. `server/mcp-bridge.mjs` connects
+`initialize`. Its tools go through `PartyRun` like a guest, with their own highest level and longest time, whatever it keeps sending. After a guest's STOP
+or at the end of its time it needs a new yes. `server/mcp-bridge.mjs` connects
 AI programs that start local servers, over Wi-Fi or through the link.
 
 ## AI
@@ -167,7 +177,7 @@ server/   Relay for playing from anywhere and the MCP bridge. Node.js, no depend
 ```
 ./gradlew :core:test               # unit tests (run by every build)
 ./gradlew assembleDebug            # one APK per processor in app/build/outputs/apk/debug/
-node --test server/                # the server and the MCP bridge
+node --test server/*.test.mjs     # the server and the MCP bridge
 ./gradlew :app:testDebugUnitTest   # Robolectric tests: run service and screens (not run in CI)
 ```
 

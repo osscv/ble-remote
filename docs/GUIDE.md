@@ -225,8 +225,9 @@ The AI only proposes. Every answer goes through the same checks as everything el
 | **Take turns** | One controls, the others wait in line. Everyone sees who is next and how long it takes. |
 | **Add an AI** | A character joins the line and plays in its own style. Add several and they play one after the other. |
 
-You set the strongest level for everyone. Your STOP puts everyone on hold until you allow them again, and you can
-remove anyone. After several wrong PINs, joining is locked for a while and the PIN changes.
+You set the strongest level for everyone. Your STOP and auto-stop put everyone on hold until you allow them again. Turning
+Play together off also stops what they started. You can remove anyone; the PIN is a new one then. After several wrong PINs, joining
+is paused for a while, longer each time, and the PIN changes. What you start yourself is never replaced by the next turn or an AI.
 
 **Calls** go straight from device to device, with picture and sound or only sound. Leaving the call screen ends it.
 
@@ -246,7 +247,8 @@ Everything is locked on one device and unlocked on the other, so the server cann
 **Play together → Another AI** lets an assistant that speaks MCP see what plays, pick or make programs, change the level,
 chat and ask how you like it. It is off until you switch it on.
 
-- You set its highest level and longest time. **Ask me first** is on: it needs your yes before it starts something or goes stronger.
+- You set its highest level and longest time. **Ask me first** is on: it needs your yes before it starts or saves something or goes stronger.
+- After a STOP by someone else, or when its time is over, it always has to ask again.
 - It cannot change settings, see places, or read your chats with your own AI.
 - STOP puts it on hold.
 - On the same Wi-Fi, give it the address and key from that screen. From elsewhere, use the
@@ -279,7 +281,7 @@ STOP there stops the phone too.
 
 **Alarms**: up to 40, each with a time, days (or once), what it plays, how long, a name, a
 **gentle start** (from Mode 1 upwards over 5 minutes) and the option to vibrate the phone as well.
-An alarm missed while the phone was off is reported, not played late.
+An alarm missed while the phone was off is reported, not played late. One that comes while something else plays is skipped and reported too.
 
 **Start by itself**: on **noise** or **walking**. You set the sensitivity, what it plays, when it
 stops again and how long it keeps waiting. A notification shows while it waits, and STOP turns
@@ -332,7 +334,9 @@ Keys, passwords and the app lock are never exported or synced. Locations are nev
 | **Auto-stop** | Ends every session after a set time, 1 hour by default |
 | **Screen off** | Optional |
 | **Auto-prevent** | Stops when the phone rings, on calls and online meetings; if you like also for calendar events, unplugged headphones, turning the phone face down, or pressing volume down twice. During a call or event, nothing starts by itself. |
-| **Emergency off**: hold STOP | Stops, everyone else is out, nothing starts by itself for an hour, and the app closes |
+| **Emergency off**: hold STOP | Stops here and on the other phone you control, everyone else is out, nothing starts by itself for an hour, and the app closes |
+
+If the app itself crashes or Android ends it, STOP is sent as soon as it runs again. Until then the device may play on.
 
 These are a help, not a safety device. Keep the device's own switch within reach.
 

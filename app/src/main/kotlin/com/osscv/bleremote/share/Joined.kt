@@ -12,6 +12,7 @@ import com.osscv.bleremote.core.LanItem
 import com.osscv.bleremote.core.LanState
 import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.ProgramSpec
+import com.osscv.bleremote.core.SessionGate
 import com.osscv.bleremote.core.Starter
 import com.osscv.bleremote.core.SyncFollower
 import com.osscv.bleremote.data.Prefs
@@ -155,26 +156,36 @@ object Joined {
         mutable.value = mutable.value.copy(following = follower.on)
     }
 
+    /** STOP was pressed on this phone: that holds, whatever the other one plays. */
+    fun stoppedHere() {
+        session = 0
+        follower.turnOff()
+        mutable.value = mutable.value.copy(following = false)
+    }
+
+    /** What played along here ended without the other side: STOP, the time limit, or something else that was started. */
+    private fun endedHere(): Boolean {
+        if (session == 0L || SessionStore.gate.mayContinue(session)) return false
+        stoppedHere()
+        return true
+    }
+
     private fun heard(state: LanState) {
         val app = context ?: return
-        if (follower.on && session != 0L && !SessionStore.gate.mayContinue(session)) {
-            // STOP was pressed on this phone, in whatever way: that holds.
-            session = 0
-            follow(false)
-            return
-        }
+        if (endedHere()) return
         follower.maxLevel = Prefs(app).followMaxLevel
         follower.heard(state, SystemClock.elapsedRealtime())?.let(::play)
     }
 
     private fun play(what: SyncFollower.Do) {
         val app = context ?: return
+        if (endedHere()) return
         when (what) {
             is SyncFollower.Do.Play -> {
                 val program = ProgramSpec.Live(if (what.level == 0) 0 else Command.mode(what.level).code, app.getString(R.string.join_along_title))
                 if (session != 0L && RemoteCommands.update(app, program, session)) return
                 if (what.level == 0) return
-                val blocked = Situation.blocks(app, Starter.GUEST) ?: if (SessionStore.isActive) app.getString(R.string.join_along_busy) else null
+                val blocked = Situation.blocks(app, Starter.GUEST) ?: if (SessionStore.gate.state == SessionGate.State.OPEN) app.getString(R.string.join_along_busy) else null
                 if (blocked == null) session = RemoteCommands.open(app, program, Origin.GUEST)
                 if (blocked != null || session == 0L) {
                     follower.turnOff()
@@ -182,7 +193,7 @@ object Joined {
                 }
             }
             SyncFollower.Do.Stop -> {
-                if (session != 0L && SessionStore.gate.mayContinue(session)) RemoteCommands.stop(app, byGuest = true)
+                RemoteCommands.end(app, session)
                 session = 0
             }
         }

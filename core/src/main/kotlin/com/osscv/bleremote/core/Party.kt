@@ -106,6 +106,12 @@ class PartyQuestions {
     @Synchronized
     fun get(id: Int): PartyQuestion? = all.firstOrNull { it.id == id }
 
+    /** Nobody needs an answer to it any more. */
+    @Synchronized
+    fun drop(id: Int) {
+        all.removeAll { it.id == id }
+    }
+
     @Synchronized
     fun clear() = all.clear()
 }

@@ -3,7 +3,7 @@
 // key that only the link holds, so this server passes on what it cannot read. It keeps
 // nothing on disk and writes no log of who talks.
 //
-//   node relay.mjs            needs Node 18 or newer and nothing else
+//   node relay.mjs            needs Node 20 or newer and nothing else
 //
 // Settings are environment variables, all optional; see README.md in this folder.
 import { createServer } from 'node:http';
@@ -18,7 +18,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FONTS = ['regular', 'medium', 'semibold', 'bold'].map(w => `jakarta-${w}.woff2`);
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 const ROOM = /^[A-Za-z0-9_-]{22}$/;
-const MAX_BODY = 256 * 1024;
+const MAX_ASK = 160 * 1024;     // one locked request
+const MAX_REPLY = 1024 * 1024;  // one locked answer, only from the phone
+const MAX_BATCH = 512 * 1024;   // what the phone gets at once
+const MAX_VISITORS = 20_000;
 
 const sha = text => createHash('sha256').update(text).digest();
 const same = (a, b) => timingSafeEqual(sha(a), sha(b));
@@ -26,7 +29,7 @@ const same = (a, b) => timingSafeEqual(sha(a), sha(b));
 export function createRelay(options = {}) {
   const o = {
     password: '', maxRooms: 500, pollMs: 25_000, askMs: 20_000, onlineMs: 45_000, forgetMs: 30 * 86_400_000,
-    burst: 80, perSecond: 25, trustProxy: false, stunPort: 0, turnUrl: '', turnUser: '', turnPass: '', turnSecret: '', publicHost: '',
+    burst: 80, perSecond: 25, waiting: 15, trustProxy: false, stunPort: 0, turnUrl: '', turnUser: '', turnPass: '', turnSecret: '', publicHost: '',
     pageDir: [join(HERE, 'page'), join(HERE, '../core/src/main/resources/lan')].find(existsSync), ...options,
   };
   // The same page as on the same Wi-Fi; it only has to know that everything goes through a server.
@@ -39,10 +42,13 @@ export function createRelay(options = {}) {
 
   function visitor(req) {
     const forwarded = o.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
-    const address = forwarded || req.socket.remoteAddress || '?';
-    let v = visitors.get(address);
-    if (!v) visitors.set(address, v = { left: o.burst, at: Date.now(), wrong: 0, until: 0 });
+    const address = network(forwarded || req.socket.remoteAddress || '?');
     const now = Date.now();
+    let v = visitors.get(address);
+    if (!v) {
+      if (visitors.size >= MAX_VISITORS) for (const [old, w] of visitors) if (now > w.until) { visitors.delete(old); break; }
+      visitors.set(address, v = { left: o.burst, at: now, wrong: 0, until: 0, waiting: 0 });
+    }
     v.left = Math.min(o.burst, v.left + (now - v.at) / 1000 * o.perSecond);
     v.at = now;
     return v;
@@ -59,13 +65,15 @@ export function createRelay(options = {}) {
   }
   const problem = (res, status, error) => send(res, status, { error });
 
-  async function read(req) {
+  async function read(req, most) {
     const parts = []; let size = 0;
     for await (const part of req) {
       size += part.length;
-      if (size > MAX_BODY) throw Object.assign(new Error('Too long'), { status: 413 });
-      parts.push(part);
+      // Read a little further without keeping it, so that the sender hears why.
+      if (size > 4 * most) break;
+      if (size <= most) parts.push(part);
     }
+    if (size > most) throw Object.assign(new Error('Too long'), { status: 413 });
     try { return JSON.parse(Buffer.concat(parts).toString('utf8') || '{}') || {}; } catch { throw Object.assign(new Error('Bad request'), { status: 400 }); }
   }
 
@@ -77,7 +85,9 @@ export function createRelay(options = {}) {
     const { res, timer } = room.poll;
     clearTimeout(timer);
     room.poll = null; room.seen = Date.now();
-    send(res, 200, { asks: room.asks.splice(0) });
+    let size = 0, count = 0;
+    for (const a of room.asks) { if (count && size + a.data.length > MAX_BATCH) break; size += a.data.length; count++; }
+    send(res, 200, { asks: room.asks.splice(0, count) });
   }
 
   function endPoll(room) {
@@ -87,7 +97,7 @@ export function createRelay(options = {}) {
     room.poll = null; room.seen = Date.now();
   }
 
-  /** For the phone's own calls: open, poll, reply, close. */
+  /** For the phone's own calls: open, poll, reply, close, and ice, which it passes on to those who gave the PIN. */
   async function host(action, id, req, res, v) {
     const owner = String(req.headers['x-host'] || '');
     if (owner.length < 20 || owner.length > 200) return problem(res, 400, 'Bad request');
@@ -114,7 +124,11 @@ export function createRelay(options = {}) {
     }
     if (!room || !timingSafeEqual(room.owner, sha(owner))) return problem(res, 404, 'No such room');
     room.seen = Date.now();
+    if (req.method === 'GET') return send(res, 200, { iceServers: ice(req) });
+    const body = await read(req, MAX_REPLY);
     if (action === 'poll') {
+      // What the phone cannot unlock or was sent again: whoever asked is told, and the place is free.
+      for (const n of Array.isArray(body.drop) ? body.drop.slice(0, 100) : []) room.waiting.get(n)?.(400, { error: 'The other phone did not understand that' });
       room.closed = false;
       endPoll(room);
       room.poll = { res, timer: setTimeout(() => endPoll(room), o.pollMs) };
@@ -122,7 +136,6 @@ export function createRelay(options = {}) {
       res.on('close', () => { if (room.poll === mine && !res.writableEnded) { clearTimeout(mine.timer); room.poll = null; } });
       return deliver(room);
     }
-    const body = await read(req);
     if (action === 'reply') {
       room.waiting.get(body.id)?.(200, { data: String(body.data || '') });
       return send(res, 200, {});
@@ -137,16 +150,18 @@ export function createRelay(options = {}) {
   }
 
   /** A guest's request: waits here until the phone has answered it. */
-  async function ask(id, req, res) {
-    const body = await read(req);
+  async function ask(id, req, res, v) {
+    const body = await read(req, MAX_ASK);
     const room = rooms.get(id);
     if (typeof body.data !== 'string' || !body.data) return problem(res, 400, 'Bad request');
     if (!online(room)) return problem(res, 503, 'The other phone is not connected');
-    if (room.waiting.size >= 60) return problem(res, 503, 'Too many requests');
+    if (room.waiting.size >= 60 || v.waiting >= o.waiting) return problem(res, 503, 'Too many requests');
+    v.waiting++;
     const n = nextAsk++;
     const finish = (status, answer) => {
+      if (!room.waiting.delete(n)) return;
       clearTimeout(timer);
-      room.waiting.delete(n);
+      v.waiting--;
       room.asks = room.asks.filter(a => a.id !== n);
       send(res, status, answer);
     };
@@ -184,16 +199,15 @@ export function createRelay(options = {}) {
     const v = visitor(req);
     if (v.left < 1) return problem(res, 429, 'Too many requests');
     v.left--;
-    if (req.method === 'GET' && action === 'ice') return online(rooms.get(id)) ? send(res, 200, { iceServers: ice(req) }) : problem(res, 503, 'The other phone is not connected');
-    if (req.method !== 'POST') return problem(res, 405, 'Not allowed');
-    if (action === 'ask') return ask(id, req, res);
+    if (req.method !== 'POST' && !(req.method === 'GET' && action === 'ice')) return problem(res, 405, 'Not allowed');
+    if (action === 'ask') return ask(id, req, res, v);
     return host(action, id, req, res, v);
   }
 
   const cleaning = setInterval(() => {
     const now = Date.now();
     for (const [id, room] of rooms) if (!room.poll && now - room.seen > o.forgetMs) rooms.delete(id);
-    for (const [address, v] of visitors) if (now - v.at > 60_000 && now > v.until && !(v.wrong && now - v.at < 600_000)) visitors.delete(address);
+    for (const [address, v] of visitors) if (now - v.at > 60_000 && now > v.until && !v.waiting && !(v.wrong && now - v.at < 600_000)) visitors.delete(address);
   }, 60_000);
   cleaning.unref();
 
@@ -225,6 +239,13 @@ export function stunAnswer(message, from) {
   return Buffer.concat([head, value]);
 }
 
+/** Who counts as one visitor: an IPv4 address, or the first half of an IPv6 one, as one home has all of the rest. */
+export function network(address) {
+  const four = /(\d+\.\d+\.\d+\.\d+)$/.exec(address);
+  if (four) return four[1];
+  return ipv6(address)?.toString('hex', 0, 8) ?? address.slice(0, 60);
+}
+
 function ipv6(text) {
   const [a, b] = text.split('%')[0].split('::');
   const left = a ? a.split(':') : [], right = b ? b.split(':') : [];
@@ -236,12 +257,16 @@ function ipv6(text) {
 export function startStun(port, host) {
   const sockets = ['udp4', 'udp6'].map(type => {
     const s = createSocket(type === 'udp6' ? { type, ipv6Only: true } : type);
-    s.on('message', (m, from) => { const a = stunAnswer(m, from); if (a) s.send(a, from.port, from.address); });
+    s.on('message', (m, from) => {
+      // Some send from port 0, where no answer can go.
+      const a = from.port > 0 && stunAnswer(m, from);
+      if (a) try { s.send(a, from.port, from.address, () => {}); } catch {}
+    });
     s.on('error', () => s.close());
     s.bind(port, host);
     return s;
   });
-  return () => sockets.forEach(s => { try { s.close(); } catch {} });
+  return { sockets, stop: () => sockets.forEach(s => { try { s.close(); } catch {} }) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -254,7 +279,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     turnUrl: e.TURN_URL || '', turnUser: e.TURN_USER || '', turnPass: e.TURN_PASS || '', turnSecret: e.TURN_SECRET || '',
   });
   // Always reachable from outside, also when HOST keeps the page behind a proxy.
-  const stop = stunPort ? startStun(stunPort) : () => {};
+  const { stop } = stunPort ? startStun(stunPort) : { stop() {} };
   server.listen(port, e.HOST, () => {
     console.log(`BLE Remote relay on port ${server.address().port}${tls ? ' (https)' : ''}${e.PASSWORD ? '' : ' - no PASSWORD set: anyone who finds this address can use it for their own phone'}`);
   });

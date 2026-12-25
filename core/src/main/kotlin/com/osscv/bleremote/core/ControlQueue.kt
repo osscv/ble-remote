@@ -111,6 +111,13 @@ class ControlQueue(turnSeconds: Int = 120) {
         return finish(who, nowMs)
     }
 
+    /** Like [leave], for everyone [who] says yes to. */
+    @Synchronized
+    fun leaveAll(nowMs: Long, who: (String) -> Boolean): Boolean {
+        waiting.removeAll { who(it.who) }
+        return current?.let { who(it.who) && finish(it.who, nowMs) } ?: false
+    }
+
     /** STOP: nothing that was waiting plays any more. */
     @Synchronized
     fun clear() {

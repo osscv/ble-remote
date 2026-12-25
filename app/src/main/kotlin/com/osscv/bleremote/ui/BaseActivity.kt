@@ -63,7 +63,7 @@ abstract class BaseActivity : AppCompatActivity() {
         // STOP never requires unlocking.
         lockOverlay.findViewById<StopButton>(R.id.lock_stop_button).apply {
             state = StopButton.State.PLAYING
-            setOnClickListener { RemoteCommands.stop(context) }
+            setOnClickListener { if (!onStopKey()) RemoteCommands.stop(context) }
         }
     }
 
@@ -90,8 +90,7 @@ abstract class BaseActivity : AppCompatActivity() {
             when (event.keyCode) {
                 // STOP never requires unlocking.
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_MEDIA_STOP -> if (onStopKey()) return true
-                KeyEvent.KEYCODE_VOLUME_DOWN -> if (SessionStore.isActive && prefs.guard.has(Interruption.KEYS) && volumeKeys.press(event.eventTime)) {
-                    RemoteCommands.stop(this)
+                KeyEvent.KEYCODE_VOLUME_DOWN -> if (prefs.guard.has(Interruption.KEYS) && volumeKeys.press(event.eventTime) && onStopKey()) {
                     if (prefs.guardCloses) RemoteCommands.close(this)
                     return true
                 }
@@ -104,7 +103,7 @@ abstract class BaseActivity : AppCompatActivity() {
 
     private fun levelKeyAllowed() = currentFocus !is EditText && ::content.isInitialized && content.visibility == View.VISIBLE
 
-    /** Esc or the stop key: STOP, if something is playing. True when it was used. */
+    /** Esc, the stop key, the volume key twice or STOP while locked: STOP, if something is playing. True when it was used. */
     protected open fun onStopKey(): Boolean {
         if (!SessionStore.isActive) return false
         RemoteCommands.stop(this)

@@ -85,9 +85,9 @@ object PilotRunner {
         val p = pilot ?: return
         val context = app ?: return
         if (p.over) {
-            val mine = SessionStore.gate.mayContinue(session)
+            val mine = session
             end()
-            if (mine) RemoteCommands.stop(context)
+            RemoteCommands.end(context, mine)
             return
         }
         val beat = p.next()

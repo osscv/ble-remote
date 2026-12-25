@@ -8,10 +8,8 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 
 /**
  * A small web server for the same Wi-Fi: it serves one control page and a JSON API, so
@@ -25,7 +23,11 @@ class LanServer(
 ) : Closeable {
 
     private val socket = ServerSocket()
-    private val pool = ThreadPoolExecutor(2, MAX_THREADS, 30, TimeUnit.SECONDS, ArrayBlockingQueue(32))
+    private val pool = RelayHost.workers(MAX_THREADS, 32)
+
+    /** Another AI may wait for the person's answer; nobody else waits for that. */
+    private val slow = RelayHost.workers(3, 8)
+    private val open = ConcurrentHashMap<InetAddress, Int>()
     val port: Int
     val url: String get() = "http://${address.hostAddress}:$port"
 
@@ -51,10 +53,15 @@ class LanServer(
             } catch (_: java.io.IOException) {
                 break
             }
+            val from = client.inetAddress
+            if (open.merge(from, 1, Int::plus)!! > MAX_FROM_ONE) {
+                done(client, from)
+                continue
+            }
             try {
-                pool.execute { serve(client) }
+                pool.execute { serve(client, from) }
             } catch (_: RejectedExecutionException) {
-                runCatching { client.close() }
+                done(client, from)
             }
         }
     }
@@ -63,21 +70,41 @@ class LanServer(
         running = false
         runCatching { socket.close() }
         pool.shutdownNow()
+        slow.shutdownNow()
     }
 
     private class Request(val method: String, val path: String, val headers: Map<String, String>, val body: String)
 
     private class Response(val status: Int, val type: String, val body: ByteArray, val keep: Boolean = false)
 
-    private fun serve(client: Socket) {
-        client.use {
-            try {
-                client.soTimeout = READ_TIMEOUT_MS
-                val request = read(BufferedInputStream(client.getInputStream())) ?: return
+    private fun done(client: Socket, from: InetAddress) {
+        runCatching { client.close() }
+        open.computeIfPresent(from) { _, n -> (n - 1).takeIf { it > 0 } }
+    }
+
+    private fun serve(client: Socket, from: InetAddress) {
+        var handedOn = false
+        try {
+            client.soTimeout = READ_TIMEOUT_MS
+            val request = read(BufferedInputStream(client.getInputStream())) ?: return
+            if (request.path == HostApi.MCP) {
+                slow.execute {
+                    try {
+                        write(client.getOutputStream(), answer(request))
+                    } catch (_: java.io.IOException) {
+                        // It is gone already.
+                    } finally {
+                        done(client, from)
+                    }
+                }
+                handedOn = true
+            } else {
                 write(client.getOutputStream(), answer(request))
-            } catch (_: Exception) {
-                // A broken or slow connection only affects itself.
             }
+        } catch (_: Exception) {
+            // A broken or slow connection only affects itself.
+        } finally {
+            if (!handedOn) done(client, from)
         }
     }
 
@@ -92,7 +119,7 @@ class LanServer(
         if (r.method == "GET") SCRIPTS[r.path]?.let { return Response(200, "text/javascript; charset=utf-8", it.value) }
         if (r.method == "GET") FONTS[r.path]?.let { return Response(200, "font/woff2", it.value, keep = true) }
         val token = r.headers["x-token"] ?: r.headers["authorization"]?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }?.substring(7)?.trim()
-        val reply = api.handle(r.method, r.path, token, r.body, r.headers)
+        val reply = api.answer(r.method, r.path, token, r.body, r.headers)
         return Response(reply.status, "application/json", reply.body.toByteArray())
     }
 
@@ -102,11 +129,13 @@ class LanServer(
 
     private fun read(input: InputStream): Request? {
         val budget = intArrayOf(MAX_HEADER_BYTES)
-        val first = line(input, budget)?.split(' ') ?: return null
+        // One byte now and then would keep a thread busy for hours.
+        val until = System.nanoTime() + REQUEST_MS * 1_000_000
+        val first = line(input, budget, until)?.split(' ') ?: return null
         if (first.size != 3 || first[0] !in setOf("GET", "POST", "DELETE") || !first[2].startsWith("HTTP/1.")) return null
         val headers = mutableMapOf<String, String>()
         while (true) {
-            val line = line(input, budget) ?: return null
+            val line = line(input, budget, until) ?: return null
             if (line.isEmpty()) break
             val colon = line.indexOf(':')
             if (colon <= 0) return null
@@ -119,17 +148,17 @@ class LanServer(
         var read = 0
         while (read < length) {
             val n = input.read(body, read, length - read)
-            if (n < 0) return null
+            if (n < 0 || System.nanoTime() > until) return null
             read += n
         }
         return Request(first[0], first[1].substringBefore('?'), headers, body.toString(Charsets.UTF_8))
     }
 
-    private fun line(input: InputStream, budget: IntArray): String? {
+    private fun line(input: InputStream, budget: IntArray, until: Long): String? {
         val sb = StringBuilder()
         while (true) {
             val c = input.read()
-            if (c < 0 || --budget[0] < 0) return null
+            if (c < 0 || --budget[0] < 0 || System.nanoTime() > until) return null
             if (c == '\n'.code) return sb.toString().trimEnd('\r')
             sb.append(c.toChar())
         }
@@ -153,7 +182,11 @@ class LanServer(
 
     companion object {
         const val DEFAULT_PORT = 8787
-        private const val MAX_THREADS = 8
+        private const val MAX_THREADS = 16
+
+        /** A browser opens six at most for one page. */
+        private const val MAX_FROM_ONE = 8
+        private const val REQUEST_MS = 10_000L
         private const val READ_TIMEOUT_MS = 5_000
         private const val MAX_HEADER_BYTES = 8_192
         private const val MAX_BODY_BYTES = HostApi.MAX_BODY

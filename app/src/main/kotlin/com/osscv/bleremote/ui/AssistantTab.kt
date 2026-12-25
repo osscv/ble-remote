@@ -97,7 +97,9 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
 
     // What is being worked on.
     private var proposal: ProgramSpec? = null
-    private var playingProposal = false
+    /** The session that plays the program shown here, or 0. */
+    private var playing = 0L
+    private val playingProposal get() = SessionStore.gate.mayContinue(playing)
     private var request: String? = null
     private var facts: Clarifier.Facts? = null
     private var question: Ask? = null
@@ -172,7 +174,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
         confirming = null
         facts = null
         proposal = null
-        playingProposal = false
+        playing = 0
         request = chat.request
         list.removeAllViews()
         chat.lines.forEach { list.addView(Bubbles.make(activity, it.text, it.mine, it.stats)) }
@@ -566,7 +568,8 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     private fun refine(spec: ProgramSpec, changes: List<Refinement>) {
         val next = Refinement.apply(spec, changes)
         propose(next, activity.getString(if (next == spec) R.string.assistant_same else R.string.assistant_changed))
-        if (playingProposal && SessionStore.isActive) RemoteCommands.start(activity, next, Origin.AI)
+        // Only while it still plays: after a STOP a change starts nothing.
+        RemoteCommands.update(activity, next, playing)
     }
 
     private fun propose(spec: ProgramSpec?, words: String) {
@@ -582,7 +585,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     }
 
     private fun start(spec: ProgramSpec) = gate.run(needsBluetooth = true) {
-        playingProposal = RemoteCommands.start(activity, spec, Origin.AI)
+        playing = RemoteCommands.open(activity, spec, Origin.AI)
         proposal = spec
     }
 
@@ -704,10 +707,10 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
                 }
                 val fitted = action.minutes?.let { ProgramLength.fit(spec, it * 60).withName(ProgramLength.nameWith(spec.name, it * 60)) } ?.let(RuleBook.limits(rules())::apply) ?: RuleBook.limits(rules()).apply(spec)
                 gate.run(needsBluetooth = true) {
-                    if (RemoteCommands.start(activity, fitted, Origin.AI)) {
+                    playing = RemoteCommands.open(activity, fitted, Origin.AI)
+                    if (playing != 0L) {
                         proposal = fitted
                         request = null
-                        playingProposal = true
                         say(s(R.string.assistant_playing, fitted.name))
                     }
                 }
@@ -761,7 +764,7 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     private fun play(action: AssistantAction.Level) = gate.run(needsBluetooth = true) {
         val plan = prefs.runPlan
         val program = ProgramSpec.Timer(Command.mode(action.level).code, action.minutes ?: plan.runMinutes, if (action.minutes == null) plan.pauseMinutes else 0)
-        playingProposal = false
+        playing = 0
         if (RemoteCommands.start(activity, program, Origin.AI)) say(activity.getString(R.string.assistant_playing, prefs.modeNames.mode(action.level)))
     }
 
@@ -775,7 +778,10 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
             days = a.days.map { it.value }.toSet(), repeats = a.daily, target = target.encode(),
             minutes = if (target is StartTarget.Mode) 15 else 0, gentle = a.gentle,
         )
-        Scheduler.put(activity, alarm)
+        if (!Scheduler.put(activity, alarm)) {
+            say(activity.getString(R.string.plan_full, Alarms.MAX))
+            return
+        }
         val whenText = listOfNotNull(
             String.format(Locale.ROOT, "%02d:%02d", a.hour, a.minute),
             when {
@@ -851,7 +857,6 @@ class AssistantTab(private val activity: MainActivity, private val gate: Command
     }
 
     fun onSession(state: SessionState) {
-        if (state.phase is SessionPhase.Idle) playingProposal = false
     }
 
     private companion object {

@@ -26,8 +26,12 @@ class LanAccess(private val random: SecureRandom = SecureRandom(), private val c
     private val guests = mutableListOf<Entry>()
     private var nextId = 1
     private var failures = 0
-    private var totalFailures = 0
+    private var lockouts = 0
     private var lockedUntil = 0L
+
+    /** Wrong PINs since the last [unlock], to show on this phone. */
+    var wrongPins = 0
+        private set
 
     var pin: String = newPin()
         private set
@@ -38,17 +42,20 @@ class LanAccess(private val random: SecureRandom = SecureRandom(), private val c
         if (now < lockedUntil) return PairResult.Locked(((lockedUntil - now + 999) / 1000).toInt())
         if (!same(pinTyped.trim().toByteArray(), pin.toByteArray())) {
             failures++
-            totalFailures++
+            wrongPins++
             if (failures >= MAX_FAILURES) {
                 failures = 0
-                lockedUntil = now + LOCK_MS
-                // Keep guessing pointless: a new PIN after every lock-out.
+                // Keep guessing pointless: a new PIN and a longer break every time.
+                val lock = (LOCK_MS shl lockouts.coerceAtMost(6)).coerceAtMost(MAX_LOCK_MS)
+                lockouts++
+                lockedUntil = now + lock
                 pin = newPin()
-                return PairResult.Locked((LOCK_MS / 1000).toInt())
+                return PairResult.Locked((lock / 1000).toInt())
             }
             return PairResult.WrongPin
         }
         failures = 0
+        lockouts = 0
         prune(now)
         if (guests.size >= MAX_GUESTS) return PairResult.Full
         val token = ByteArray(24).also(random::nextBytes).joinToString("") { "%02x".format(it) }
@@ -71,17 +78,31 @@ class LanAccess(private val random: SecureRandom = SecureRandom(), private val c
     @Synchronized
     fun guests(): List<LanGuest> = guests.map { LanGuest(it.id, it.name, it.lastSeenMs) }
 
+    /** Sends someone away. They know the PIN, so there is a new one; the others stay. */
     @Synchronized
     fun remove(id: Int) {
-        guests.removeAll { it.id == id }
+        if (guests.removeAll { it.id == id }) pin = newPin()
+    }
+
+    /** How long nobody can join because of wrong PINs; 0 = they can. */
+    @Synchronized
+    fun lockedMs(): Long = (lockedUntil - clock()).coerceAtLeast(0)
+
+    /** The person at the phone lets people try again now, with a new PIN. */
+    @Synchronized
+    fun unlock() {
+        failures = 0
+        lockouts = 0
+        wrongPins = 0
+        lockedUntil = 0
+        pin = newPin()
     }
 
     /** Sends everyone away and changes the PIN. */
     @Synchronized
     fun reset() {
         guests.clear()
-        failures = 0
-        pin = newPin()
+        unlock()
     }
 
     private fun prune(now: Long) = guests.removeAll { now - it.lastSeenMs > FORGET_MS }
@@ -94,6 +115,7 @@ class LanAccess(private val random: SecureRandom = SecureRandom(), private val c
         const val MAX_GUESTS = 5
         const val MAX_FAILURES = 5
         const val LOCK_MS = 60_000L
+        const val MAX_LOCK_MS = 3_600_000L
         const val ONLINE_MS = 6_000L
         private const val FORGET_MS = 30 * 60_000L
         private const val MAX_NAME = 24

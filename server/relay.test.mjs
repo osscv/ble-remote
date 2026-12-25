@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRelay, stunAnswer, startStun } from './relay.mjs';
+import { createRelay, network, stunAnswer, startStun } from './relay.mjs';
 import { createSocket } from 'node:dgram';
 
 const ROOM = 'A'.repeat(22), OWNER = 'h'.repeat(32);
@@ -99,11 +99,51 @@ test('serves the page with a strict policy, and nothing else', async t => {
   for (const p of ['/../relay.mjs', '/relay.mjs', '/r/short/ask', `/r/${ROOM}/ask/more`, '/r']) assert.equal((await call(p)).status, 404, p);
 });
 
-test('call helpers are only for rooms that are open', async t => {
-  const call = await start(t, { stunPort: 3478, turnUrl: 'turn:turn.example:3478', turnSecret: 's' });
-  assert.equal((await call(`/r/${ROOM}/ice`)).status, 503);
+test('junk is dropped by the phone and gives its place back', async t => {
+  const call = await start(t, { askMs: 5_000, waiting: 3 });
   await call(`/r/${ROOM}/open`, {}, own);
-  const { iceServers } = (await call(`/r/${ROOM}/ice`)).json;
+  const junk = [1, 2, 3].map(() => call(`/r/${ROOM}/ask`, { data: 'junk' }));
+  await new Promise(r => setTimeout(r, 50));
+  assert.equal((await call(`/r/${ROOM}/ask`, { data: 'x' })).status, 503, 'one visitor cannot take all the places');
+  const { asks } = (await call(`/r/${ROOM}/poll`, {}, own)).json;
+  const polled = call(`/r/${ROOM}/poll`, { drop: asks.map(a => a.id) }, own);
+  assert.deepEqual((await Promise.all(junk)).map(r => r.status), [400, 400, 400]);
+  const asked = call(`/r/${ROOM}/ask`, { data: 'real' });
+  const [real] = (await polled).json.asks;
+  assert.equal(real.data, 'real');
+  await call(`/r/${ROOM}/reply`, { id: real.id, data: 'x'.repeat(400_000) }, own);
+  assert.equal((await asked).json.data.length, 400_000);
+});
+
+test('the phone never gets more at once than it takes', async t => {
+  const call = await start(t, { askMs: 3_000 });
+  await call(`/r/${ROOM}/open`, {}, own);
+  const big = [1, 2, 3, 4, 5].map(() => call(`/r/${ROOM}/ask`, { data: 'x'.repeat(150_000) }));
+  await new Promise(r => setTimeout(r, 200));
+  let got = 0;
+  while (got < 5) {
+    const r = await call(`/r/${ROOM}/poll`, {}, own);
+    assert.ok(r.text.length < 600_000);
+    got += r.json.asks.length;
+    for (const a of r.json.asks) await call(`/r/${ROOM}/reply`, { id: a.id, data: 'ok' }, own);
+  }
+  assert.ok((await Promise.all(big)).every(r => r.status === 200));
+});
+
+test('one home counts as one visitor', () => {
+  assert.equal(network('::ffff:192.0.2.7'), '192.0.2.7');
+  assert.equal(network('2001:db8:1:2::1'), network('2001:db8:1:2:ffff:1:2:3'));
+  assert.notEqual(network('2001:db8:1:2::1'), network('2001:db8:1:3::1'));
+  assert.equal(network('?'), '?');
+});
+
+test('call helpers are only for the phone, which passes them on', async t => {
+  const call = await start(t, { stunPort: 3478, turnUrl: 'turn:turn.example:3478', turnSecret: 's' });
+  assert.equal((await call(`/r/${ROOM}/ice`)).status, 400);
+  await call(`/r/${ROOM}/open`, {}, own);
+  assert.equal((await call(`/r/${ROOM}/ice`)).status, 400);
+  assert.equal((await call(`/r/${ROOM}/ice`, null, { 'X-Host': 'z'.repeat(32) })).status, 404);
+  const { iceServers } = (await call(`/r/${ROOM}/ice`, null, own)).json;
   assert.equal(iceServers[0].urls, 'stun:127.0.0.1:3478');
   assert.match(iceServers[1].username, /^\d+$/);
   assert.equal(Buffer.from(iceServers[1].credential, 'base64').length, 20);
@@ -119,7 +159,9 @@ test('STUN tells a phone its own address', async t => {
   assert.deepEqual([...six.subarray(28)].map((b, i) => b ^ request[4 + i]).map(b => b.toString(16).padStart(2, '0')).join(''), '20010db8000000000000000000000001');
   assert.equal(stunAnswer(Buffer.from('hello'), {}), null);
 
-  const stop = startStun(39478, '127.0.0.1'); t.after(stop);
+  const { stop, sockets } = startStun(39478, '127.0.0.1'); t.after(stop);
+  // A packet that says it comes from port 0 cannot be answered, and must not end the server.
+  sockets[0].emit('message', request, { address: '127.0.0.1', port: 0, family: 'IPv4' });
   const s = createSocket('udp4'); t.after(() => s.close());
   const answered = new Promise(done => s.once('message', done));
   await new Promise(r => setTimeout(r, 50));

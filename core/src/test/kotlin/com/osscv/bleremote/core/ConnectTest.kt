@@ -107,6 +107,25 @@ class ConnectTest {
         assertFalse(ask(1, "x"))
     }
 
+    @Test
+    fun `the word changes each minute and the one before still counts`() {
+        var now = 0L
+        val word = RelayWord { now }
+        val first = word.now()
+        assertTrue(word.isGood(first))
+        assertFalse(word.isGood(""))
+        assertFalse(word.isGood("guess"))
+        now += RelayWord.CHANGE_MS
+        val second = word.now()
+        assertNotEquals(first, second)
+        assertTrue(word.isGood(first) && word.isGood(second))
+        now += RelayWord.CHANGE_MS
+        assertFalse(word.isGood(first))
+        assertTrue(word.isGood(second))
+        now += 5 * RelayWord.CHANGE_MS
+        assertFalse("after a long silence nothing old counts", word.isGood(second))
+    }
+
     // --- Through the real server ---
 
     private fun server(vararg env: Pair<String, String>): String {
@@ -170,6 +189,137 @@ class ConnectTest {
         var gone: Throwable? = null
         while (gone == null && System.currentTimeMillis() < end) gone = runCatching { guest.state() }.exceptionOrNull()
         assertTrue("$gone", gone is IOException && gone !is LanClient.Refused)
+    }
+
+    @Test
+    fun `a request the server saved is worth nothing after the phone was started again`() {
+        val link = RelayLink.create(server())
+        val token = RelayHost.newToken()
+        share(link, token = token).until(RelayHost.State.ONLINE)
+        val guest = LanClient(link).apply { join(access.pin, "Sam") }
+        // What a dishonest server could have kept: the same person, locked with the right key and the word of then.
+        val cipher = RelayCipher(link)
+        fun send(ask: RelayAsk): RelayReply? {
+            val sealed = "{\"data\":\"${cipher.lock(ask)}\"}"
+            val a = RelayHttp.call("${link.server}/r/${link.room}/ask", sealed)
+            return cipher.openReply(Json.parseToJsonElement(a.body).jsonObject["data"]?.jsonPrimitive?.content ?: return null, ask)
+        }
+        val pin = "{\"pin\":\"${access.pin}\",\"name\":\"Kim\"}"
+        val hello = send(RelayAsk("someone-else", 1, "POST", "/api/pair", null, pin))!!
+        assertEquals("nothing happens without the word", RelayWord.AGAIN, hello.s)
+        assertEquals(1, access.guests().size)
+        val joined = send(RelayAsk("someone-else", 2, "POST", "/api/pair", null, pin, hello.e))!!
+        val theirs = Json.parseToJsonElement(joined.b).jsonObject.getValue("token").jsonPrimitive.content
+        val saved = RelayAsk("someone-else", 3, "POST", "/api/level", theirs, "{\"level\":6}", joined.e)
+        assertEquals(200, send(saved)?.s)
+        assertNull("sent again at once", send(saved))
+        assertEquals(listOf("level 6"), calls.toList())
+        relay!!.close()
+        Thread.sleep(300)
+        share(link, token = token).until(RelayHost.State.ONLINE)
+        assertEquals("sent again later", RelayWord.AGAIN, send(saved)?.s)
+        assertEquals(listOf("level 6"), calls.toList())
+        // The real guest notices nothing of that.
+        guest.level(2)
+        assertEquals(listOf("level 6", "level 2"), calls.toList())
+        assertEquals("[]", Json.parseToJsonElement(guest.ice()).jsonObject["iceServers"].toString())
+    }
+
+    @Test
+    fun `STOP does not wait for an AI that waits for an answer, and trouble inside does not end the app`() {
+        val waits = java.util.concurrent.CountDownLatch(1)
+        val ai = object : McpHost {
+            override fun rules() = McpRules(5, 30, true, false)
+            override fun state() = host.state(LanGuest(0, "AI", 0))
+            override fun items() = host.items()
+            override fun program(itemId: String): ProgramSpec? = null
+            override fun play(program: ProgramSpec, from: String): String? = null
+            override fun level(level: Int, from: String): String? { waits.await(20, java.util.concurrent.TimeUnit.SECONDS); return null }
+            override fun stop(from: String): String? = throw StackOverflowError()
+            override fun save(program: ProgramSpec, from: String): String? = null
+            override fun say(text: String, from: String) {}
+            override fun messages(after: Int) = emptyList<PartyMessage>()
+            override fun ask(question: String, options: List<String>, from: String) = 1
+            override fun answer(id: Int): PartyQuestion? = null
+            override fun history() = ""
+        }
+        api.mcp = McpServer("KEY", ai, "1")
+        val link = RelayLink.create(server())
+        share(link).until(RelayHost.State.ONLINE)
+        val lan = LanServer(java.net.InetAddress.getByName("127.0.0.1"), api, 0)
+        try {
+            val tool = { name: String, args: String -> "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$name\",\"arguments\":$args}}" }
+            val far = RelayTransport(link)
+            val blocked = (1..5).map { Thread { runCatching { far.call("POST", "/mcp", "KEY", tool("set_level", "{\"level\":3}")) } }.apply { isDaemon = true; start() } }
+            fun near(body: String): String {
+                val c = java.net.URL("${lan.url}/mcp").openConnection() as java.net.HttpURLConnection
+                c.doOutput = true
+                c.setRequestProperty("Authorization", "Bearer KEY")
+                c.outputStream.use { it.write(body.toByteArray()) }
+                return "${c.responseCode} " + (c.errorStream ?: c.inputStream).bufferedReader().readText()
+            }
+            val alsoBlocked = (1..2).map { Thread { runCatching { near(tool("set_level", "{\"level\":3}")) } }.apply { isDaemon = true; start() } }
+            Thread.sleep(700)
+            for (guest in listOf(LanClient(link), LanClient("127.0.0.1", lan.port))) {
+                guest.join(access.pin, "Sam")
+                val before = System.nanoTime()
+                guest.stop()
+                assertTrue((System.nanoTime() - before) / 1_000_000 < 2_000)
+            }
+            assertEquals(listOf("stop", "stop"), calls.toList())
+            assertTrue(near(tool("stop", "{}")).startsWith("500 "))
+            waits.countDown()
+            (blocked + alsoBlocked).forEach { it.join(5_000) }
+            // An id made to break the answer, and several tools at once.
+            assertTrue(near("{\"id\":" + "{\"a\":".repeat(5_000) + "1" + "}".repeat(5_000) + ",\"method\":\"ping\"}").let { it.startsWith("200 ") || it.startsWith("400 ") || it.startsWith("500 ") })
+            val several = near("[${tool("say", "{\"text\":\"a\"}")},${tool("say", "{\"text\":\"b\"}")}]")
+            assertTrue(several, "one tool call at a time" in several && "Shown." in several)
+        } finally {
+            waits.countDown()
+            lan.close()
+        }
+    }
+
+    @Test
+    fun `a slow visitor on the Wi-Fi does not keep others out`() {
+        val lan = LanServer(java.net.InetAddress.getByName("127.0.0.1"), api, 0)
+        val slow = (1..7).map { java.net.Socket("127.0.0.1", lan.port).apply { getOutputStream().write("GET / HT".toByteArray()) } }
+        try {
+            LanClient("127.0.0.1", lan.port).apply { join(access.pin, "Sam") }.stop()
+            assertEquals(listOf("stop"), calls.toList())
+            val more = (1..4).map { java.net.Socket("127.0.0.1", lan.port).apply { soTimeout = 2_000 } }
+            assertTrue("too many from one address are closed", more.count { runCatching { it.getInputStream().read() }.getOrNull() == -1 } >= 3)
+            more.forEach { it.close() }
+        } finally {
+            slow.forEach { it.close() }
+            lan.close()
+        }
+    }
+
+    @Test
+    fun `whoever was sent away needs the new PIN, and guessing takes longer and longer`() {
+        var now = 0L
+        val a = LanAccess { now }
+        val old = a.pin
+        val token = (a.pair(old, "Sam") as LanAccess.PairResult.Ok).token
+        val other = (a.pair(old, "Kim") as LanAccess.PairResult.Ok).token
+        a.remove(a.guest(token)!!.id)
+        assertNull(a.guest(token))
+        assertEquals("Kim", a.guest(other)?.name)
+        assertNotEquals(old, a.pin)
+        fun lock(): Int {
+            repeat(LanAccess.MAX_FAILURES - 1) { assertEquals(LanAccess.PairResult.WrongPin, a.pair("x", "")) }
+            return (a.pair("x", "") as LanAccess.PairResult.Locked).seconds.also { now += it * 1000L }
+        }
+        assertEquals(listOf(60, 120, 240, 480, 960, 1920, 3600, 3600), (1..8).map { lock() })
+        assertEquals(40, a.wrongPins)
+        a.pair("x", "")
+        a.unlock()
+        assertEquals(0L, a.lockedMs())
+        assertEquals(0, a.wrongPins)
+        assertEquals(60, lock())
+        now -= 1_000
+        assertEquals(1_000L, a.lockedMs())
     }
 
     @Test
@@ -272,7 +422,7 @@ class ConnectTest {
         override fun items() = host.items()
         override fun play(program: ProgramSpec, from: String): String? = refuse ?: run { played += program; calls += "from $from"; null }
         override fun program(itemId: String) = if (itemId == "scene:waves") ProgramSpec.Custom("Waves", listOf(SeqStep(8, 60), SeqStep(2, 60)), 30) else null
-        override fun save(program: ProgramSpec): String? { saved += program; return null }
+        override fun save(program: ProgramSpec, from: String): String? { saved += program; return null }
         override fun level(level: Int, from: String): String? { calls += "level $level"; return null }
         override fun stop(from: String): String? { calls += "stop"; return null }
         override fun say(text: String, from: String) { chat.say(9, from, text) }
@@ -397,11 +547,14 @@ class ConnectTest {
         val log = mutableListOf<String>()
         var playing: ProgramSpec? = null
         var why: String? = null
-        override fun start(program: ProgramSpec, ai: Boolean): Boolean { playing = program; log += "start ${program.name}"; return true }
+        var own = false
+        var fails = false
+        override fun start(program: ProgramSpec, ai: Boolean): Boolean { if (fails) return false; playing = program; log += "start ${program.name}"; return true }
         override fun level(levels: List<Int>): Boolean { log += "level $levels"; return true }
         override fun stop(): Boolean { playing = null; log += "stop"; return true }
-        override fun end() { playing = null }
+        override fun end() { playing = null; log += "end" }
         override fun blocked() = why
+        override fun busy() = own
     }
 
     private var ms = 0L
@@ -454,6 +607,70 @@ class ConnectTest {
         assertNull(p.stop(kim))
         assertTrue("STOP empties the line", p.queue.isEmpty)
         assertEquals("stop", phone.log.last())
+    }
+
+    @Test
+    fun `the next turn takes over without a STOP in between, or ends what was on`() {
+        val p = party().apply { turns = true }
+        p.turn(sam, "Sam", short)
+        p.turn(kim, "Kim", short)
+        p.turn(sam, "Sam", short)
+        p.turn(kim, "Kim")
+        ms += 60_000
+        p.tick()
+        assertEquals("the session goes on, and with it its time limit", listOf("start Short", "start Short"), phone.log)
+        phone.why = "Not during a call"
+        ms += 60_000
+        p.tick()
+        assertNull("nothing plays on for whoever was before", phone.playing)
+        phone.why = null
+        ms += 60_000
+        p.tick()
+        assertTrue(p.mayControl(kim))
+        assertEquals("live control starts quiet", "end", phone.log.last())
+        p.stop(kim)
+        phone.fails = true
+        p.turn(sam, "Sam", short)
+        assertNull(phone.playing)
+    }
+
+    @Test
+    fun `what the person started themselves is left alone by turns and other AIs`() {
+        val p = party().apply { turns = true }
+        phone.own = true
+        assertEquals(PartyRun.BUSY, p.play(short, PartyRun.MCP, "AI"))
+        assertEquals(PartyRun.BUSY, p.level(listOf(3), PartyRun.MCP, "AI"))
+        assertTrue(p.queue.isEmpty)
+        p.turn(sam, "Sam", short)
+        assertFalse("start Short" in phone.log)
+        assertEquals(PartyRun.BUSY, p.chat.after(0).last().text)
+        phone.own = false
+        p.stop(sam)
+        assertNull(p.play(short, PartyRun.MCP, "AI"))
+        assertEquals("start Short", phone.log.last())
+    }
+
+    @Test
+    fun `a wish keeps to the limit of now, and only watching ends turns`() {
+        val p = party().apply { turns = true }
+        p.turn(sam, "Sam", short)
+        p.turn(kim, "Kim", short)
+        p.maxLevel = 3
+        ms += 60_000
+        p.tick()
+        assertTrue(p.mayControl(kim))
+        assertEquals(3, phone.playing!!.timeline().segments.maxOf { it.mode })
+        p.turn(sam, "Sam", short)
+        p.mode = ShareMode.WATCH
+        assertTrue(p.queue.isEmpty)
+        assertNull(phone.playing)
+        // Characters that the person here asked to play go on.
+        p.addPlayer(Persona.BUILT_IN[0], 60, 5)
+        p.mode = ShareMode.CONTROL
+        p.turn(sam, "Sam", short)
+        p.mode = ShareMode.WATCH
+        assertEquals("Nova", phone.playing!!.name)
+        assertEquals(1, p.queue.lines(ms).size)
     }
 
     @Test

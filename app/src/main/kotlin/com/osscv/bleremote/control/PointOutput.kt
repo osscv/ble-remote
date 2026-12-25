@@ -143,6 +143,9 @@ class PointOutput(private val context: Context, private val prefs: Prefs, privat
         val firstReached = first.stop()
         val secondReached = second.stop()
         if (output == PlayOn.PHONE) return true
+        // Not connected, for example after the app was ended: connecting brings it to level 0.
+        if (!firstReached && prefs.deviceKind == DeviceKind.LINKED) first.resume()
+        if (!secondReached && prefs.secondAddress != null) second.resume()
         return (firstReached || prefs.deviceKind != DeviceKind.LINKED || prefs.linkedAddress == null) && (secondReached || prefs.secondAddress == null)
     }
 

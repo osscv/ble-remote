@@ -65,6 +65,19 @@ object Alarms {
         if (text.isNullOrBlank()) emptyList()
         else runCatching { json.decodeFromString(list, text) }.getOrDefault(emptyList()).filter { it.isValid() }.distinctBy { it.id }
 
+    /**
+     * [list] with [alarm] added or replaced; null when there is no room. Plans whose day is
+     * over make room, the oldest first.
+     */
+    fun with(list: List<Alarm>, alarm: Alarm, now: ZonedDateTime): List<Alarm>? {
+        if (list.any { it.id == alarm.id }) return list.map { if (it.id == alarm.id) alarm else it }
+        if (list.size < MAX) return list + alarm
+        val oldest = list.filter { it.isOver(now) }.minByOrNull { it.date + "%02d%02d".format(it.hour, it.minute) } ?: return null
+        return list - oldest + alarm
+    }
+
+    fun hasRoom(list: List<Alarm>, now: ZonedDateTime): Boolean = list.size < MAX || list.any { it.isOver(now) }
+
     fun newId(existing: List<Alarm>): Int = (existing.maxOfOrNull { it.id } ?: 0) + 1
 
     /** The alarm that goes off first, with its time; null when none is on. */

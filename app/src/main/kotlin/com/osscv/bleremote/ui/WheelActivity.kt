@@ -4,6 +4,7 @@ import android.widget.LinearLayout
 import com.google.android.material.button.MaterialButton
 import com.osscv.bleremote.R
 import com.osscv.bleremote.control.RemoteCommands
+import com.osscv.bleremote.control.SessionStore
 import com.osscv.bleremote.control.Targets
 import com.osscv.bleremote.core.Command
 import com.osscv.bleremote.core.Durations
@@ -83,6 +84,7 @@ class WheelActivity : ScreenActivity(R.string.wheel_title) {
     private fun turn() {
         if (wheelView.spinning) return
         go?.isEnabled = false
+        val stops = SessionStore.gate.stops
         wheelView.spin { i ->
             go?.isEnabled = true
             val slice = wheelView.wheel.slices[i]
@@ -90,7 +92,8 @@ class WheelActivity : ScreenActivity(R.string.wheel_title) {
                 WHAT -> StartTarget.decode(slice.value)?.let(::choose)
                 LEVEL -> level = slice.value.toInt()
                 TIME -> minutes = slice.value.toInt()
-                else -> mine?.let { drawn(it, slice.value.toInt()) }
+                // STOP while it was spinning: then nothing starts by itself.
+                else -> mine?.let { drawn(it, slice.value.toInt(), mayPlay = SessionStore.gate.stops == stops) }
             }
             show(slice.label)
         }
@@ -100,13 +103,13 @@ class WheelActivity : ScreenActivity(R.string.wheel_title) {
         program = Targets.resolve(this, target)?.let { Targets.label(this, target) to it }
     }
 
-    private fun drawn(wheel: OwnWheel, index: Int) {
+    private fun drawn(wheel: OwnWheel, index: Int, mayPlay: Boolean) {
         val field = wheel.fields.getOrNull(index) ?: return
         if (wheel.once) save(wheel.drawn(index))
         field.program?.let { program = field.label to it } ?: StartTarget.decode(field.target)?.let(::choose)
         if (field.level > 0) level = field.level
         if (field.minutes > 0) minutes = field.minutes
-        if (wheel.playNow && field.plays) play()
+        if (wheel.playNow && field.plays && mayPlay) play()
     }
 
     /** What came out, together with what other wheels said before. */

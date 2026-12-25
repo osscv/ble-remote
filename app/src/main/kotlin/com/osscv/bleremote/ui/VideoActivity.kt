@@ -299,9 +299,9 @@ class VideoActivity : ScreenActivity(R.string.video_title) {
     }
 
     private fun stopPlaying() {
-        val mine = SessionStore.gate.mayContinue(session)
+        val mine = session
         silence()
-        if (mine) RemoteCommands.stop(this)
+        RemoteCommands.end(this, mine)
     }
 
     /** The session is over: the file stops too and nothing more is sent. */

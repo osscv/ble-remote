@@ -1532,7 +1532,7 @@
     <string name="mcp_max_level">Up to %1$s</string>
     <string name="mcp_max_minutes">Longest it can play in one go</string>
     <string name="mcp_ask">Ask me first</string>
-    <string name="mcp_ask_text">Before it starts something or goes stronger. A yes counts for 30 minutes. Softer and STOP never need a yes.</string>
+    <string name="mcp_ask_text">Before it starts or saves something, or goes stronger. A yes counts for 30 minutes. Softer, pausing and STOP never need one. After a STOP by someone else it always asks.</string>
     <string name="mcp_history">May read my records</string>
     <string name="mcp_history_text">Only a summary of your habits, no list and no places</string>
     <string name="mcp_can">What it can do</string>
@@ -1564,5 +1564,15 @@
     <plurals name="home_people">
         <item quantity="one">%1$d connected</item>
         <item quantity="other">%1$d connected</item>
+    </plurals>
+    <string name="alarm_busy">Something else was playing.</string>
+    <string name="mcp_may_save">%1$s wants to save the program \"%2$s\". Allow it for 30 minutes?</string>
+    <string name="mcp_library_full">The library is full. The person has to delete some programs first.</string>
+    <string name="connect_locked">Joining is paused</string>
+    <string name="connect_unlock">Allow again with a new PIN</string>
+    <string name="connect_removed">%1$s is out. The PIN is a new one now.</string>
+    <plurals name="connect_locked_text">
+        <item quantity="one">%1$d wrong PIN was entered. New people can try again in %2$s. Whoever is in already stays.</item>
+        <item quantity="other">%1$d wrong PINs were entered. New people can try again in %2$s. Whoever is in already stays.</item>
     </plurals>
 </resources>

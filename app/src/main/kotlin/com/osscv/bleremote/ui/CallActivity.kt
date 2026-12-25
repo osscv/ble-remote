@@ -41,8 +41,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Video and voice with the people who joined, or with the phone this one controls. Picture
@@ -183,12 +181,9 @@ class CallActivity : BaseActivity() {
 
     /** How the two sides find each other when they are not on the same network; from the person's own server only. */
     private fun iceServers(): JsonArray {
-        val url = (if (joined) Joined.client?.iceUrl else SharedSession.current?.iceUrl()) ?: return JsonArray(emptyList())
         return runCatching {
-            val c = URL(url).openConnection() as HttpURLConnection
-            c.connectTimeout = 5_000
-            c.readTimeout = 5_000
-            c.inputStream.bufferedReader().use { Json.parseToJsonElement(it.readText().take(20_000)).jsonObject["iceServers"] as JsonArray }
+            val answer = if (joined) Joined.client?.ice() else SharedSession.current?.ice()
+            Json.parseToJsonElement(answer.orEmpty()).jsonObject["iceServers"] as JsonArray
         }.getOrDefault(JsonArray(emptyList()))
     }
 

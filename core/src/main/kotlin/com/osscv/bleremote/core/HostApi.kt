@@ -84,6 +84,9 @@ interface LanHost {
 
     /** Leaves notes for setting up a call and picks up those that wait. */
     fun notes(send: List<String>, guest: LanGuest): List<String> = emptyList()
+
+    /** What the person's own server says about finding each other for a call, as JSON; "" without one. */
+    fun ice(): String = ""
 }
 
 /**
@@ -128,6 +131,17 @@ class HostApi(private val access: LanAccess, private val host: LanHost) {
     @Serializable
     private data class Problem(val error: String)
 
+    /** Like [handle], but whatever goes wrong inside is an answer too and never ends the app. */
+    fun answer(method: String, path: String, token: String?, body: String, headers: Map<String, String>? = null): Reply =
+        try {
+            handle(method, path, token, body, headers)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            problem(503, "The other phone is closing the connection")
+        } catch (_: Throwable) { // Also an error such as a stack that is full, from a message made for that.
+            problem(500, "That did not work on the other phone")
+        }
+
     /** [headers] (lower-case names) are only there when the request came straight over HTTP. */
     fun handle(method: String, path: String, token: String?, body: String, headers: Map<String, String>? = null): Reply {
         if (path == MCP) return mcp?.handle(method, token, body, headers) ?: problem(404, "Not switched on")
@@ -150,6 +164,7 @@ class HostApi(private val access: LanAccess, private val host: LanHost) {
             }
             "POST /api/messages" -> ok(ListSerializer(PartyMessage.serializer()), host.messages(parse(AfterBody.serializer(), body)?.after ?: 0))
             "POST /api/notes" -> notes(body, guest)
+            "GET /api/ice" -> Reply(200, host.ice().ifEmpty { """{"iceServers":[]}""" })
             else -> problem(404, "Not found")
         }
     }

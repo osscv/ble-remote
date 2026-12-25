@@ -19,11 +19,11 @@ export function viaServer(link, token) {
   if (!m) throw new Error('That link is not complete');
   const key = Buffer.from(m[2], 'base64url'), room = createHash('sha256').update('room|' + m[2]).digest().subarray(0, 16).toString('base64url');
   const me = randomBytes(12).toString('base64url');
-  let n = 0;
-  return async body => {
+  let n = 0, word = '';
+  const once = async body => {
     const count = ++n, iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', key, iv);
     cipher.setAAD(Buffer.from('ask|' + room));
-    const plain = JSON.stringify({ c: me, n: count, m: 'POST', p: '/mcp', t: token, b: body });
+    const plain = JSON.stringify({ c: me, n: count, m: 'POST', p: '/mcp', t: token, b: body, e: word });
     const data = Buffer.concat([iv, cipher.update(plain, 'utf8'), cipher.final(), cipher.getAuthTag()]).toString('base64url');
     const res = await fetch(`${m[1]}/r/${room}/ask`, { method: 'POST', body: JSON.stringify({ data }), signal: AbortSignal.timeout(30_000) });
     const answer = await res.json().catch(() => ({}));
@@ -31,8 +31,11 @@ export function viaServer(link, token) {
     const raw = Buffer.from(answer.data, 'base64url'), open = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
     open.setAAD(Buffer.from(`reply|${room}|${me}|${count}`)); open.setAuthTag(raw.subarray(-16));
     const reply = JSON.parse(Buffer.concat([open.update(raw.subarray(12, -16)), open.final()]).toString('utf8'));
+    word = reply.e || '';
     return { status: reply.s, body: reply.b };
   };
+  // The phone changes its word every minute. With an old one nothing was done, and the answer holds the new one.
+  return async body => { const first = await once(body); return first.status === 428 ? once(body) : first; };
 }
 
 export function direct(url, token) {
@@ -60,7 +63,11 @@ export function bridge(input, output, pass, log = () => {}) {
     try {
       const { status, body } = await pass(line, message);
       if (status === 401) throw new Error('The key is not right. Copy it again from the app.');
-      if (body.trim() && id !== undefined || Array.isArray(message)) { if (body.trim()) say(JSON.parse(body)); }
+      if (!body.trim() || id === undefined && !Array.isArray(message)) return;
+      let answer;
+      try { answer = JSON.parse(body); } catch { throw new Error(`Something else answered (${status})`); }
+      if (!Array.isArray(answer) && answer?.jsonrpc !== '2.0') throw new Error(answer?.error || `Status ${status}`);
+      say(answer);
     } catch (e) {
       log(e.message);
       if (id !== undefined) say({ jsonrpc: '2.0', id, error: { code: -32000, message: `The phone cannot be reached: ${e.message}` } });

@@ -80,10 +80,46 @@ data class RelayAsk(
     val p: String,
     val t: String? = null,
     val b: String = "",
+    /** The phone's latest [RelayWord], from its last answer. */
+    val e: String = "",
 )
 
 @Serializable
-data class RelayReply(val s: Int, val b: String)
+data class RelayReply(val s: Int, val b: String, /** The word to use from now on. */ val e: String = "")
+
+/**
+ * A random word that the phone puts into every answer and wants to see in every request. It
+ * changes each minute, and the one before still counts. So a server that keeps a request
+ * back, or saves it for after the phone was started again, cannot use it any more.
+ */
+class RelayWord(private val random: SecureRandom = SecureRandom(), private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    private var before = ""
+    private var word = new()
+    private var since = clock()
+
+    @Synchronized
+    fun now(): String {
+        val age = clock() - since
+        if (age >= CHANGE_MS) {
+            before = if (age < 2 * CHANGE_MS) word else ""
+            word = new()
+            since = clock()
+        }
+        return word
+    }
+
+    @Synchronized
+    fun isGood(given: String): Boolean = given.isNotEmpty() && (given == now() || given == before)
+
+    private fun new() = RelayLink.encode(ByteArray(12).also(random::nextBytes))
+
+    companion object {
+        const val CHANGE_MS = 60_000L
+
+        /** Answer to a request with an old word: ask again with the one that came along. Nothing was done. */
+        const val AGAIN = 428
+    }
+}
 
 /** Locks and unlocks what goes through the server (AES-256-GCM). Tied to the room, the side and the request. */
 class RelayCipher(link: RelayLink, private val random: SecureRandom = SecureRandom()) {
@@ -243,10 +279,19 @@ class RelayHost(
     @Serializable
     private data class Answered(val id: Long, val data: String)
 
+    /** Requests this phone does not answer, so that they do not take up places at the server. */
+    @Serializable
+    private data class Listen(val drop: List<Long> = emptyList())
+
     private val cipher = RelayCipher(link)
     private val seen = SeenAsks()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val pool = ThreadPoolExecutor(1, 4, 30, TimeUnit.SECONDS, ArrayBlockingQueue(64))
+    private val word = RelayWord()
+    private val pool = workers(6, 64)
+
+    /** Another AI may wait for the person's answer; nobody else waits for that, least of all a STOP. */
+    private val slow = workers(3, 16)
+    private var dropped = mutableListOf<Long>()
     private val base = "${link.server}/r/${link.room}"
     private val headers = mapOf("X-Host" to hostToken) + (password?.takeIf { it.isNotBlank() }?.let { mapOf("X-Password" to it) } ?: emptyMap())
 
@@ -275,7 +320,9 @@ class RelayHost(
                         else -> State.NOT_OURS
                     }
                 } else {
-                    val a = RelayHttp.call("$base/poll", "{}", headers, readMs = POLL_READ_MS) { waiting = it }
+                    val listen = json.encodeToString(Listen.serializer(), Listen(dropped))
+                    dropped = mutableListOf()
+                    val a = RelayHttp.call("$base/poll", listen, headers, readMs = POLL_READ_MS) { waiting = it }
                     if (a.status == 200) {
                         json.decodeFromString(Polled.serializer(), a.body).asks.forEach(::answer)
                     } else {
@@ -308,23 +355,36 @@ class RelayHost(
 
     private fun answer(ask: Ask) {
         // Wrong key, damaged or sent again: no answer, as if nobody was here.
-        val request = cipher.openAsk(ask.data)?.takeIf(seen::fresh) ?: return
+        val request = cipher.openAsk(ask.data)?.takeIf(seen::fresh)
+        if (request == null) {
+            dropped += ask.id
+            return
+        }
         try {
-            pool.execute {
-                val reply = if (request.b.length > HostApi.MAX_BODY) api.problem(413, "Too long") else api.handle(request.m, request.p, request.t, request.b)
-                val body = json.encodeToString(Answered.serializer(), Answered(ask.id, cipher.lock(RelayReply(reply.status, reply.body), request)))
+            (if (request.p == HostApi.MCP) slow else pool).execute {
+                val reply = when {
+                    !word.isGood(request.e) -> HostApi.Reply(RelayWord.AGAIN, "")
+                    request.b.length > HostApi.MAX_BODY -> api.problem(413, "Too long")
+                    else -> api.answer(request.m, request.p, request.t, request.b)
+                }
+                val body = json.encodeToString(Answered.serializer(), Answered(ask.id, cipher.lock(RelayReply(reply.status, reply.body, word.now()), request)))
                 runCatching { RelayHttp.call("$base/reply", body, headers) }
             }
         } catch (_: RejectedExecutionException) {
             // Too busy; the guest asks again.
+            dropped += ask.id
         }
     }
+
+    /** How two devices on different networks find each other for a call, as the server knows it; "" when it does not say. Blocks. */
+    fun ice(): String = runCatching { RelayHttp.call("$base/ice", null, headers, readMs = 5_000) }.getOrNull()?.takeIf { it.status == 200 }?.body.orEmpty()
 
     /** Leaves at once; the server is told so that guests hear about it. */
     override fun close() {
         if (!running) return
         running = false
         pool.shutdown()
+        slow.shutdown()
         Thread({
             runCatching { waiting?.disconnect() }
             thread.interrupt()
@@ -336,6 +396,9 @@ class RelayHost(
         /** A little longer than the server keeps a request waiting. */
         private const val POLL_READ_MS = 40_000
         private const val MAX_WAIT_MS = 30_000L
+
+        /** [count] threads at once, gone when there is nothing to do; [waiting] more requests may wait. */
+        internal fun workers(count: Int, waiting: Int) = ThreadPoolExecutor(count, count, 30, TimeUnit.SECONDS, ArrayBlockingQueue(waiting)).apply { allowCoreThreadTimeOut(true) }
 
         fun newToken(random: SecureRandom = SecureRandom()): String = RelayLink.encode(ByteArray(24).also(random::nextBytes))
     }
@@ -353,16 +416,26 @@ class RelayTransport(private val link: RelayLink) : GuestTransport {
     private val count = java.util.concurrent.atomic.AtomicLong()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    @Volatile
+    private var word = ""
+
     @Serializable
     private data class Sealed(val data: String = "")
 
     override fun call(method: String, path: String, token: String?, body: String?): Pair<Int, String> {
-        val ask = RelayAsk(me, count.incrementAndGet(), method, path, token, body.orEmpty())
+        val first = once(method, path, token, body)
+        val reply = if (first.s == RelayWord.AGAIN) once(method, path, token, body) else first
+        return reply.s to reply.b
+    }
+
+    private fun once(method: String, path: String, token: String?, body: String?): RelayReply {
+        val ask = RelayAsk(me, count.incrementAndGet(), method, path, token, body.orEmpty(), word)
         val a = RelayHttp.call("${link.server}/r/${link.room}/ask", json.encodeToString(Sealed.serializer(), Sealed(cipher.lock(ask))), readMs = 25_000)
         if (a.status != 200) throw IOException(if (a.status == 503 || a.status == 404) "The other phone is not connected" else "The server did not pass it on")
         val sealed = runCatching { json.decodeFromString(Sealed.serializer(), a.body) }.getOrNull()
         val reply = sealed?.let { cipher.openReply(it.data, ask) } ?: throw IOException("The answer could not be read")
-        return reply.s to reply.b
+        word = reply.e
+        return reply
     }
 }
 

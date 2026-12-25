@@ -58,7 +58,7 @@ class ConnectActivity : ScreenActivity(R.string.connect_title) {
         // Built again only when something visible changed, not on every tick.
         val now = SystemClock.elapsedRealtime()
         val people = state?.guests?.map { Triple(it.id, it.name, now - it.lastSeenMs < LanAccess.ONLINE_MS) }
-        val key = state?.let { listOf(it.url, it.link, it.server, it.pin, it.held, it.mode, it.turns, it.question, it.call, it.mcp?.first, it.line.isEmpty(), it.aiPlayers, people, anywhere) }
+        val key = state?.let { listOf(it.url, it.link, it.server, it.pin, it.held, it.mode, it.turns, it.question, it.call, it.lockedMinutes, it.mcp?.first, it.line.isEmpty(), it.aiPlayers, people, anywhere) }
         if (key != shown || key == null && content.childCount == 0) {
             shown = key
             line = null
@@ -162,6 +162,16 @@ class ConnectActivity : ScreenActivity(R.string.connect_title) {
             }
         }
         state.question?.let { content.question(it) }
+        if (state.lockedMinutes > 0) {
+            content.card(top = 8, fill = M.attr.colorErrorContainer) {
+                text(getString(R.string.connect_locked), M.attr.textAppearanceTitleMedium, M.attr.colorOnErrorContainer)
+                text(
+                    resources.getQuantityString(R.plurals.connect_locked_text, state.wrongPins, state.wrongPins, getString(R.string.party_minutes, state.lockedMinutes)),
+                    tint = M.attr.colorOnErrorContainer, top = 2,
+                )
+                button(getString(R.string.connect_unlock), R.drawable.ic_check) { SharedSession.current?.unlock() }
+            }
+        }
         address(state)
         content.card(top = 10, padding = 14) {
             buttons(
@@ -175,7 +185,10 @@ class ConnectActivity : ScreenActivity(R.string.connect_title) {
         content.card(top = 2, padding = 10) {
             if (people.isEmpty() && state.mcp == null) soft(getString(R.string.connect_nobody), top = 0)
             for ((id, name, online) in people) {
-                row(R.drawable.ic_person, name, getString(if (online) R.string.connect_online else R.string.connect_away), makeButton(getString(R.string.remove), kind = Kind.TEXT) { SharedSession.current?.remove(id) })
+                row(R.drawable.ic_person, name, getString(if (online) R.string.connect_online else R.string.connect_away), makeButton(getString(R.string.remove), kind = Kind.TEXT) {
+                    SharedSession.current?.remove(id)
+                    android.widget.Toast.makeText(context, getString(R.string.connect_removed, name), android.widget.Toast.LENGTH_LONG).show()
+                })
             }
             state.mcp?.let { (name, seen) ->
                 row(R.drawable.ic_auto_awesome, name, if (seen == 0L) getString(R.string.mcp_waiting) else getString(R.string.mcp_seen, android.text.format.DateUtils.getRelativeTimeSpanString(seen))) {

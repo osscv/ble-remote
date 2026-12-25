@@ -36,7 +36,7 @@ remote.example.com {
 }
 ```
 
-Start the server with `TRUST_PROXY=1 HOST=127.0.0.1` then, so it counts visitors by their real address and is reachable only through the proxy. If you already have a certificate, set `TLS_CERT` and `TLS_KEY` instead and leave the proxy out.
+Start the server with `TRUST_PROXY=1 HOST=127.0.0.1` then, so it counts visitors by their real address and is reachable only through the proxy. In Docker leave `HOST` out, as it would close the container off, and publish the port to your own machine only: `-e TRUST_PROXY=1 -p 127.0.0.1:8788:8788`. If you already have a certificate, set `TLS_CERT` and `TLS_KEY` instead and leave the proxy out.
 
 At home, or through a VPN such as WireGuard or Tailscale, plain `http://` works in the **app**. Browsers still need https.
 
@@ -62,9 +62,9 @@ Everything is set with environment variables.
 | `STUN_PORT` | `3478` | UDP port that helps two devices find each other for a call; `0` switches it off |
 | `PUBLIC_HOST` | from the request | Name or address for calls, if it differs from the page's |
 | `TURN_URL` | none | A TURN server for calls between strict networks, e.g. `turn:turn.example.com:3478` |
-| `TURN_SECRET` | none | Shared secret of that TURN server (coturn: `static-auth-secret`), or use `TURN_USER` and `TURN_PASS` |
+| `TURN_SECRET` | none | Shared secret of that TURN server (coturn: `static-auth-secret`). Every call then gets its own login that expires. `TURN_USER` and `TURN_PASS` also work, but that login stays the same for everyone. |
 
-**Calls** go straight from device to device. That works in most home networks. Many mobile networks do not allow it, and then you need a TURN server such as [coturn](https://github.com/coturn/coturn). Open the UDP port 3478 in your firewall for STUN. It has to see the visitors' real addresses, so with Docker run it on Linux, not on Docker Desktop.
+**Calls** go straight from device to device. That works in most home networks. Many mobile networks do not allow it, and then you need a TURN server such as [coturn](https://github.com/coturn/coturn). Its login is given only to the phone and to people who entered the PIN. Open the UDP port 3478 in your firewall for STUN. It has to see the visitors' real addresses, so with Docker run it on Linux, not on Docker Desktop.
 
 ## Let another AI control it from anywhere
 
@@ -93,6 +93,7 @@ On the same Wi-Fi, use `--url http://192.168.1.23:8787/mcp` instead of `--link`,
 
 Limits you should know:
 
+- The server can delay messages or drop them, so never rely on a STOP from far away alone. It cannot change them, and a message it kept back or sends again later is refused.
 - In a **browser**, the server also delivers the page itself. Whoever runs the server could change that page. Only join in the browser through a server whose owner you trust. The app brings its own code and does not have this weakness.
 - In a call, the two devices learn each other's internet address. With a TURN server, that server passes on the (encrypted) picture and sound.
 - Whoever has the link can knock, but needs the PIN to get in. After a few wrong PINs the phone makes a new one. **New link** in the app makes the old link useless.
@@ -101,6 +102,6 @@ Limits you should know:
 ## Check it
 
 ```sh
-node --test server/
+node --test server/*.test.mjs
 curl https://remote.example.com/info
 ```

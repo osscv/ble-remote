@@ -66,12 +66,21 @@ class RunServiceTest {
 
     /** A person's start, as RemoteCommands does it. Returns the session id. */
     private fun start(spec: ProgramSpec): Long {
-        deliver(
-            Intent(app, RunService::class.java)
-                .setAction(RunService.ACTION_START)
-                .putExtra(RunService.EXTRA_PROGRAM, ProgramCodec.encode(spec)),
-        )
-        return SessionStore.gate.open()
+        val id = SessionStore.gate.open()
+        deliver(startIntent(spec, id))
+        return id
+    }
+
+    private fun startIntent(spec: ProgramSpec, id: Long) = Intent(app, RunService::class.java)
+        .setAction(RunService.ACTION_START)
+        .putExtra(RunService.EXTRA_PROGRAM, ProgramCodec.encode(spec))
+        .putExtra(RunService.EXTRA_SESSION, id)
+
+    /** STOP as RemoteCommands sends it: the gate hears it at once, the service a moment later. */
+    private fun toldStop(byGuest: Boolean = false): Intent {
+        SessionStore.gate.stopping()
+        return Intent(app, RunService::class.java).setAction(RunService.ACTION_STOP)
+            .putExtra(RunService.EXTRA_TOLD, true).putExtra(RunService.EXTRA_BY_GUEST, byGuest)
     }
 
     /** What a sensor, the guide or a guest sends: it may only continue the session it belongs to. */
@@ -196,6 +205,7 @@ class RunServiceTest {
         deliver(
             Intent(app, RunService::class.java)
                 .setAction(RunService.ACTION_START)
+                .putExtra(RunService.EXTRA_SESSION, SessionStore.gate.open())
                 .putExtra(RunService.EXTRA_PROGRAM, """{"type":"custom","name":"","steps":[]}"""),
         )
         assertTrue(SessionStore.phase is SessionPhase.Stopping)
@@ -253,6 +263,66 @@ class RunServiceTest {
         assertEquals(SessionPhase.Idle, SessionStore.phase)
         assertEquals(0, history.last())
         assertFalse(app.remoteController.isAdvertising)
+    }
+
+    @Test
+    fun aStartThatArrivesAfterStop_isIgnored() {
+        val late = startIntent(ProgramSpec.Live(Command.mode(4).code), SessionStore.gate.open())
+        val stop = toldStop()
+        deliver(late)
+        deliver(stop)
+        assertNull(activeCode())
+        advance(4)
+        assertEquals(SessionPhase.Idle, SessionStore.phase)
+        assertEquals(listOf(0), history)
+    }
+
+    @Test
+    fun aStartRightAfterStop_playsAndCanBeContinued() {
+        start(ProgramSpec.Live(Command.mode(4).code))
+        val stop = toldStop()
+        val id = SessionStore.gate.open()
+        deliver(stop)
+        deliver(startIntent(ProgramSpec.Live(Command.mode(2).code), id))
+        assertEquals(2, activeCode())
+        assertTrue(SessionStore.gate.mayContinue(id))
+        update(ProgramSpec.Live(Command.mode(5).code), id)
+        advance(10)
+        assertEquals(5, activeCode())
+    }
+
+    @Test
+    fun sessionLimit_isNotResetByAGuestWhoStopsAndStartsAgain() {
+        prefs.maxSessionMinutes = 2
+        start(ProgramSpec.Live(Command.mode(4).code))
+        val limit = SessionStore.state.value.limitAtMs
+        advance(60)
+        deliver(toldStop(byGuest = true))
+        advance(10)
+        start(ProgramSpec.Live(Command.mode(4).code))
+        assertEquals(limit, SessionStore.state.value.limitAtMs)
+        deliver(toldStop())
+        advance(10)
+        start(ProgramSpec.Live(Command.mode(4).code))
+        assertTrue(SessionStore.state.value.limitAtMs!! > limit!!)
+    }
+
+    @Test
+    fun anOpenSession_isRememberedUntilStopWasSent() {
+        start(ProgramSpec.Live(Command.mode(4).code))
+        assertNotNull(prefs.openDevice)
+        stop()
+        advance(4)
+        assertNull(prefs.openDevice)
+        // Android starts the service again without an intent when it had ended the app in between.
+        prefs.openDevice = prefs.deviceId.hex
+        service = null
+        val again = Robolectric.buildService(RunService::class.java).create()
+        again.get().onStartCommand(null, 0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(SessionStore.phase is SessionPhase.Stopping)
+        advance(4)
+        assertNull(prefs.openDevice)
     }
 
     @Test

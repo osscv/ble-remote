@@ -570,6 +570,11 @@ class Prefs(private val context: Context) {
 
     fun setAlarmDue(id: Int, epochMs: Long) = sp.edit { putLong(KEY_ALARM_DUE + id, epochMs) }
 
+    /** The device a session is open on now. Still set when the app starts: it ended without sending STOP. */
+    var openDevice: String?
+        get() = sp.getString(KEY_OPEN_DEVICE, null)
+        set(value) = sp.edit { putString(KEY_OPEN_DEVICE, value) }
+
     /** Message shown on the schedule screen, e.g. a missed start. */
     var scheduleNotice: String?
         get() = sp.getString(KEY_SCHEDULE_NOTICE, null)
@@ -583,6 +588,7 @@ class Prefs(private val context: Context) {
 
     companion object {
         private const val KEY_GUARD = "guard"
+        private const val KEY_OPEN_DEVICE = "open_device"
         private const val KEY_GUARD_CLOSES = "guard_closes"
         private const val KEY_QUIET_UNTIL = "quiet_until"
         private const val KEY_HIDE_RECENTS = "hide_recents"

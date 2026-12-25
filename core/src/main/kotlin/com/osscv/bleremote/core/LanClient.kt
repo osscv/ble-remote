@@ -24,11 +24,9 @@ class LanClient(
     /** 0 when it goes through a server. */
     val port: Int,
     private val transport: GuestTransport,
-    /** Where to ask how two devices on different networks find each other for a call, or null on the same Wi-Fi. */
-    val iceUrl: String? = null,
 ) {
     constructor(host: String, port: Int) : this(host, port, WifiTransport(host, port))
-    constructor(link: RelayLink) : this(link.server.substringAfter("://"), 0, RelayTransport(link), "${link.server}/r/${link.room}/ice")
+    constructor(link: RelayLink) : this(link.server.substringAfter("://"), 0, RelayTransport(link))
 
     /** The other phone answered, but said no. [pinNeeded] means joining again is the only way on. */
     class Refused(message: String, val pinNeeded: Boolean) : IOException(message)
@@ -65,6 +63,9 @@ class LanClient(
     fun stop() {
         call("stop", "{}")
     }
+
+    /** How two devices on different networks find each other for a call, as JSON. */
+    fun ice(): String = call("ice")
 
     /** Gets in line, for control or to have [itemId] played. */
     fun turn(itemId: String? = null) {

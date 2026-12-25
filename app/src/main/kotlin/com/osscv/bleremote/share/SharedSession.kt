@@ -41,6 +41,7 @@ import com.osscv.bleremote.core.RelayHost
 import com.osscv.bleremote.core.RelayLink
 import com.osscv.bleremote.core.SceneInfo
 import com.osscv.bleremote.core.Scenes
+import com.osscv.bleremote.core.SessionGate
 import com.osscv.bleremote.core.SessionPhase
 import com.osscv.bleremote.core.ShareMode
 import com.osscv.bleremote.core.Starter
@@ -56,6 +57,7 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -88,6 +90,9 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
         val said: Int,
         /** The camera or microphone is open for a call. */
         val call: Boolean,
+        /** Wrong PINs since the last time the person looked after it, and for how many minutes joining is paused (0: it is not). */
+        val wrongPins: Int,
+        val lockedMinutes: Int,
     )
 
     private val app = context.applicationContext
@@ -107,7 +112,18 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
     /** What runs because someone who joined, or an AI, started it. */
     private var theirSession = 0L
     private var stoppedMs = 0L
+
+    /** Someone who joined started what plays now. */
+    val playsForOthers: Boolean get() = SessionStore.gate.mayContinue(theirSession)
+
+    // What the other AI may do: until when it needs no new yes, whether it has to ask in any
+    // case (after somebody's STOP), and when what it started ends whatever it sends.
+    @Volatile
     private var allowedAiUntil = 0L
+    @Volatile
+    private var aiMustAsk = false
+    private var aiSession = 0L
+    private var aiEndsMs = 0L
 
     @Volatile
     private var serverState: RelayHost.State? = null
@@ -122,8 +138,10 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
 
     private val player = object : PartyPlayer {
         override fun start(program: ProgramSpec, ai: Boolean): Boolean {
-            theirSession = RemoteCommands.open(app, program, if (ai) Origin.AI else Origin.GUEST)
-            return theirSession != 0L
+            val id = RemoteCommands.open(app, program, if (ai) Origin.AI else Origin.GUEST)
+            // When it did not work, what played before is still theirs.
+            if (id != 0L) theirSession = id
+            return id != 0L
         }
 
         override fun level(levels: List<Int>): Boolean {
@@ -131,8 +149,9 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
             val program = ProgramSpec.Live(if (top == 0) 0 else Command.mode(top).code, app.getString(R.string.guest_title), levels.takeIf { it.size > 1 && top > 0 })
             if (RemoteCommands.update(app, program, theirSession)) return true
             if (top == 0 && !SessionStore.isActive) return true
-            theirSession = RemoteCommands.open(app, program, Origin.GUEST)
-            return theirSession != 0L
+            val id = RemoteCommands.open(app, program, Origin.GUEST)
+            if (id != 0L) theirSession = id
+            return id != 0L
         }
 
         override fun stop(): Boolean {
@@ -141,9 +160,11 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
         }
 
         override fun end() {
-            if (SessionStore.gate.mayContinue(theirSession)) RemoteCommands.stop(app, byGuest = true)
+            if (playsForOthers) RemoteCommands.stop(app, byGuest = true)
             theirSession = 0
         }
+
+        override fun busy() = SessionStore.gate.state == SessionGate.State.OPEN && !playsForOthers
 
         override fun blocked(): String? = Situation.blocks(app, Starter.GUEST)
     }
@@ -170,6 +191,12 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
             if (now - lastGuestMs > IDLE_OFF_MS) {
                 onIdle()
                 return
+            }
+            if (now > aiEndsMs && SessionStore.gate.mayContinue(aiSession)) {
+                // However it keeps changing the level: this is as long as it may play in one go.
+                aiSession = 0
+                aiHasToAsk()
+                player.end()
             }
             party.tick()
             publish()
@@ -255,6 +282,7 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
             mcp = null
             api.mcp = null
             allowedAiUntil = 0
+            aiMustAsk = false
             return
         }
         if (mcp == null) {
@@ -266,6 +294,7 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
     /** After a new token was made. */
     fun renewMcp() {
         mcp = null
+        allowedAiUntil = 0
         refreshMcp()
         publish()
     }
@@ -284,6 +313,13 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
         publish()
     }
 
+    /** Lets people try the PIN again, which is a new one now. */
+    fun unlock() {
+        access.unlock()
+        publish()
+    }
+
+    /** They also need the new PIN if they want to come back. */
     fun remove(id: Int) {
         access.remove(id)
         party.gone(PartyRun.guest(id))
@@ -309,11 +345,13 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
     fun extend() = party.queue.extend(60).also { publish() }
 
     fun answer(id: Int, text: String) {
-        val question = party.questions.get(id) ?: return
+        if (party.questions.get(id) == null) return
         party.questions.answer(id, text)
-        if (question.text == permission) {
-            allowedAiUntil = if (text == app.getString(R.string.mcp_yes)) SystemClock.elapsedRealtime() + ALLOWED_MS else 0
-            permission = null
+        if (id == permission) {
+            val yes = text == app.getString(R.string.mcp_yes)
+            allowedAiUntil = if (yes) SystemClock.elapsedRealtime() + ALLOWED_MS else 0
+            if (yes) aiMustAsk = false
+            permission = 0
         }
         RunNotifications.dropQuestion(app)
         publish()
@@ -322,7 +360,15 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
     /** Notes for setting up a call, from everyone who joined. */
     fun callNotes(): List<Pair<Int, String>> = party.notes.forHost()
     fun callNote(guest: Int, note: String) = party.notes.fromHost(guest, note)
-    fun iceUrl(): String? = link?.let { "${it.server}/r/${it.room}/ice" }
+
+    /** How two devices on different networks find each other for a call, from the person's own server. Blocks. */
+    fun ice(): String = relay?.ice().orEmpty()
+
+    /** After STOP by someone who joined, or at the end of its time: it does not start again without a yes. */
+    private fun aiHasToAsk() {
+        allowedAiUntil = 0
+        aiMustAsk = true
+    }
 
     private fun publish() {
         if (current !== this) return
@@ -344,6 +390,8 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
             question = question,
             said = party.chat.last,
             call = call,
+            wrongPins = access.wrongPins,
+            lockedMinutes = ((access.lockedMs() + 59_999) / 60_000).toInt(),
         )
     }
 
@@ -431,7 +479,10 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
             if (justStopped()) null else party.level(levels, PartyRun.guest(guest.id), guest.name)
         }
 
-        override fun stop(guest: LanGuest): String? = onMain { party.stop(PartyRun.guest(guest.id)) }
+        override fun stop(guest: LanGuest): String? = onMain {
+            aiHasToAsk()
+            party.stop(PartyRun.guest(guest.id))
+        }
 
         override fun turn(itemId: String?, guest: LanGuest): String? {
             val spec = itemId?.let { find(it) ?: return app.getString(R.string.guest_gone) }
@@ -455,11 +506,13 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
             send.forEach { party.notes.fromGuest(guest.id, it) }
             return party.notes.forGuest(guest.id)
         }
+
+        override fun ice() = this@SharedSession.ice()
     }
 
-    /** The question whose "yes" lets the other AI start things for a while. */
+    /** The question whose "yes" lets the other AI start things for a while, or 0. */
     @Volatile
-    private var permission: String? = null
+    private var permission = 0
 
     private inner class OtherAi : McpHost {
         override fun rules() = McpRules(prefs.mcpMaxLevel, prefs.mcpMaxMinutes, prefs.mcpAskFirst, prefs.mcpHistory)
@@ -468,26 +521,46 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
         override fun program(itemId: String) = find(itemId)
 
         override fun play(program: ProgramSpec, from: String): String? {
-            onMain { party.refusal(PartyRun.MCP).takeIf { party.held } }?.let { return it }
+            onMain { if (party.held || player.busy()) party.refusal(PartyRun.MCP) else null }?.let { return it }
             allowed(app.getString(R.string.mcp_may_play, from, program.name))?.let { return it }
-            val waits = onMain {
+            return onMain {
                 val waits = party.turns && !party.queue.isEmpty && !party.queue.mayControl(PartyRun.MCP)
-                party.play(program, PartyRun.MCP, from) ?: if (waits) IN_LINE else null
+                timed { party.play(program, PartyRun.MCP, from) } ?: if (waits) IN_LINE else null
             }
-            return waits
+        }
+
+        /** What it starts ends by itself, also when it is live control without an end of its own. */
+        private fun timed(action: () -> String?): String? {
+            val before = theirSession
+            return action().also {
+                if (theirSession != before && playsForOthers) {
+                    aiSession = theirSession
+                    aiEndsMs = SystemClock.elapsedRealtime() + prefs.mcpMaxMinutes * 60_000L + 5_000
+                }
+            }
         }
 
         override fun level(level: Int, from: String): String? {
-            // Softer and pausing never need to be asked for.
-            val now = SessionStore.phase.let { if (it is SessionPhase.Active) it.command.mode ?: 0 else 0 }
-            if (level > now) allowed(app.getString(R.string.mcp_may_level, from, prefs.modeNames.mode(level)))?.let { return it }
-            return onMain { if (justStopped()) app.getString(R.string.mcp_just_stopped) else party.level(listOf(level), PartyRun.MCP, from) }
+            onMain { if (party.held || player.busy()) party.refusal(PartyRun.MCP) else null }?.let { return it }
+            // Pausing never needs to be asked for, nor going softer in what plays for others already.
+            val softer = AtomicBoolean(level == 0)
+            onMain {
+                val now = (SessionStore.phase as? SessionPhase.Active)?.command?.mode ?: 0
+                if (playsForOthers && level <= now) softer.set(true)
+                null
+            }
+            if (!softer.get()) allowed(app.getString(R.string.mcp_may_level, from, prefs.modeNames.mode(level)))?.let { return it }
+            return onMain { if (justStopped()) app.getString(R.string.mcp_just_stopped) else timed { party.level(listOf(level), PartyRun.MCP, from) } }
         }
 
         override fun stop(from: String): String? = onMain { party.stop(PartyRun.MCP) }
-        override fun save(program: ProgramSpec): String? = onMain {
-            ProgramStore(app).save(null, program)
-            null
+        override fun save(program: ProgramSpec, from: String): String? {
+            if (ProgramStore(app).all().size >= MAX_PROGRAMS) return app.getString(R.string.mcp_library_full)
+            allowed(app.getString(R.string.mcp_may_save, from, program.name))?.let { return it }
+            return onMain {
+                ProgramStore(app).save(null, program)
+                null
+            }
         }
 
         override fun say(text: String, from: String) {
@@ -501,13 +574,19 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
 
         /** With "ask me first": null once the person said yes, otherwise why it may not. */
         private fun allowed(question: String): String? {
-            if (!prefs.mcpAskFirst || SystemClock.elapsedRealtime() < allowedAiUntil) return null
-            permission = question
-            val id = ask(question, listOf(app.getString(R.string.mcp_yes), app.getString(R.string.mcp_no)), "")
+            fun granted() = !aiMustAsk && !prefs.mcpAskFirst || SystemClock.elapsedRealtime() < allowedAiUntil
+            if (granted()) return null
+            val id = synchronized(this@SharedSession) {
+                val open = party.questions.get(permission)?.takeIf { it.answer == null }
+                if (open?.text == question) return@synchronized open.id
+                // Only the newest wish waits for a yes.
+                if (open != null) party.questions.drop(open.id)
+                ask(question, listOf(app.getString(R.string.mcp_yes), app.getString(R.string.mcp_no)), "").also { permission = it }
+            }
             val until = SystemClock.elapsedRealtime() + ASK_WAIT_MS
             while (SystemClock.elapsedRealtime() < until) {
-                val answer = party.questions.get(id)?.answer
-                if (answer != null) return if (SystemClock.elapsedRealtime() < allowedAiUntil) null else app.getString(R.string.mcp_said_no, answer)
+                val answer = (party.questions.get(id) ?: break).answer
+                if (answer != null) return if (granted()) null else app.getString(R.string.mcp_said_no, answer)
                 Thread.sleep(200)
             }
             return app.getString(R.string.mcp_no_answer)
@@ -541,6 +620,7 @@ class SharedSession(context: Context, private val onIdle: () -> Unit) {
         private const val AI_MINUTES = 60
         private const val ALLOWED_MS = 30 * 60_000L
         private const val ASK_WAIT_MS = 12_000L
+        private const val MAX_PROGRAMS = 200
         private const val IN_LINE = "It is in the line and plays when its turn comes. Do not send it again."
         private val mutable = MutableStateFlow<State?>(null)
 

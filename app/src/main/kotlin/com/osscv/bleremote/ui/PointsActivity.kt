@@ -163,7 +163,7 @@ class PointsActivity : ScreenActivity(R.string.points_title) {
         val all = points(this, prefs)
         val levels = all.map { if (it == p) TRY_LEVEL else 0 }
         val session = RemoteCommands.open(this, ProgramSpec.Live(Command.mode(TRY_LEVEL).code, Points.name(p, prefs.points), levels), Origin.OTHER)
-        content.postDelayed({ if (SessionStore.gate.mayContinue(session)) RemoteCommands.stop(this) }, TRY_MS)
+        content.postDelayed({ RemoteCommands.end(this, session) }, TRY_MS)
     }
 
     private companion object {

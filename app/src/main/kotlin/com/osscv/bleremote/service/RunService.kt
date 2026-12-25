@@ -70,7 +70,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -81,8 +80,9 @@ import kotlinx.coroutines.launch
  * and waits for noise or walking, and stays in the foreground while it does.
  *
  * STOP is sent when a program ends, when the session limit is reached, when STOP is
- * requested, and when the service is destroyed with a session still open. After a STOP
- * only a person can start something again (see SessionGate).
+ * requested, when the service is destroyed with a session still open, and when the app runs
+ * again after it was ended in the middle of one. After a STOP only a person can start
+ * something again (see SessionGate).
  */
 class RunService : Service() {
 
@@ -97,8 +97,15 @@ class RunService : Service() {
     /** True from the first command until the session has been closed with STOP. */
     private var sessionOpen = false
 
+    /** Which one it is, see [SessionGate]. */
+    private var sessionId = 0L
+    private var lastStartId = 0
+
     /** Monotonic time at which the session limit forces a stop; kept across program switches. */
     private var limitAt: Long? = null
+
+    /** After a STOP by someone who joined: until when a new start still counts towards the same limit, and that limit. */
+    private var carriedLimit: Pair<Long, Long>? = null
 
     private var receiverRegistered = false
     private var lastWakeRefresh = 0L
@@ -122,6 +129,7 @@ class RunService : Service() {
     private var shared: SharedSession? = null
     private var auto: AutoStart? = null
     private var autoJob: Job? = null
+    private var shareJob: Job? = null
     private var autoSession = 0L
     private var foregroundType = 0
 
@@ -155,6 +163,7 @@ class RunService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         when (intent?.action) {
             ACTION_START -> if (intent.hasExtra(EXTRA_CONTINUES)) handleUpdate(intent) else handleStart(intent)
             ACTION_SHARE -> handleShare()
@@ -168,7 +177,7 @@ class RunService : Service() {
                 shared?.close()
                 shared = null
                 disarm()
-                handleStop(EndReason.EMERGENCY)
+                handleStop(EndReason.EMERGENCY, told = intent.getBooleanExtra(EXTRA_TOLD, false))
             }
             ACTION_ARM -> handleArm()
             ACTION_DISARM -> {
@@ -176,13 +185,16 @@ class RunService : Service() {
                 leaveIfUnused()
             }
             else -> {
-                // STOP on this phone also puts guests on hold, so nobody starts it again unseen.
-                if (intent?.getBooleanExtra(EXTRA_BY_GUEST, false) != true) shared?.hold()
+                // Also from the notification, and without an intent when Android had ended the app in the middle of a session.
+                val byGuest = intent?.getBooleanExtra(EXTRA_BY_GUEST, false) == true
+                val told = intent?.getBooleanExtra(EXTRA_TOLD, false) == true
+                if (!byGuest && !told) RemoteCommands.holdOthers()
                 disarm()
-                handleStop(EndReason.STOPPED)
+                handleStop(EndReason.STOPPED, told, byGuest)
             }
         }
-        return START_NOT_STICKY
+        // Should the app be ended with a session open, Android starts this again: then STOP is sent.
+        return if (sessionOpen) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -198,7 +210,7 @@ class RunService : Service() {
         isForeground = false
         closeRecord(EndReason.STOPPED)
         stopLocating()
-        gate.stopping()
+        gate.ended(sessionId)
         gate.closed()
         SessionStore.setLimit(null)
         if (sessionOpen) {
@@ -208,6 +220,7 @@ class RunService : Service() {
             val job = sendStop(sessionDeviceId ?: prefs.deviceId)
             SessionStore.setPhase(SessionPhase.Stopping(now() + AdvertisingFormat.STOP_DURATION_MS))
             job.invokeOnCompletion {
+                prefs.openDevice = null
                 if (SessionStore.phase is SessionPhase.Stopping) SessionStore.setPhase(SessionPhase.Idle)
             }
         } else if (SessionStore.phase !is SessionPhase.Stopping) {
@@ -217,6 +230,12 @@ class RunService : Service() {
     }
 
     private fun handleStart(intent: Intent) {
+        val id = intent.getLongExtra(EXTRA_SESSION, 0)
+        if (!gate.mayContinue(id)) {
+            // STOP was pressed, or something else started, before this arrived.
+            leaveIfUnused()
+            return
+        }
         val program = readProgram(intent)
         if (program == null) {
             handleStop(EndReason.STOPPED)
@@ -227,6 +246,7 @@ class RunService : Service() {
             origin = Origin.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_ORIGIN) } ?: Origin.OTHER
             locating = prefs.locationUse != LocationUse.OFF && Whereabouts.allowed(this) && isAppOpen()
         }
+        sessionId = id
         // The notification is replaced by the first step right away.
         if (!goForeground(SessionPhase.Idle)) {
             stopSelf()
@@ -265,13 +285,22 @@ class RunService : Service() {
             return
         }
         next.start()
-        keepAwake()
+        shareJob = scope.launch {
+            // Asleep, the phone would not answer those who joined, nor hear their STOP.
+            while (shared != null) {
+                keepAwake()
+                delay(WAKE_REFRESH_MS)
+            }
+        }
     }
 
     private fun stopSharing() {
+        // What plays because of someone who joined ends with them.
+        val theirs = shared?.playsForOthers == true
+        shareJob?.cancel()
         shared?.close()
         shared = null
-        leaveIfUnused()
+        if (theirs) handleStop(EndReason.STOPPED) else leaveIfUnused()
     }
 
     // --- Waiting for noise or walking ---
@@ -326,6 +355,7 @@ class RunService : Service() {
                 Targets.resolve(this, prefs.autoTarget) ?: return
             }
             autoSession = gate.open()
+            sessionId = autoSession
             startSession(program, prefs.deviceId)
         } else if (gate.mayContinue(autoSession)) {
             handleStop(EndReason.FINISHED)
@@ -341,15 +371,15 @@ class RunService : Service() {
     /** Leaves the foreground when there is no session, no guest and nothing to wait for. */
     private fun leaveIfUnused() {
         if (sessionOpen) return
-        if (shared != null || auto != null) {
-            goForeground(SessionPhase.Idle)
-            return
-        }
+        // Android insists that a service comes to the foreground first, also when there is nothing to do.
+        if (shared != null || auto != null || !isForeground) goForeground(SessionPhase.Idle)
+        if (shared != null || auto != null) return
         releaseWakeLock()
         isForeground = false
         foregroundType = 0
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        // Not when something was started a moment ago that has not arrived yet.
+        stopSelf(lastStartId)
     }
 
     // --- Where it plays ---
@@ -432,15 +462,17 @@ class RunService : Service() {
         locating = false
     }
 
-    private fun handleStop(reason: EndReason) {
-        gate.stopping()
+    /** [told]: the gate knows already, and a start that came after the STOP is on its way and may go on. */
+    private fun handleStop(reason: EndReason, told: Boolean = false, byGuest: Boolean = false) {
+        if (!told) gate.stopping()
         closeRecord(reason)
         stopLocating()
         val foreground = goForeground(SessionPhase.Stopping(now() + AdvertisingFormat.STOP_DURATION_MS))
         sessionJob?.cancel()
+        carriedLimit = limitAt?.takeIf { byGuest }?.let { now() + CARRY_LIMIT_MS to it }
         limitAt = null
         SessionStore.setLimit(null)
-        val deviceId = sessionDeviceId ?: prefs.deviceId
+        val deviceId = sessionDeviceId ?: DeviceId.parse(prefs.openDevice) ?: prefs.deviceId
         if (!foreground) {
             // Without foreground status there is no point keeping the service alive.
             sessionOpen = false
@@ -466,6 +498,7 @@ class RunService : Service() {
         // The wave keeps its history while switching programs within one session.
         if (!sessionOpen) waveHistory.clear()
         sessionOpen = true
+        if (prefs.openDevice != deviceId.hex) prefs.openDevice = deviceId.hex
         SessionStore.setError(null)
         SessionStore.setNotice(null)
         registerBluetoothReceiver()
@@ -473,7 +506,9 @@ class RunService : Service() {
 
         // The limit starts with the first command and survives switching modes or programs,
         // so it cannot be extended by tapping another button.
-        val currentLimit = limitAt
+        val currentLimit = limitAt ?: carriedLimit?.takeIf { now() < it.first }?.second
+        limitAt = currentLimit
+        carriedLimit = null
         if (currentLimit == null || currentLimit <= now()) {
             val maxMinutes = place.limit(prefs.maxSessionMinutes)
             limitAt = if (maxMinutes > 0) now() + maxMinutes * 60_000L else null
@@ -511,7 +546,7 @@ class RunService : Service() {
                             measured.level(start, LiveWave.levelOf(step))
                             val end = step.durationMs?.let { start + it }
                             publish(SessionPhase.Active(step.command, start, end, title, step.progress), waveAt(start, step, end))
-                            if (end == null) waitIndefinitely() else waitUntil(end)
+                            waitUntil(end ?: Long.MAX_VALUE)
                         }
                         is Step.Pause -> {
                             val start = now()
@@ -521,7 +556,7 @@ class RunService : Service() {
                             if (duration == null) {
                                 // Live control: silent until the next command.
                                 publish(SessionPhase.Paused(null, title, step.progress, startedAtMs = start), waveAt(start, step, null))
-                                waitIndefinitely()
+                                waitUntil(Long.MAX_VALUE)
                             } else {
                                 val end = start + max(duration, AdvertisingFormat.STOP_DURATION_MS)
                                 publish(SessionPhase.Paused(end, title, step.progress, startedAtMs = start), waveAt(start, step, end))
@@ -531,8 +566,9 @@ class RunService : Service() {
                     }
                 }
             } catch (_: LimitReached) {
-                // Auto-stop is final too: stop waiting for noise or walking as well.
+                // Auto-stop is final too: whoever joined is on hold, and nothing waits for noise or walking any more.
                 closeRecord(EndReason.LIMIT)
+                RemoteCommands.holdOthers()
                 disarm()
                 limitAt = null
                 SessionStore.setLimit(null)
@@ -547,7 +583,7 @@ class RunService : Service() {
 
     /** Advertises STOP for about 3 seconds, then stops advertising. */
     private suspend fun runStopSequence(deviceId: DeviceId) {
-        gate.stopping()
+        gate.ended(sessionId)
         keepAwake()
         val job = sendStop(deviceId)
         val start = now()
@@ -566,6 +602,7 @@ class RunService : Service() {
         cursor = null
         waveHistory.clear()
         limitAt = null
+        prefs.openDevice = null
         gate.closed()
         SessionStore.setLimit(null)
         SessionStore.setPhase(SessionPhase.Idle)
@@ -575,7 +612,8 @@ class RunService : Service() {
     }
 
     /**
-     * Suspends until the monotonic clock reaches [deadline], holding a wake lock.
+     * Suspends until the monotonic clock reaches [deadline], holding a wake lock: asleep, the
+     * phone would miss shaking, a call, the time limit and the STOP of whoever joined.
      * Throws [LimitReached] if the session limit comes first.
      */
     private suspend fun waitUntil(deadline: Long) {
@@ -587,17 +625,6 @@ class RunService : Service() {
             keepAwake()
             val next = if (cap != null) min(deadline, cap) else deadline
             delay((next - t).coerceIn(1, TICK_MS))
-        }
-    }
-
-    /** For steps without an end: wait for the session limit, or forever if there is none. */
-    private suspend fun waitIndefinitely() {
-        val cap = limitAt
-        if (cap != null) {
-            waitUntil(Long.MAX_VALUE)
-        } else {
-            releaseWakeLock() // Nothing time-based happens; advertising runs in the radio.
-            awaitCancellation()
         }
     }
 
@@ -729,7 +756,7 @@ class RunService : Service() {
 
     private fun stopBecause(notice: String, end: EndReason) {
         if (!sessionOpen || SessionStore.phase is SessionPhase.Stopping) return
-        shared?.hold()
+        RemoteCommands.holdOthers()
         disarm()
         handleStop(end)
         vibrate()
@@ -799,7 +826,13 @@ class RunService : Service() {
 
         /** Session id an update belongs to; without it a start opens a new session. */
         const val EXTRA_CONTINUES = "continues"
+
+        /** Session id a start opened. */
+        const val EXTRA_SESSION = "session"
         const val EXTRA_BY_GUEST = "by_guest"
+
+        /** Whoever sent the STOP has told [SessionGate] and everyone who joined at once. */
+        const val EXTRA_TOLD = "told"
 
         /** The service is in the foreground, so plain starts reach it from anywhere. */
         @Volatile
@@ -812,6 +845,7 @@ class RunService : Service() {
         private const val WAVE_PEEK_STEPS = 80
         private const val WAVE_PEEK_MS = 10 * 60_000L
         private const val WAKE_REFRESH_MS = 30_000L
+        private const val CARRY_LIMIT_MS = 60_000L
         private const val WAKE_TIMEOUT_MS = 120_000L
     }
 }

@@ -149,7 +149,7 @@ of ours. What goes where, in plain words: [**Privacy policy**](app/src/main/asse
 ```
 ./gradlew :core:test        # unit tests, also run by every build
 ./gradlew assembleDebug     # one APK per processor in app/build/outputs/apk/debug/
-node --test server/         # tests of the server and the MCP bridge
+node --test server/*.test.mjs # tests of the server and the MCP bridge
 ```
 
 JDK 17 or newer and the Android SDK (platform 35). How it works inside:

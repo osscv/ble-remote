@@ -267,7 +267,7 @@ class GamesActivity : ScreenActivity(R.string.games_title) {
         steadyLevel = 0
         getSystemService(SensorManager::class.java)?.unregisterListener(motion)
         buzzer.stop()
-        if (SessionStore.gate.mayContinue(session)) RemoteCommands.stop(this)
+        RemoteCommands.end(this, session)
         session = 0
         playing = null
         back.isEnabled = false

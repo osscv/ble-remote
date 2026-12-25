@@ -11,11 +11,14 @@ import com.osscv.bleremote.core.Origin
 import com.osscv.bleremote.core.PlayOn
 import com.osscv.bleremote.core.ProgramCodec
 import com.osscv.bleremote.core.ProgramSpec
+import com.osscv.bleremote.core.SessionGate
 import com.osscv.bleremote.core.SessionState
 import com.osscv.bleremote.core.StartTarget
 import com.osscv.bleremote.data.Prefs
 import com.osscv.bleremote.remoteController
 import com.osscv.bleremote.service.RunService
+import com.osscv.bleremote.share.Joined
+import com.osscv.bleremote.share.SharedSession
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -47,6 +50,8 @@ object RemoteCommands {
         }
         val intent = playIntent(context, program).putExtra(RunService.EXTRA_ORIGIN, origin.name)
         if (deviceId != null) intent.putExtra(RunService.EXTRA_DEVICE_ID, deviceId.hex)
+        // It arrives a moment later; if STOP is pressed before that, it no longer counts.
+        intent.putExtra(RunService.EXTRA_SESSION, SessionStore.gate.next)
         return if (launch(context, intent)) SessionStore.gate.open() else 0
     }
 
@@ -75,14 +80,42 @@ object RemoteCommands {
     }
 
     /**
-     * For when it has to be quick: STOP, everybody else out, nothing starts by itself for an
-     * hour, and the app is closed and gone from the recent apps.
+     * For when it has to be quick: STOP here and on the other phone this one controls,
+     * everybody else out, nothing starts by itself for an hour, and the app is closed and
+     * gone from the recent apps.
      */
     fun emergency(context: Context) {
         SessionStore.gate.stopping()
+        holdOthers()
+        Joined.stop {}
         Prefs(context).quietUntil = System.currentTimeMillis() + QUIET_AFTER_EMERGENCY_MS
-        deliver(context, Intent(context, RunService::class.java).setAction(RunService.ACTION_EMERGENCY))
+        deliver(context, Intent(context, RunService::class.java).setAction(RunService.ACTION_EMERGENCY).putExtra(RunService.EXTRA_TOLD, true))
         close(context)
+    }
+
+    /**
+     * STOP on this phone, in whatever way: from this moment nobody who joined starts
+     * anything until they are allowed to again, and this phone no longer plays along.
+     */
+    fun holdOthers() {
+        SharedSession.current?.hold()
+        Joined.stoppedHere()
+    }
+
+    /**
+     * The app ended in the middle of a session (a crash, or closed by the system), so nobody
+     * sent STOP. Called when it runs again.
+     */
+    fun recover(context: Context) {
+        val left = DeviceId.parse(Prefs(context).openDevice) ?: return
+        if (SessionStore.isActive || SessionStore.gate.state == SessionGate.State.OPEN) return
+        try {
+            ContextCompat.startForegroundService(context, Intent(context, RunService::class.java).setAction(RunService.ACTION_STOP).putExtra(RunService.EXTRA_TOLD, true))
+        } catch (_: RuntimeException) {
+            // Not allowed from the background: without the service then, for as long as the app lives.
+            Prefs(context).openDevice = null
+            if (context.remoteController.hasPermission()) context.remoteController.sendStop(left)
+        }
     }
 
     /** Closes every screen of the app; what the service does goes on. */
@@ -94,15 +127,22 @@ object RemoteCommands {
 
     /**
      * Ends any session: STOP is advertised for about 3 seconds, then advertising stops. It
-     * also ends waiting for noise or walking, and [byGuest] false (this phone) puts Wi-Fi
-     * guests on hold.
+     * also ends waiting for noise or walking, and [byGuest] false (this phone) puts everyone
+     * who joined on hold.
      */
-    fun stop(context: Context, byGuest: Boolean = false): Boolean {
+    fun stop(context: Context, byGuest: Boolean = false): Boolean = stop(context, byGuest, hold = !byGuest)
+
+    /** Ends session [id] if it is still the one that plays. Unlike STOP this puts nobody on hold. */
+    fun end(context: Context, id: Long): Boolean = SessionStore.gate.mayContinue(id) && stop(context, byGuest = false, hold = false)
+
+    private fun stop(context: Context, byGuest: Boolean, hold: Boolean): Boolean {
         // From this moment nothing already on its way may continue the session.
         SessionStore.gate.stopping()
+        if (hold) holdOthers()
         val intent = Intent(context, RunService::class.java)
             .setAction(RunService.ACTION_STOP)
             .putExtra(RunService.EXTRA_BY_GUEST, byGuest)
+            .putExtra(RunService.EXTRA_TOLD, true)
         return deliver(context, intent)
     }
 

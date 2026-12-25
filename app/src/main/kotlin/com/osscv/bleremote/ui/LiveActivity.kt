@@ -396,9 +396,9 @@ class LiveActivity : BaseActivity() {
 
     /** Ends the session if it is still ours, and silences every input. */
     private fun stopLive() {
-        val mine = SessionStore.gate.mayContinue(session)
+        val mine = session
         silence()
-        if (mine) RemoteCommands.stop(this)
+        RemoteCommands.end(this, mine)
     }
 
     /** From here on nothing on this screen sends anything until the person starts again. */

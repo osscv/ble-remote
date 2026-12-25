@@ -37,7 +37,7 @@ interface McpHost {
     /** Plays [program], held to the rules already. */
     fun play(program: ProgramSpec, from: String): String?
     fun program(itemId: String): ProgramSpec?
-    fun save(program: ProgramSpec): String?
+    fun save(program: ProgramSpec, from: String): String?
 
     /** Changes the level of what this AI plays, or starts it. */
     fun level(level: Int, from: String): String?
@@ -77,7 +77,12 @@ class McpServer(private val token: String, private val host: McpHost, private va
         if (message is JsonArray) {
             // Only the oldest supported version sends several at once.
             if (message.isEmpty() || message.size > 20) return HostApi.Reply(400, error(JsonNull, -32600, "Invalid request"))
-            val answers = message.mapNotNull(::older)
+            // A tool may wait for the person, so only one of them at a time.
+            var tools = 0
+            val answers = message.mapNotNull { m ->
+                val id = (m as? JsonObject)?.get("id")
+                if ((m as? JsonObject)?.text("method") == "tools/call" && ++tools > 1) id?.let { error(known(it), -32600, "Send one tool call at a time") } else older(m)
+            }
             return if (answers.isEmpty()) HostApi.Reply(202, "") else HostApi.Reply(200, answers.joinToString(",", "[", "]"))
         }
         val m = message as? JsonObject ?: return HostApi.Reply(400, error(JsonNull, -32600, "Invalid request"))
@@ -90,6 +95,7 @@ class McpServer(private val token: String, private val host: McpHost, private va
     /** Since 2026-07-28 every request stands on its own and says which version it speaks. */
     private fun newer(m: JsonObject, asked: String?, headers: Map<String, String>?): HostApi.Reply {
         val id = m["id"] ?: return HostApi.Reply(202, "")
+        if (id !is JsonPrimitive) return HostApi.Reply(400, error(JsonNull, -32600, "Invalid request"))
         val method = m.text("method") ?: return HostApi.Reply(400, error(id, -32600, "Invalid request"))
         val params = m.params()
         val meta = params.meta()
@@ -140,6 +146,7 @@ class McpServer(private val token: String, private val host: McpHost, private va
     private fun older(message: JsonElement): String? {
         val m = message as? JsonObject ?: return error(JsonNull, -32600, "Invalid request")
         val id = m["id"] ?: return null
+        if (id !is JsonPrimitive) return error(JsonNull, -32600, "Invalid request")
         val method = m.text("method") ?: return error(id, -32600, "Invalid request")
         val params = m.params()
         return when (method) {
@@ -161,6 +168,9 @@ class McpServer(private val token: String, private val host: McpHost, private va
             else -> error(id, -32601, "Method not found")
         }
     }
+
+    /** Only text and numbers are ids; anything else is not sent back. */
+    private fun known(id: JsonElement): JsonElement = id as? JsonPrimitive ?: JsonNull
 
     private fun introduce(info: JsonElement?) {
         val i = info as? JsonObject ?: return
@@ -269,7 +279,7 @@ class McpServer(private val token: String, private val host: McpHost, private va
         val spec = ProgramSpec.Custom(a.text("name").orEmpty().trim().take(ProgramSpec.MAX_NAME), steps, (a.int("repeat") ?: 1).coerceIn(0, 99))
         spec.validate()?.let { return refused("$it.") }
         val save = a.flag("save") ?: false
-        if (save) host.save(held(spec, rules))?.let { return refused(it) }
+        if (save) host.save(held(spec, rules), client)?.let { return refused(it) }
         if (a.flag("play") == false) return said(if (save) "Saved." else "The program is fine, but it was neither saved nor played.")
         val played = play(spec, rules)
         return if (save && (played["isError"] as? JsonPrimitive)?.contentOrNull == "true") said("Saved, but it does not play: ${played.first()}") else played
